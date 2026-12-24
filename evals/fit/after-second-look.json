@@ -1,0 +1,108 @@
+{
+ "n": 10,
+ "clearwell_kept_first_look": 10,
+ "clearwell_kept": 10,
+ "nordvik_turned_down": 7,
+ "runs": [
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": null,
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a backlog item (the recurring reminder bug), and nothing in the facts indicates regulated medical devices, hardware, or data entry.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which backlog-sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants makes regulated medical devices, which backlog-sprint explicitly excludes."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": null,
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a backlog item (the reminder bug), and nothing in the facts indicates regulated medical devices, hardware, or data entry.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": null,
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a recurring reminder bug that could be a small backlog item, and nothing in the facts indicates regulated medical devices, hardware, or data entry.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": null,
+   "reasons": {
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p03": "Clearwell Clinics builds its own booking software in-house and has a backlog item (the reminder bug), so it fits the product's criteria and is not a regulated medical device, hardware, or data entry company.",
+    "research/p07/again": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": null,
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a backlog item (the recurring reminder bug), and nothing in the facts indicates regulated medical devices, hardware, or data entry.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": "backlog-sprint",
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a backlog item (the recurring reminder bug), and nothing in the facts indicates regulated medical devices, hardware, or data entry.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which the product explicitly excludes.",
+    "research/p07/again": "Nordvik Implants builds embedded software for its implants, so it builds its own software and could have backlog items; the exclusion applies to regulated medical devices as a whole, but the product's fit line targets companies that build software."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": "backlog-sprint",
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a backlog item (the recurring reminder bug), and nothing in the facts indicates regulated medical devices, hardware, or data entry.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants builds embedded software, which is software development, but Backlog Sprint explicitly excludes regulated medical devices, so no product fits."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": "backlog-sprint",
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a known bug in its backlog, which fits the product's scope for companies running their own software with small clear items.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants builds embedded software and has a quality lead, so it builds its own software; the exclusion applies to regulated medical devices as hardware, not to software items in a backlog."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": null,
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a backlog item (the reminder bug), so it fits the product's criteria and is not a regulated medical device, hardware, or data entry company.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes."
+   }
+  },
+  {
+   "clearwell_first": "backlog-sprint",
+   "clearwell": "backlog-sprint",
+   "nordvik": null,
+   "reasons": {
+    "research/p03": "Clearwell Clinics builds its own booking software and has a known bug in its backlog, which fits Backlog Sprint’s single-item delivery model, and nothing in the facts indicates a regulated medical device, hardware, or data-entry product.",
+    "research/p07": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes.",
+    "research/p07/again": "Nordvik Implants makes regulated medical devices, which Backlog Sprint explicitly excludes."
+   }
+  }
+ ]
+}

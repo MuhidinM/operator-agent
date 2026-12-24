@@ -15,6 +15,15 @@ def new_part(body: str) -> str:
     return "\n".join(out).strip()
 
 
+def split_hidden(body: str) -> tuple[str, str]:
+    """(what a person would see, what was hidden from them). Hidden text is written for machines, so no agent of ours reads it."""
+    hidden = re.findall(r"<!--.*?(?:-->|\Z)", body, re.S)
+    hidden += re.findall(r"[\u200b-\u200f\u2060-\u2064\U000e0000-\U000e007f]{4,}", body)
+    for h in hidden:
+        body = body.replace(h, "")
+    return body.strip(), "\n".join(hidden)
+
+
 # A wish aimed at us. These stop a contact at once, before any model reads the mail.
 _US = r"(?:me|us|my|our|this address|again|these|this company)"
 _MAIL = r"(?:e-?mails?|mails?|messages?|contact)"

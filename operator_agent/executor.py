@@ -12,7 +12,7 @@ import time
 from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .llm import BadAnswer, ModelError
-from .mailtext import new_part, wants_stop
+from .mailtext import new_part, split_hidden, wants_stop
 from .policy import amounts, loose_talk, repeats, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -143,6 +143,7 @@ class Operator:
     def _mail_in(self, event_id, at, payload, who=None):
         s, r, payload = self.store, self.run_id, unwrap(payload)
         body, subject = str(words(pick(payload, "body")) or ""), str(words(pick(payload, "subject")) or "")
+        body, hidden = split_hidden(body)
         who = who or self._who(payload)
         c = pick(payload, "event_contact")
         if not who and c is not None:  # a prospect we have not listed yet
@@ -155,7 +156,9 @@ class Operator:
         if not s.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,subject,body,unread) values(?,?,?,'in',?,?,?,1)", r, mail_id, who, str(at), subject, body):
             return
         s.x("update contacts set last_heard=?, unanswered=0 where run_id=? and contact=?", str(at), r, who)
-        stop = wants_stop(subject, body, self.registry.owner(r).stop_words)
+        if hidden:
+            self.note(event_id, "hidden_text", who, f"left out of what the agents read: {hidden[:300]}")
+        stop = wants_stop(subject, f"{body}\n{hidden}", self.registry.owner(r).stop_words)
         if stop == "clear":
             self._stop_contact(who, event_id, f"asked to stop in {mail_id}")
         else:
