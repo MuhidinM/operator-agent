@@ -54,4 +54,4 @@ async def play(market: Market, deliver, days=28, log=None):
 
 
 def transport(market, token):
-    return httpx.ASGITransport(app=app_for(market, token))
+    return httpx.ASGITransport(app=market.app(token) if hasattr(market, "app") else app_for(market, token))

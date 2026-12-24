@@ -16,14 +16,14 @@ create table if not exists events(run_id text, event_id text, kind text, virtual
 create table if not exists work(run_id text, key text, kind text, contact text, event_id text, data text, priority integer default 5,
   state text default 'open', tries integer default 0, note text, created real, primary key(run_id, key));
 create table if not exists contacts(run_id text, contact text, name text, company text, email text, sector text, stage text default 'new',
-  stopped integer default 0, unanswered integer default 0, sent integer default 0, last_sent text, last_heard text, product text, body text,
+  stopped integer default 0, unanswered integer default 0, sent integer default 0, last_sent text, last_heard text, product text, body text, agreed_price real, told text, thread text,
   primary key(run_id, contact));
-create table if not exists mails(run_id text, mail_id text, contact text, direction text, at text, body text, unread integer default 0,
+create table if not exists mails(run_id text, mail_id text, contact text, direction text, at text, subject text, body text, unread integer default 0,
   seq integer primary key autoincrement, unique(run_id, mail_id));
 create table if not exists proposals(run_id text, key text, agent text, body text, primary key(run_id, key));
 create table if not exists actions(run_id text, key text, kind text, contact text, event_id text, payload text, state text, tier text, rule text,
-  why text, approved text, basis real, result text, created real, finished real, primary key(run_id, key));
-create table if not exists approvals(run_id text, approval_id text, action_key text, state text default 'open', decision text,
+  why text, approved text, basis real, result text, tries integer default 0, created real, finished real, primary key(run_id, key));
+create table if not exists approvals(run_id text, approval_id text, action_key text, state text default 'open', decision text, fingerprint text, basis real,
   primary key(run_id, approval_id));
 create table if not exists changes(id integer primary key autoincrement, run_id text, field text, value text, virtual_now text, event_id text,
   unique(run_id, field, event_id));

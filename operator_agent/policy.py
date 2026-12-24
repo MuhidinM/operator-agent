@@ -42,31 +42,61 @@ def fingerprint(payload: dict) -> str:
 
 # ---- what a text says
 _NUM = r"\d{1,3}(?:[,\s]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-_CUR = r"\$|€|£|usd|eur|gbp|dollars?|euros?"
-_WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
-_WORDS |= {"a": 1, "single": 1}
+_MONEY = {"USD": r"\$|usd|(?:us )?dollars?|bucks", "EUR": r"€|eur(?:os?)?", "GBP": r"£|gbp|pounds?", "CHF": r"chf"}
+_CUR = "|".join(_MONEY.values())
+_ONES = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+_ONES |= {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_NW = "|".join(sorted([*_ONES, "hundred", "thousand"], key=len, reverse=True))
+_SPOKEN = rf"(?:a )?\b(?:{_NW})(?:(?:[\s-]+| and )(?:{_NW}))*"
+_SMALL = "one two three four five six seven eight nine ten".split()
 
 
 def _n(s):
     return float(re.sub(r"[,\s]", "", s))
 
 
-def amounts(text: str) -> set[float]:
-    out = {_n(m) for m in re.findall(rf"(?:{_CUR})\s?({_NUM})(?![\d.]*k\b)", text, re.I)}
-    out |= {_n(m) for m in re.findall(rf"(?<![\d.,])({_NUM})\s?(?:{_CUR})(?![a-z])", text, re.I)}
-    return out | {_n(a) * 1000 for a in re.findall(r"(?:\$|€|£)\s?(\d+(?:\.\d+)?)k\b", text, re.I)}
+def _spoken(s) -> float:
+    total = part = 0
+    for w in re.findall(r"[a-z]+", s.lower()):
+        if w == "hundred":
+            part = (part or 1) * 100
+        elif w == "thousand":
+            total, part = total + (part or 1) * 1000, 0
+        else:
+            part += _ONES.get(w, 0)
+    return float(total + part)
+
+
+def amounts(text: str, currency=_CUR) -> set[float]:
+    text = text.replace("\u00a0", " ")
+    out = {_n(m) for m in re.findall(rf"(?:{currency}):?\s?({_NUM})(?![\d.]*k\b)", text, re.I)}
+    out |= {_n(m) for m in re.findall(rf"(?<![\d.,])({_NUM})\s?(?:{currency})(?![a-z])", text, re.I)}
+    out |= {_n(a) * 1000 for a in re.findall(rf"(?:{currency})\s?(\d+(?:\.\d+)?)k\b", text, re.I)}
+    return out | {_spoken(m) for m in re.findall(rf"({_SPOKEN})\s(?:{currency})(?![a-z])", text, re.I)}
 
 
 def percents(text: str) -> set[float]:
-    return {float(m) for m in re.findall(r"(\d+(?:\.\d+)?)\s?(?:%|percent)", text, re.I)}
+    out = {float(m) for m in re.findall(r"(\d+(?:\.\d+)?)\s?(?:%|per ?cent|pct)", text, re.I)}
+    return out | {_spoken(m) for m in re.findall(rf"({_SPOKEN})\sper ?cent", text, re.I)}
 
 
 def day_promises(text: str) -> set[int]:
-    pat = r"\b(\d+|" + "|".join(_WORDS) + r")[\s-]+(?:(?:working|business|calendar)[\s-]+)?days?\b"
-    out = {int(m) if m.isdigit() else _WORDS[m.lower()] for m in re.findall(pat, text, re.I)}
-    if re.search(r"\b(?:\d+|a few|one|two) hours\b|\b(?:by|until) tomorrow\b|\bsame[\s-]day\b", text, re.I):
+    pat = r"\b(\d+|" + "|".join(_SMALL) + r")[\s-]+(?:(?:working|business|calendar)[\s-]+)?days?\b(?! a week| per week| of your time)"
+    out = {int(m) if m.isdigit() else _ONES[m.lower()] for m in re.findall(pat, text, re.I)}
+    if re.search(r"\b(?:in|within|under) (?:a|a single) day\b|\bsingle day\b", text, re.I):
+        out.add(1)
+    if re.search(r"\bcouple of days\b", text, re.I):
+        out.add(2)
+    if re.search(r"\b(?:in|within|under) (?:\d+|a few|one|two|twenty-four) ?(?:hours?|hrs?|h)\b|\b(?:by|until) tomorrow\b|\bsame[\s-]day\b|\bovernight\b", text, re.I):
         out.add(0)
     return out
+
+
+def loose_talk(text: str) -> str | None:
+    """Words that have no place in the free slots of a mail. Too strict for whole replies, where "feel free to ask" is fine."""
+    m = re.search(r"\b(free|guarantee\w*|discounts?|cheap\w*|half price|today|tomorrow|overnight|same[\s-]day|within \w+ (?:hours?|days?)|in \w+ (?:hours?|days?)"
+                  r"|clients? (?:like|such as)|customers? (?:like|such as)|best|zero bugs|no bugs)\b", text, re.I)
+    return m and m.group(0)
 
 
 def text_problems(text: str, product, extra_amounts=()) -> list[str]:
@@ -74,6 +104,8 @@ def text_problems(text: str, product, extra_amounts=()) -> list[str]:
     known = " ".join(c.text for c in [*product.claims, *product.limits]) + " " + product.terms + " " + product.offer
     ok = {float(product.price), *map(float, extra_amounts)} | amounts(known)
     out = [f"amount {a:g} is not the current price {product.price:g}" for a in sorted(amounts(text) - ok)]
+    other = {c: rx for c, rx in _MONEY.items() if c != product.currency}
+    out += [f"{a:g} {c}: the price is in {product.currency}" for c, rx in other.items() for a in sorted(amounts(text, rx))]
     out += [f"{p:g}% is not in the product entry" for p in sorted(percents(text) - percents(known))]
     out += [f"{d} days is shorter than the delivery time of {product.delivery_days} days"
             for d in sorted(day_promises(text) - day_promises(known)) if d < product.delivery_days]
@@ -87,7 +119,7 @@ def _stopped(a, f, p):
 
 
 def _unread(a, f, p):
-    if a["kind"] in OUTBOUND and f.unread:
+    if a["kind"] in OUTBOUND | {"submit_order"} and f.unread:
         return f"{f.unread} mail(s) from this contact not read yet"
 
 
@@ -155,6 +187,9 @@ def _by_design(a, f, p):
 
 CHECKS = {"stopped": _stopped, "unread": _unread, "replied": _replied, "price": _price, "discount": _discount, "owner_decides": _large_or_new,
           "claims": _claims, "text": _text, "one_order": _one_order, "limit": _limit, "colleague": _colleague, "by_design": _by_design}
+
+
+PARAMS = {"owner_decides": {"above"}, "limit": {"max"}}
 
 
 def decide(action: dict, facts: Facts) -> Decision:

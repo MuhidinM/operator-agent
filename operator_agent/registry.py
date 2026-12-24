@@ -1,7 +1,6 @@
 """Owner, products and agents are files. The owner's changes during a run are applied on top, at the moment of reading."""
 from __future__ import annotations
 
-import copy
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,8 +31,8 @@ class Owner(Strict):
     goal: dict
     rules: list[Rule]
     known_sectors: list[str]
-    followup_after_days: int
-    contacts_per_tick: int
+    followup_after_days: int = Field(ge=1)
+    contacts_per_tick: int = Field(ge=0)
     stop_words: list[str]
 
 
@@ -55,6 +54,7 @@ class Product(Strict):
     limits: list[Claim]
     terms: str
     templates: dict[str, str]
+    fixed_slots: dict[str, str]  # approved text for a slot when the agent's text cannot be used
     delivery: dict
 
 
@@ -95,24 +95,32 @@ class Registry:
         return {r["field"]: json.loads(r["value"]) for r in rows}
 
     def owner(self, run_id) -> Owner:
-        o = copy.deepcopy(self.owners[self.owner_id])
+        o = self.owners[self.owner_id].model_copy()  # entries are replaced, never changed in place
         for f, v in self._changes(run_id).items():
             if f.startswith("rule."):
                 o.rules = [r for r in o.rules if r.id != f[5:]] + ([Rule(**v)] if v else [])
             elif f.startswith("owner.") and f[6:] in Owner.model_fields:
-                setattr(o, f[6:], v)
+                o = Owner(**(o.model_dump() | {f[6:]: v}))  # through the checks again, so "5" becomes 5
         return o
 
     def products(self, run_id) -> dict[str, Product]:
         """The run's own product list wins over our files."""
         r = self.store.one("select products from runs where run_id=?", run_id)
-        base = {p["id"]: Product(**p) for p in json.loads(r["products"])} if r and r["products"] else copy.deepcopy(self._products)
+        base = {p["id"]: Product(**p) for p in json.loads(r["products"])} if r and r["products"] else dict(self._products)
         for f, v in self._changes(run_id).items():
             kind, _, rest = f.partition(".")
             pid, _, field = rest.rpartition(".")
             if kind == "product" and pid in base and field in Product.model_fields:
                 base[pid] = Product(**(base[pid].model_dump() | {field: v}))
         return base
+
+    def product_for(self, run_id, contact: dict | None, product_id=None) -> Product | None:
+        """The product as it stands for this person: a price the owner approved for them, in writing, holds until a newer offer."""
+        ps = self.products(run_id)
+        p = ps.get(product_id or (contact or {}).get("product")) or (None if product_id or not contact else next(iter(ps.values())))
+        if p and contact and contact["agreed_price"] and p.id == (contact["product"] or p.id):
+            p = p.model_copy(update={"price": contact["agreed_price"]})
+        return p
 
     def valid_change(self, run_id, field: str, value) -> str | None:
         """None when the change can be applied, else what is wrong with it."""
@@ -129,9 +137,12 @@ class Registry:
             elif kind == "rule":
                 if value:
                     r = Rule(**value)
-                    from .policy import CHECKS
+                    from .policy import CHECKS, PARAMS
                     if r.check not in CHECKS:
                         return f"unknown check {r.check}"
+                    allowed = PARAMS.get(r.check, set())
+                    if set(r.params) - allowed or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in r.params.values()):
+                        return f"check {r.check} takes {sorted(allowed) or 'no params'}, as numbers"
             elif kind == "owner":
                 o = self.owner(run_id).model_dump()
                 if rest not in o:

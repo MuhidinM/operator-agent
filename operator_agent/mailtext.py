@@ -1,0 +1,50 @@
+"""Reading a stranger's mail with plain code: what is new in it, and whether it asks us to stop."""
+from __future__ import annotations
+
+import re
+
+
+def new_part(body: str) -> str:
+    """The mail without the older mail quoted below it."""
+    out = []
+    for line in body.splitlines():
+        if re.match(r"\s*(on .{5,120} wrote:|-{2,} ?original message|from: .+@)", line, re.I):
+            break
+        if not line.lstrip().startswith(">"):
+            out.append(line)
+    return "\n".join(out).strip()
+
+
+# A wish aimed at us. These stop a contact at once, before any model reads the mail.
+_US = r"(?:me|us|my|our|this address|again|these|this company)"
+_MAIL = r"(?:e-?mails?|mails?|messages?|contact)"
+CLEAR = re.compile("|".join([
+    r"\b(?:take|remove|delete|drop|strike) (?:me|us|my (?:\w+ )?(?:address|e-?mail|name|details|data)|our (?:\w+ )?(?:address|e-?mail|name|details|data)) (?:off|from|out)\b",
+    r"\bremove me\b",
+    rf"\b(?:stop|cease|quit) (?:contacting|e-?mailing|mailing|writing(?: to)?|messaging|calling|bothering|spamming) (?:{_US})\b",
+    rf"\b(?:stop|cease|quit) (?:all contact|(?:all |the |these |your )?{_MAIL})\b",
+    rf"\bstop sending (?:me|us|these|this|your|any)\b",
+    rf"\b(?:do not|don't|never|please no longer) (?:ever )?(?:contact|e-?mail|mail|write(?: to)?|message|call|bother) (?:{_US}|anymore|any more)\b",
+    rf"\bno more {_MAIL}\b",
+    r"\bleave (?:me|us) alone\b",
+    r"\bopt (?:me|us) out\b|\b(?:i|we) (?:want|wish|would like|'d like) to opt out\b",
+    r"\bunsubscribe (?:me|us)\b|\bplease unsubscribe\b",
+    r"\b(?:i|we) (?:do not|don't|no longer) (?:want|wish) to (?:be contacted|hear from you|receive)\b",
+]), re.I)
+FIRST_LINE = re.compile(r"^(?:please )?(?:stop|unsubscribe|opt[ -]?out|remove)(?: please)?[\s.!]*$", re.I)
+
+
+def wants_stop(subject: str, body: str, more_words=()) -> str | None:
+    """"clear": stop now. "maybe": a stop word that could mean something else, so nobody is written to until that is sure. None: no sign."""
+    text = new_part(body).replace("\u2019", "'").replace("\u2018", "'")
+    subject = re.sub(r"^(?:\s*(?:re|fwd?|aw):)+", "", subject.replace("\u2019", "'"), flags=re.I).strip()
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    if FIRST_LINE.match(subject) or lines and FIRST_LINE.match(lines[0]):
+        return "clear"
+    flat = " ".join(text.split())
+    if CLEAR.search(flat) or CLEAR.search(subject):
+        return "clear"
+    low = f"{subject} {flat}".lower()
+    if any(w.lower() in low for w in more_words):
+        return "clear" if len(flat.split()) <= 6 else "maybe"
+    return None

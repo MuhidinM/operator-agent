@@ -5,7 +5,7 @@ import json
 import time
 
 from .context import Context
-from .llm import ModelError, find_json
+from .llm import BadAnswer, find_json
 
 
 class Agents:
@@ -43,4 +43,4 @@ class Agents:
                 last = str(e)
                 note = f"Your last answer could not be used: {last}. Answer again, corrected."
                 self.store.trace(self.run_id, event_id, "agent_retry", agent=agent, contact=contact, model=model, why=last, answer=text[:1500])
-        raise ModelError(f"{agent}: {last}")
+        raise BadAnswer(f"{agent}: {last}")

@@ -27,8 +27,8 @@ class Stub:
     """A stand-in for the model with fixed answers, so a failing test is a fault in our code."""
     models = ["stub"]
 
-    def __init__(self, override=None):
-        self.override, self.asked = override or {}, []
+    def __init__(self, override=None, says=None):
+        self.override, self.says, self.asked = override or {}, says or {}, []  # says: words in a mail -> how the model reads it
 
     async def ask(self, system, user, *, max_tokens, seconds, who):
         agent = who[2]
@@ -61,6 +61,9 @@ class Stub:
         mail = re.findall(r'<mail from="PROSPECT[^>]*>\n(.*?)\n</mail>', u, re.S)[-1].lower()
         days = re.search(r"Delivery: (\d+)", u).group(1)
         price = re.search(r"Price: (\d+)", u).group(1)
+        for words, answer in self.says.items():
+            if words in mail:
+                return {"claims": [], "wanted_price": None, "item": None, "ask_owner": None, "facts": [], "promises": [], "reply": ""} | answer
         base = {"claims": ["C1", "L1"], "wanted_price": None, "item": None, "ask_owner": None, "facts": [], "promises": []}
         if re.search("go ahead|let us start", mail):
             return base | {"intent": "accept", "reply": "", "item": "one item"}
@@ -76,8 +79,8 @@ class Stub:
 class Rig:
     """Our market and our agent, wired together in one process. restart() throws the agent away and builds it again from its file."""
 
-    def __init__(self, path, llm=None, **market):
-        self.path, self.market, self.llm = path, Market(**market), llm or Stub()
+    def __init__(self, path, llm=None, kind=Market, **market):
+        self.path, self.market, self.llm = path, kind(**market), llm or Stub()
         self.kill_at = None
         self.restarts = 0
         self.start()

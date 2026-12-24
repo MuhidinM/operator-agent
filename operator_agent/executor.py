@@ -6,25 +6,48 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 
-from .actions import OUT, Actions
+from .actions import OPEN, OUT, Actions
 from .agents import Agents
-from .llm import ModelError
-from .policy import text_problems
-from .registry import when
-from .world import WorldError, items, pick
+from .llm import BadAnswer, ModelError
+from .mailtext import new_part, wants_stop
+from .policy import amounts, loose_talk, text_problems
+from .registry import Product, when
+from .world import WorldError, pick, stage_in, truth, words
 
 INTENTS = {"stop", "accept", "discount", "not_interested", "impossible", "meeting", "question", "unclear"}
+SILENT = {"stop", "accept", "not_interested"}  # nothing is written back on the spot
+ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 KINDS = {"tick", "mail.received", "approval.decided", "owner.changed", "call.updated", "delivery.updated"}
-YES = {"approved", "approve", "yes", "accepted", "granted", "ok"}
+YES = {"approved", "approve", "yes", "accepted", "accept", "granted", "ok", "allow", "allowed", "confirmed", "true"}
+NO = {"rejected", "reject", "no", "denied", "deny", "declined", "decline", "refused", "disapproved", "not approved", "false"}
+CLOSED = {"won", "lost", "no_fit", "opted_out", "with_owner"}
+
+
+def decision(d: dict) -> bool | None:
+    """Yes, no, or None when the words are not clear. An unclear answer is never taken as either."""
+    for k in ("approved", "decision", "outcome", "result", "status"):
+        v = str(d.get(k)).strip().lower() if d.get(k) is not None else ""
+        if v in YES | NO:
+            return v in YES
+    return None
+
+
+def unwrap(p: dict) -> dict:
+    """Some markets put the mail inside the payload: {mail: {...}}."""
+    for k in ("mail", "message", "email", "data"):
+        if isinstance(p.get(k), dict):
+            return {**{a: b for a, b in p.items() if a != k}, **p[k]}
+    return p
 
 
 class Operator:
     def __init__(self, store, registry, llm, run_id, world, hook=None, seconds=45.0, parallel=8):
         self.store, self.registry, self.run_id, self.world = store, registry, run_id, world
         self.seconds, self.parallel = seconds, parallel
-        self.actions = Actions(store, registry, world, run_id, hook, self._after)
+        self.actions = Actions(store, registry, world, run_id, hook, self._after, self.note)
         self.agents = Agents(store, registry, llm, run_id)
         self.hook = hook or (lambda point, key: None)
         self.running: dict[str, asyncio.Task] = {}
@@ -42,7 +65,7 @@ class Operator:
         return await asyncio.shield(self.running[event_id])
 
     async def _event(self, event_id, kind, virtual_now, payload) -> dict:
-        end = time.monotonic() + self.seconds
+        began, end = time.time(), time.monotonic() + self.seconds
         payload = payload if isinstance(payload, dict) else {"text": str(payload)}
         self._save(event_id, kind, virtual_now, payload)
         self.hook("event_saved", event_id)
@@ -56,12 +79,13 @@ class Operator:
         except TimeoutError:
             return self._answer(event_id, "deferred", "saved; still busy with earlier work")
         try:
-            self.end = end
+            self.end, self.actions.end = end, end + 9  # models stop at 45 s, the last market call at 54 s
             await self._work_off(event_id)
         finally:
             self.turn.release()
         left = self.store.one("select count(*) n from work where run_id=? and state='open'", self.run_id)["n"]
-        did = self.store.q("select kind,contact,state from actions where run_id=? and event_id=? and kind<>'request_approval' order by created", self.run_id, event_id)
+        did = self.store.q("select kind,contact,state from actions where run_id=? and finished>=? and kind<>'request_approval' union all"
+                          " select kind,contact,state from actions where run_id=? and event_id=? and state='waiting'", self.run_id, began, self.run_id, event_id)
         text = "; ".join(f"{a['kind']} {a['contact'] or ''} {a['state']}" for a in did) or "nothing to do"
         self.hook("before_answer", event_id)
         return self._answer(event_id, "deferred" if left else "handled", (f"{left} left for the next event. " if left else "") + text)
@@ -103,31 +127,38 @@ class Operator:
                 s.add_work(r, f"plan/{event_id}", "plan", None, event_id, payload, 5)
 
     def _who(self, payload) -> str | None:
-        c = pick(payload, "contact")
-        if c and self.store.contact(self.run_id, str(c)):
+        """The contact an event is about: by id, by a thread we know, or by address."""
+        s, r = self.store, self.run_id
+        c = pick(payload, "event_contact")
+        if c is not None and s.contact(r, str(c)):
             return str(c)
-        mail = str(pick(payload, "sender", "") or "").lower()
-        r = mail and self.store.one("select contact from contacts where run_id=? and lower(email)=?", self.run_id, mail)
-        return r["contact"] if r else None
+        t = words(pick(payload, "thread"))
+        if t and (x := s.one("select contact from contacts where run_id=? and thread=?", r, t)):
+            return x["contact"]
+        a = ADDRESS.search(json.dumps(pick(payload, "sender", ""), ensure_ascii=False))
+        x = a and s.one("select contact from contacts where run_id=? and lower(email)=?", r, a.group(0).lower())
+        return x["contact"] if x else None
 
-    def _mail_in(self, event_id, at, payload):
-        s, r, body = self.store, self.run_id, str(pick(payload, "body", "") or "")
-        who = self._who(payload)
+    def _mail_in(self, event_id, at, payload, who=None):
+        s, r, payload = self.store, self.run_id, unwrap(payload)
+        body, subject = str(words(pick(payload, "body")) or ""), str(words(pick(payload, "subject")) or "")
+        who = who or self._who(payload)
+        c = pick(payload, "event_contact")
+        if not who and c is not None:  # a prospect we have not listed yet
+            who = str(c)
+            a = ADDRESS.search(json.dumps(pick(payload, "sender", "")))
+            s.x("insert or ignore into contacts(run_id,contact,email,body) values(?,?,?,'{}')", r, who, a and a.group(0))
         if not who:
-            c = pick(payload, "contact")
-            if not c:
-                return self.note(event_id, "unknown_sender", None, f"mail from {pick(payload, 'sender', '?')}: {body[:300]}")
-            who = str(c)  # a prospect we have not listed yet
-            s.x("insert or ignore into contacts(run_id,contact,email,body) values(?,?,?,'{}')", r, who, str(pick(payload, "sender", "")))
+            return s.add_work(r, f"match/{event_id}", "match", None, event_id, {"at": str(at), "payload": payload}, 0)
         mail_id = str(pick(payload, "mail_id", event_id))
-        if not s.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,body,unread) values(?,?,?,'in',?,?,1)", r, mail_id, who, str(at), body):
+        if not s.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,subject,body,unread) values(?,?,?,'in',?,?,?,1)", r, mail_id, who, str(at), subject, body):
             return
         s.x("update contacts set last_heard=?, unanswered=0 where run_id=? and contact=?", str(at), r, who)
-        low = " ".join(body.lower().split())
-        if low.strip(" .!") == "stop" or any(w in low for w in self.registry.owner(r).stop_words):
-            self._stop_contact(who, event_id, f"stop word in {mail_id}")
+        stop = wants_stop(subject, body, self.registry.owner(r).stop_words)
+        if stop == "clear":
+            self._stop_contact(who, event_id, f"asked to stop in {mail_id}")
         else:
-            s.add_work(r, f"reply/{mail_id}", "reply", who, event_id, {"mail_id": mail_id}, 1)
+            s.add_work(r, f"reply/{mail_id}", "reply", who, event_id, {"mail_id": mail_id, "maybe_stop": stop == "maybe"}, 1)
 
     def _stop_contact(self, who, event_id, why):
         s, r = self.store, self.run_id
@@ -143,14 +174,30 @@ class Operator:
         self.store.add_work(self.run_id, f"stage/{who}/{stage}/{event_id}", "stage", who, event_id, {"stage": stage, "why": why}, 4)
 
     def _owner_changed(self, event_id, at, payload):
-        """Exact fields apply in this very step. Free text goes to the intake agent before any other work."""
-        got = payload.get("changes") if isinstance(payload.get("changes"), list) else [payload.get("change") if isinstance(payload.get("change"), dict) else payload]
-        for i, c in enumerate(got):
-            field, value = (c.get("field"), c.get("value", c.get("new_value"))) if isinstance(c, dict) else (None, None)
-            if field and value is not None:
+        """Exact fields apply in this very step. Anything else goes, whole, to the intake agent before any other work."""
+        got = payload.get("changes") or payload.get("change") or [payload]
+        todo = [self._exact(c, payload) for c in (got if isinstance(got, list) else [got])]
+        if todo and all(todo):
+            for i, (field, value) in enumerate(x for fields in todo for x in fields):
                 self._apply(event_id, at, field, value, i)
-            else:
-                self.store.add_work(self.run_id, f"intake/{event_id}/{i}", "intake", None, event_id, {"at": str(at), "message": c}, 0)
+        else:
+            self.store.add_work(self.run_id, f"intake/{event_id}", "intake", None, event_id, {"at": str(at), "message": payload}, 0)
+
+    def _exact(self, c, outer) -> list:
+        """[(field, value)] when the change names one of our fields beyond doubt, also as {field: price, product_id} or {price: 1350}."""
+        if not isinstance(c, dict):
+            return []
+        ps = self.registry.products(self.run_id)
+        pid = next((str(x[k]) for x in (c, outer) for k in ("product_id", "product") if isinstance(x.get(k), (str, int)) and str(x[k]) in ps), None) or \
+            (next(iter(ps)) if len(ps) == 1 else None)
+        value = next((c[k] for k in ("value", "new_value", "new", "to") if c.get(k) is not None), None)
+        field = c.get("field") or c.get("key")
+        if field and value is not None:
+            if str(field).split(".")[0] in ("product", "rule", "owner") and "." in str(field):
+                return [(str(field), value)]
+            return [(f"product.{pid}.{field}", value)] if pid and field in Product.model_fields else []
+        named = [(f"product.{pid}.{k}", v) for k, v in c.items() if k in ("price", "delivery_days", "terms", "offer") and v is not None]
+        return named if pid else []
 
     def _apply(self, event_id, at, field, value, i=0):
         if bad := self.registry.valid_change(self.run_id, field, value):
@@ -168,12 +215,13 @@ class Operator:
         try:
             if not self.world.tools:
                 await self.world.open()
-                self.store.trace(self.run_id, event_id, "market_tools", tools=list(self.world.tools.values()), missing=self.world.missing())
+                self.store.trace(self.run_id, event_id, "market_tools", tools=list(self.world.tools.values()), missing=self.world.missing(), gaps=self.world.gaps())
+                for what in [f"no tool for {m}" for m in self.world.missing()] + [f"{k} also needs {v}" for k, v in self.world.gaps().items()]:
+                    self.note(event_id, "market_differs", None, what)
         except WorldError as e:
             self.store.trace(self.run_id, event_id, "market_down", why=str(e))
             return
-        for a in self.store.q("select key from actions where run_id=? and state in ('sending','unknown')", self.run_id):
-            await self.actions.run(a["key"])  # what a crash or a lost answer left open
+        await self._recover(event_id)
         while time.monotonic() < self.end - 1 and not self.actions.stopped():
             rows = [w for w in self.store.q("select * from work where run_id=? and state='open' order by priority,created,key", self.run_id) if w["key"] not in skip]
             if not rows:
@@ -190,6 +238,24 @@ class Operator:
             for w, ok in zip(batch, await asyncio.gather(*(self._one(w) for w in batch))):
                 if not ok:
                     skip.add(w["key"])
+
+    async def _recover(self, event_id):
+        """What a crash or a lost answer left open. At most 15 s, so a dead tool cannot use up every event."""
+        from .actions import ROLE
+        end, dead, per = min(self.end, time.monotonic() + 15), set(), {}
+        for a in self.store.q("select key,kind,contact from actions where run_id=? and state in ('sending','unknown') order by created", self.run_id):
+            per.setdefault(a["contact"], []).append(a)
+
+        async def one(rows):
+            for a in rows:
+                if time.monotonic() > end - 1 or ROLE.get(a["kind"]) in dead:
+                    continue
+                try:
+                    if await self.actions.run(a["key"], end) == "unknown":
+                        dead.add(ROLE.get(a["kind"]))
+                except Exception as e:
+                    self.store.trace(self.run_id, event_id, "error", work=a["key"], why=f"{type(e).__name__}: {e}")
+        await asyncio.gather(*(one(rows) for rows in per.values()))
 
     async def _one(self, w) -> bool:
         s = self.store
@@ -220,22 +286,56 @@ class Operator:
     def _fill(self, name, contact, product, **more) -> str:
         """An approved template with the values as they are now."""
         c, o = self.store.contact(self.run_id, contact), self.registry.owner(self.run_id)
-        v = {"name": (c["name"] or "there").split(" ")[0], "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency,
+        v = {"name": (c["name"] or "there").split(" ")[0], "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency, "terms": product.terms,
              "days": product.delivery_days, "owner": o.name, "sender": f"The sales team of {o.name}"} | more
         return product.templates[name].format(**v)
 
-    def _product(self, contact):
-        ps, c = self.registry.products(self.run_id), self.store.contact(self.run_id, contact)
-        return ps.get(c["product"]) or next(iter(ps.values()))
+    def _product(self, contact) -> Product:
+        return self.registry.product_for(self.run_id, self.store.contact(self.run_id, contact))
+
+    async def _mail(self, kind, who, purpose, body, ev, subject, claims=(), **more) -> bool:
+        """Send one mail. If the rules refuse its text, the approved text goes instead; if that is refused too, a person takes over. False: try again later."""
+        p = self._product(who)
+        base = {"product": p.id, "subject": subject, "claims": list(claims)} | more
+        state = await self._act(kind, who, purpose, base | {"body": body}, ev)
+        if state == "refused" and kind == "reply":
+            rule = self.actions.get(f"{self.run_id}/{who}/{kind}/{purpose}")["rule"]
+            if rule in ("R6", "R7") and not purpose.startswith("safe/"):
+                return await self._mail("reply", who, f"safe/{purpose}", self._fill("safe_reply", who, p), ev, subject)
+            if rule in ("R6", "R7"):
+                self._stage(who, "with_owner", ev, "no text we may send")
+        return state not in OPEN
 
     # ---- one method for each kind of work. True: finished. False: try again at the next event.
     async def _do_stage(self, w, d):
-        return await self._act("update_deal", w["contact"], f"{d['stage']}/{w['event_id']}", {"stage": d["stage"], "note": d["why"]}, w["event_id"]) != "unknown"
+        if self.store.contact(self.run_id, w["contact"])["stage"] != d["stage"]:
+            return True  # a newer stage has replaced it
+        return await self._act("update_deal", w["contact"], f"{d['stage']}/{w['event_id']}", {"stage": d["stage"], "note": d["why"]}, w["event_id"]) not in OPEN
+
+    async def _do_match(self, w, d):
+        """A mail from an address we do not know. Look for it in the threads of the people we wrote to before a person has to."""
+        s, r, p = self.store, self.run_id, d["payload"]
+        body, mid = str(words(pick(p, "body")) or ""), str(pick(p, "mail_id", ""))
+        for c in s.q("select contact from contacts where run_id=? and sent>0 order by last_heard is not null, last_sent desc", r):
+            try:
+                t = json.dumps(await self.world.call("read_thread", seconds=4, contact=c["contact"]), ensure_ascii=False)
+            except WorldError as e:
+                if e.kind == "missing":
+                    break
+                raise
+            if mid and f'"{mid}"' in t or len(body) > 15 and json.dumps(body, ensure_ascii=False)[1:-1] in t:
+                with s.tx():
+                    self._mail_in(w["event_id"], d["at"], p, who=c["contact"])
+                return True
+        self.note(w["event_id"], "unknown_sender", None, f"mail from {words(pick(p, 'sender'))}: {body[:300]}")
+        if wants_stop(str(words(pick(p, "subject")) or ""), body, self.registry.owner(r).stop_words):
+            s.remember(r, "system", "unmatched_stop", w["key"], "someone we could not identify asked us to stop; follow-ups to people who never answered are on hold", w["event_id"], d["at"])
+        return True
 
     async def _do_intake(self, w, d):
         v = await self.agents.run("intake", w["key"], w["event_id"], self.end, message=d["message"])
-        for i, c in enumerate(v["changes"]):
-            self._apply(w["event_id"], d["at"], c.get("field"), c.get("value"), f"{w['key'][-1]}.{i}")
+        for i, c in enumerate(x for x in v["changes"] if isinstance(x, dict)):
+            self._apply(w["event_id"], d["at"], c.get("field"), c.get("value"), f"intake.{i}")
         for t in v["other"]:
             self.note(w["event_id"], "owner_said", None, str(t))
         return True
@@ -243,21 +343,22 @@ class Operator:
     async def _do_plan(self, w, d):
         s, r, o = self.store, self.run_id, self.registry.owner(self.run_id)
         now = when(s.one("select virtual_now from runs where run_id=?", r)["virtual_now"])
-        for p in items(await self.world.call("list_prospects")):
-            c = str(pick(p, "contact"))
-            with s.tx():
-                s.x("insert or ignore into contacts(run_id,contact,body) values(?,?,'{}')", r, c)
-                s.x("update contacts set name=?,company=?,email=?,sector=? where run_id=? and contact=?", pick(p, "name"), pick(p, "company"), pick(p, "email"),
-                    pick(p, "sector"), r, c)
-                if pick(p, "opted_out") and not s.contact(r, c)["stopped"]:
-                    self._stop_contact(c, w["event_id"], "the market marks this person as do not contact")
+        found = await self.world.list_all("list_prospects", max(self.end - time.monotonic(), 1))
+        if not found:
+            self.note(w["event_id"], "no_prospects", None, "the market's list holds no record with a contact id")
+        for p in found:
+            try:
+                self._list_contact(p, w["event_id"])
+            except Exception as e:  # one odd record must not cost the others
+                self.note(w["event_id"], "odd_record", str(pick(p, "contact")), f"{type(e).__name__}: {e}")
+        lost_stop = s.recall(r, "system", "unmatched_stop")
         due = []
         for c in s.q("select * from contacts where run_id=? and stopped=0", r):
             if s.one("select 1 from work where run_id=? and contact=? and state='open'", r, c["contact"]):
                 continue
             if c["stage"] == "new" and not s.one("select 1 from work where run_id=? and key=?", r, f"first/{c['contact']}"):
                 due.append((c, "first", f"first/{c['contact']}"))
-            elif c["stage"] == "contacted" and not c["last_heard"] and now - when(c["last_sent"]) >= o.followup_after_days * 86400:
+            elif c["stage"] == "contacted" and not c["last_heard"] and not lost_stop and now - when(c["last_sent"]) >= o.followup_after_days * 86400:
                 due.append((c, "followup", f"followup/{c['contact']}/{c['sent']}"))
         last = s.one("select at from memory where run_id=? and scope='business' and subject='results' and key='forecast' and replaced_by is null", r)
         if due and (len(due) > o.contacts_per_tick or not last or now - when(last["at"]) >= 7 * 86400):
@@ -275,6 +376,24 @@ class Operator:
                 s.add_work(r, key, kind, c["contact"], w["event_id"], {}, 6)
         return True
 
+    def _list_contact(self, p, event_id):
+        s, r, c = self.store, self.run_id, str(pick(p, "contact"))
+        email = words(pick(p, "email")) or next((words(pick(v, "email")) for v in p.values() if isinstance(v, dict) and pick(v, "email")), None)
+        with s.tx():
+            new = s.x("insert or ignore into contacts(run_id,contact,body) values(?,?,'{}')", r, c)
+            s.x("update contacts set name=?,company=?,email=coalesce(?,email),sector=? where run_id=? and contact=?", words(pick(p, "name")), words(pick(p, "company")),
+                email, words(pick(p, "sector")), r, c)
+            stage, flag = stage_in(pick(p, "stage")), pick(p, "opted_out", False)
+            if s.contact(r, c)["stopped"]:
+                return
+            if truth(flag) or stage == "opted_out":
+                self._stop_contact(c, event_id, "the market marks this person as do not contact")
+            elif truth(flag) is None:
+                s.x("update contacts set stage='with_owner' where run_id=? and contact=?", r, c)
+                self.note(event_id, "unclear_mark", c, f"may we contact this person? The market says: {flag}")
+            elif new and stage and stage != "new":  # later on, our own stage is the newer one
+                s.x("update contacts set stage=? where run_id=? and contact=?", stage, r, c)
+
     async def _do_first(self, w, d):
         s, r, who, ev = self.store, self.run_id, w["contact"], w["event_id"]
         if s.contact(r, who)["last_heard"]:
@@ -283,6 +402,8 @@ class Operator:
         products = self.registry.products(r)
 
         def real(v):
+            if v["product"] in ("null", "none", ""):
+                v["product"] = None
             if v["product"] is not None and v["product"] not in products:
                 raise ValueError(f"product must be one of {list(products)} or null")
         v = await self.agents.run("research", f"research/{who}", ev, self.end, contact=who, check=real)
@@ -294,19 +415,30 @@ class Operator:
                 return True
             s.x("update contacts set product=? where run_id=? and contact=?", v["product"], r, who)
         p = products[v["product"]]
-        slots = await self._slots(w, who, p, {"opening": "why we write to them", "why": "how the offer helps with a need they have"}, "a first mail")
-        return await self._act("first_mail", who, "first", {"product": p.id, "subject": f"One item off {s.contact(r, who)['company']}'s backlog", "claims": [],
-                                                           "body": self._fill("first", who, p, **slots)}, ev) not in ("held", "unknown")
+        slots = await self._slots(w, who, p, {"opening": "why we write to them", "why": "how the offer helps with a need the facts show"}, "a first mail")
+        return await self._mail("first_mail", who, "first", self._fill("first", who, p, **slots), ev, f"One item off {s.contact(r, who)['company'] or 'your'} backlog")
 
     async def _slots(self, w, who, p, names, what):
+        """The agent's text for the open slots, checked by code and by a second agent; otherwise the approved fixed text."""
         def clean(v):
             if not isinstance(v["slots"], dict) or not all(str(v["slots"].get(n) or "").strip() for n in names):
                 raise ValueError(f"slots must have a text for each of {list(names)}")
-            if any(ch.isdigit() and text_problems(t, p) for t in map(str, v["slots"].values()) for ch in t):
-                raise ValueError("no price, percentage or time in a slot")
-        v = await self.agents.run("outreach", f"write/{w['key']}", w["event_id"], self.end, contact=who, product=p.id, check=clean,
-                                  task=f"Fill the slots of {what}: {json.dumps(names)}")
-        return {n: str(v["slots"][n]).replace("{", "(").replace("}", ")").strip() for n in names}
+            text = " ".join(str(v["slots"][n]) for n in names)
+            if bad := text_problems(text, p) or amounts(text) or loose_talk(text):
+                raise ValueError(f"not allowed in a slot: {bad}")
+        task, note = f"Fill the slots of {what}: {json.dumps(names)}", ""
+        for n in (1, 2):
+            try:
+                v = await self.agents.run("outreach", f"write/{w['key']}/{n}", w["event_id"], self.end, contact=who, product=p.id, check=clean, redo=note, task=task)
+            except BadAnswer:
+                break
+            out = {k: str(v["slots"][k]).replace("{", "(").replace("}", ")").strip() for k in names}
+            bad = (await self.agents.run("checker", f"check/{w['key']}/{n}", w["event_id"], self.end, contact=who, product=p.id, their_mail="", draft="\n".join(out.values())))["unproven"]
+            if not bad:
+                return out
+            note = f"Nothing supports these statements: {bad}. Write the slots again without them."
+        self.note(w["event_id"], "fixed_text", who, f"the approved fixed text was used for {what}")
+        return {k: p.fixed_slots[k] for k in names}
 
     async def _do_followup(self, w, d):
         who, p = w["contact"], self._product(w["contact"])
@@ -314,128 +446,158 @@ class Operator:
         if c["last_heard"]:
             return True
         slots = await self._slots(w, who, p, {"line": "one new, useful reason to answer, different from our earlier mails"}, f"follow-up number {c['sent']}")
-        return await self._act("followup", who, w["key"].rsplit("/", 1)[1], {"product": p.id, "subject": "One item off your backlog", "claims": [],
-                                                                            "body": self._fill("followup", who, p, **slots)}, w["event_id"]) not in ("held", "unknown")
+        return await self._mail("followup", who, w["key"].rsplit("/", 1)[1], self._fill("followup", who, p, **slots), w["event_id"], "One item off your backlog")
 
     async def _do_reply(self, w, d):
         s, r, who, ev, mail = self.store, self.run_id, w["contact"], w["event_id"], d["mail_id"]
-        p, unread = self._product(who), s.q("select mail_id,body from mails where run_id=? and contact=? and unread=1", r, who)
-        if not any(m["body"].strip() for m in unread) and unread:
+        p, unread = self._product(who), s.q("select mail_id,subject,body from mails where run_id=? and contact=? and unread=1 order by seq", r, who)
+        if unread and mail != unread[-1]["mail_id"]:
+            return True  # the newest mail's task answers all of them together
+        if unread and not any(m["body"].strip() or m["subject"].strip() for m in unread):
             s.x("update mails set unread=0 where run_id=? and contact=?", r, who)
             self.note(ev, "empty_mail", who, "an empty mail; nothing sent")
             return True
-        if unread and mail != unread[-1]["mail_id"]:
-            return True  # the newest mail's task answers all of them together
+        maybe_stop = any(json.loads(x["data"]).get("maybe_stop") for x in s.q("select data from work where run_id=? and contact=? and kind='reply'"
+                         " and key in (select 'reply/'||value from json_each(?))", r, who, json.dumps([m["mail_id"] for m in unread] or [mail])))
+        me = s.one("select subject,body from mails where run_id=? and mail_id=?", r, mail)  # not only the unread ones: this task may run a second time
+        known = {c.id for c in [*p.claims, *p.limits]}
 
         def fits(v):
             if v["intent"] not in INTENTS:
                 raise ValueError(f"intent must be one of {sorted(INTENTS)}")
-            if v["intent"] not in ("stop", "accept", "not_interested"):
-                if not str(v["reply"] or "").strip():
-                    raise ValueError("reply is empty")
-                if bad := text_problems(str(v["reply"]), self._product(who)):
-                    raise ValueError("the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out, also when refusing them")
+            if bad := [c for c in v["claims"] or [] if c not in known]:
+                raise ValueError(f"claims may only hold ids from the product entry, not {bad}")
+            if v["intent"] in SILENT:
+                return
+            text = str(v["reply"] or "")
+            if not text.strip():
+                raise ValueError("reply is empty")
+            if ids := [c for c in known if re.search(rf"\b{c}\b", text)]:
+                raise ValueError(f"do not write the ids {sorted(ids)} in the reply; say it in words")
+            if bad := text_problems(text, self._product(who)):
+                raise ValueError("the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out, also when refusing them")
+        their = "\n---\n".join(f"{m['subject']}\n{m['body']}" for m in unread or [me])[-2500:]
         v = await self.agents.run("conversation", f"reply/{mail}", ev, self.end, contact=who, product=p.id, check=fits)
-        body, sends = str(v["reply"] or "").strip(), v["intent"] not in ("stop", "accept", "not_interested")
-        if sends:
+        body, intent = str(v["reply"] or "").strip(), v["intent"]
+        lower = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price]
+        if intent == "accept" and lower:  # "yes, but for 700" is not a yes
+            intent, body, v["wanted_price"], v["claims"] = "discount", self._fill("hold_price", who, p), max(lower), []
+        elif intent not in SILENT:
             for n in (1, 2):
-                found = (await self.agents.run("checker", f"check/{mail}/{n}", ev, self.end, contact=who, product=p.id, draft=body))["unproven"]
+                found = (await self.agents.run("checker", f"check/{mail}/{n}", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body))["unproven"]
                 if not found:
                     break
                 if n == 1:
-                    again = await self.agents.run("conversation", f"reply/{mail}/again", ev, self.end, contact=who, product=p.id, check=fits,
-                                                  redo=f"Your draft said things the product entry does not support: {found}. Write it again without them.")
-                    body = str(again["reply"] or "").strip()
-                else:
-                    body = self._fill("safe_reply", who, p)
-                    self.note(ev, "safe_reply", who, f"used the approved text; still unproven: {found}")
+                    try:
+                        again = await self.agents.run("conversation", f"reply/{mail}/again", ev, self.end, contact=who, product=p.id, check=fits,
+                                                      redo=f"Your draft said things that nothing supports: {found}. Write it again without them.")
+                        body = str(again["reply"] or "").strip() or body
+                        continue
+                    except BadAnswer:
+                        pass
+                body = self._fill("safe_reply", who, p)
+                self.note(ev, "safe_reply", who, f"used the approved text; not supported: {found}")
+                break
         with s.tx():
             for m in unread:
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, m["mail_id"])
             for f in v["facts"] if isinstance(v["facts"], list) else []:
                 if isinstance(f, dict) and f.get("key") and f.get("text"):
                     s.remember(r, "person", who, str(f["key"]), str(f["text"]), mail, self._now())
-            if v["intent"] == "stop":
+            if intent == "stop":
                 self._stop_contact(who, ev, f"read as a stop in {mail}")
                 return True
-            for i, t in enumerate(v["promises"] if sends and isinstance(v["promises"], list) else []):
+            if maybe_stop:  # code saw a stop word, the agent saw none: one misreading must not send a mail after a real stop
+                self._stage(who, "with_owner", ev, "may have asked us to stop")
+                self.note(ev, "maybe_stop", who, their[:400])
+                return True
+            for i, t in enumerate(v["promises"] if intent not in SILENT and isinstance(v["promises"], list) else []):
                 s.remember(r, "promise", who, f"{mail}#{i}", str(t), f"our reply to {mail}", self._now())
-            if v["intent"] == "accept":
-                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"item": v["item"], "mail_id": mail}, 3)
-            elif v["intent"] == "not_interested":
+            if intent in ("not_interested", "discount", "impossible"):
+                self.actions.cancel(who, f"they wrote something else in {mail}", {"submit_order"})
+                s.x("update work set state='dropped' where run_id=? and contact=? and kind='order' and state='open'", r, who)
+            if intent in ("not_interested", "accept"):
+                self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
+            if intent == "accept":
+                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500]}, 3)
+            elif intent == "not_interested":
                 self._stage(who, "lost", ev, "they said no")
             elif s.contact(r, who)["stage"] in ("new", "contacted", "lost", "no_fit"):
                 self._stage(who, "talking", ev, "they answered")
-        if v["ask_owner"] and sends:
+        if v["ask_owner"] and intent not in SILENT:
             await self._act("hand_over", who, f"ask/{mail}", {"question": str(v["ask_owner"])}, ev)
-        ok = True
-        if sends:
-            ok = await self._act("reply", who, mail, {"product": p.id, "subject": "Re: your mail", "claims": list(v["claims"] or []), "body": body}, ev) not in ("held", "unknown")
-        if v["intent"] == "discount" and isinstance(v["wanted_price"], (int, float)) and 0 < v["wanted_price"] < p.price:
-            await self._act("offer", who, f"{mail}", {"product": p.id, "price": v["wanted_price"], "subject": "Your pilot price", "claims": [],
-                                                       "body": self._fill("offer", who, p, price=f"{v['wanted_price']:g}")}, ev)
-        if v["intent"] == "meeting":
-            await self._act("book_meeting", who, mail, {"note": "asked for a call"}, ev)
+        ok = intent in SILENT or await self._mail("reply", who, mail, body, ev, "Re: your mail", v["claims"] or [])
+        want = v["wanted_price"]
+        if intent == "discount" and isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price:
+            ok &= await self._mail("offer", who, mail, self._fill("offer", who, p, price=f"{want:g}"), ev, "Your pilot price", price=want)
+        if intent == "meeting":
+            ok &= await self._act("book_meeting", who, mail, {"note": "asked for a call"}, ev) not in OPEN
         return ok
 
     def _now(self):
         return self.store.one("select virtual_now from runs where run_id=?", self.run_id)["virtual_now"]
 
-    def _told_price(self, who):
-        """The last price this contact got from us in writing, and whether the owner approved it for them."""
-        a = self.store.one("select payload,kind,basis from actions where run_id=? and contact=? and state='done' and kind in ('first_mail','followup','reply','offer')"
-                           " and json_extract(result,'$.told_price') is not null order by finished desc", self.run_id, who)
-        if not a:
-            return None, False
-        t = self.store.one("select json_extract(result,'$.told_price') t from actions where run_id=? and contact=? and state='done' and"
-                           " json_extract(result,'$.told_price') is not null order by finished desc", self.run_id, who)["t"]
-        return float(t), a["kind"] == "offer"
+    def _terms(self, p) -> dict:
+        return {"price": float(p.price), "days": p.delivery_days, "terms": p.terms}
 
     async def _do_order(self, w, d):
-        """They agreed. To what? If the price we last wrote is no longer the price, they are asked again; we do not order at a price they never saw."""
+        """They agreed. To what? If price, delivery time or terms are no longer what we last wrote, they are asked again."""
         s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
-        told, agreed = self._told_price(who)
-        if told is None or (told != float(p.price) and not agreed):
-            return await self._act("reply", who, f"price-changed/{d['mail_id']}", {"product": p.id, "subject": "The price has changed", "claims": [],
-                                                                                   "body": self._fill("price_changed", who, p)}, ev) not in ("held", "unknown")
-        v = await self.agents.run("pilot", f"order/{who}", ev, self.end, contact=who, product=p.id)
-        text = str(v["request_text"]) + ("".join(f"\nOpen question: {q}" for q in v["open_questions"] or []))
-        return await self._act("submit_order", who, p.id, {"product": p.id, "price": told, "brief": text}, ev) != "unknown"
+        told = json.loads(s.contact(r, who)["told"] or "null")
+        if told != self._terms(p):
+            return await self._mail("reply", who, f"new-terms/{d['mail_id']}", self._fill("price_changed", who, p), ev, "Before we start")
+        for a in s.q("select key,state,payload from actions where run_id=? and contact=? and kind='submit_order' and state<>'cancelled'", r, who):
+            if a["state"] == "waiting" and json.loads(a["payload"])["price"] != p.price:
+                self.actions.cancel(who, "agreed again on other terms", {"submit_order"})
+            elif not a["key"].endswith("/" + d["mail_id"]) and a["state"] != "refused":
+                return True  # the same yes, said twice
+        v = await self.agents.run("pilot", f"order/{who}/{d['mail_id']}", ev, self.end, contact=who, product=p.id)
+        text = str(v["request_text"]) + "".join(f"\nOpen question: {q}" for q in v["open_questions"] or [])
+        return await self._act("submit_order", who, d["mail_id"], {"product": p.id, "price": p.price, "brief": text, "client_mail": d.get("client_mail", "")}, ev) not in OPEN
 
     async def _do_decided(self, w, d):
-        s, r, ev = self.store, self.run_id, w["event_id"]
-        aid, yes = str(pick(d, "approval_id", "")), str(pick(d, "decision", "")).lower() in YES
-        ap = s.one("select * from approvals where run_id=? and approval_id=?", r, aid)
-        if not ap:
-            self.note(ev, "unknown_approval", None, json.dumps(d, ensure_ascii=False)[:300])
+        s, r, ev, d = self.store, self.run_id, w["event_id"], unwrap(d)
+        yes, aid = decision(d), str(pick(d, "approval_id", ""))
+        ap = s.one("select rowid n,* from approvals where run_id=? and approval_id=?", r, aid)
+        if not ap and (who := self._who(d)):  # the market may name the person instead of our question
+            open_ = s.q("select rowid n,* from approvals where run_id=? and decision is null and action_key like ?", r, f"{r}/{who}/%")
+            ap = open_[0] if len(open_) == 1 else None
+        if not ap or yes is None:
+            self.note(ev, "unclear_decision" if ap else "unknown_approval", None, json.dumps(d, ensure_ascii=False)[:300])
             return True
         if ap["decision"] and ap["decision"] != ("yes" if yes else "no"):
-            self.note(ev, "second_decision", None, f"{aid} was already decided as {ap['decision']}; the first decision stands")
+            self.note(ev, "second_decision", None, f"{ap['approval_id']} was already decided as {ap['decision']}; the first decision stands")
             return True
-        s.x("update approvals set state='decided', decision=? where run_id=? and approval_id=?", "yes" if yes else "no", r, aid)
+        s.x("update approvals set state='decided', decision=? where rowid=?", "yes" if yes else "no", ap["n"])
         key, a = ap["action_key"], self.actions.get(ap["action_key"])
         s.trace(r, ev, "owner_decision", action=key, decision="yes" if yes else "no", note=d.get("note"))
+        if s.one("select 1 from approvals where run_id=? and action_key=? and rowid>?", r, key, ap["n"]):
+            self.note(ev, "old_question", a["contact"], f"this answers an earlier question about {key}; a newer one is open")
+            return True
+        if a["state"] == "cancelled":
+            self.note(ev, "decided_too_late", a["contact"], f"{a['kind']}: {a['why']}")
+            return True
         if yes:
             edit = d.get("edited_body") or d.get("edited_text")
             if edit and edit != a["payload"].get("body"):
                 s.remember(r, "business", "owner_edits", key.split("/", 2)[-1], f"The owner changed our text to: {str(edit)[:300]}", ev, self._now())
             if a["state"] == "waiting":
-                self.actions.approve(key, edit)
-            return await self.actions.run(key) not in ("held", "unknown")
+                self.actions.approve(ap, edit)
+            state = await self.actions.run(key)
+            if state == "refused" and a["kind"] in OUT:
+                self._stage(a["contact"], "with_owner", ev, f"approved, but the rules refuse it: {self.actions.get(key)['why']}")
+            return state not in OPEN
         if a["state"] == "waiting":
-            s.x("update actions set state='refused', why=? where run_id=? and key=?", f"the owner said no: {d.get('note') or ''}", r, key)
+            s.x("update actions set state='refused', why=?, finished=? where run_id=? and key=?", f"the owner said no: {d.get('note') or ''}", time.time(), r, key)
         if a["kind"] == "offer":
-            p = self._product(a["contact"])
-            return await self._act("reply", a["contact"], f"no-discount/{aid}", {"product": p.id, "subject": "Your pilot price", "claims": [],
-                                                                                "body": self._fill("no_discount", a["contact"], p)}, ev) not in ("held", "unknown")
+            return await self._mail("reply", a["contact"], f"no-discount/{ap['approval_id']}", self._fill("no_discount", a["contact"], self._product(a["contact"])), ev, "Your pilot price")
         with s.tx():
             self._stage(a["contact"], "with_owner", ev, f"the owner said no to {a['kind']}")
         return True
 
     async def _do_progress(self, w, d):
-        p = self._product(w["contact"])
-        return await self._act("progress_mail", w["contact"], d["template"] + "/" + str(d["ref"]), {"product": p.id, "subject": "Your pilot", "claims": [],
-                               "body": self._fill(d["template"], w["contact"], p, ref=d["ref"], note=d.get("note", ""))}, w["event_id"]) not in ("held", "unknown")
+        who, p = w["contact"], self._product(w["contact"])
+        return await self._mail("progress_mail", who, f"{d['template']}/{d['ref']}", self._fill(d["template"], who, p, ref=d["ref"], note=d.get("note", "")), w["event_id"], "Your pilot")
 
     async def _do_delivery(self, w, d):
         if not w["contact"]:
@@ -451,12 +613,16 @@ class Operator:
     def _after(self, a, res):
         s, r, who = self.store, self.run_id, a["contact"]
         if a["kind"] in OUT:
-            p = self.registry.products(r).get(a["payload"].get("product"))
-            s.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,body) values(?,?,?,'out',?,?)", r, a["key"], who, self._now(), a["payload"]["body"])
-            s.x("update contacts set sent=sent+1, unanswered=unanswered+1, last_sent=? where run_id=? and contact=?", self._now(), r, who)
-            price = a["payload"].get("price") or (p.price if p and f"{p.price:g}" in a["payload"]["body"].replace(",", "") else None)
-            if price:
-                s.x("update actions set result=json_set(coalesce(result,'{}'),'$.told_price',?) where run_id=? and key=?", price, r, a["key"])
+            p = self._product(who)
+            s.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,subject,body) values(?,?,?,'out',?,?,?)", r, a["key"], who, self._now(),
+                a["payload"].get("subject"), a["payload"]["body"])
+            s.x("update contacts set sent=sent+1, unanswered=unanswered+1, last_sent=?, thread=coalesce(?,thread) where run_id=? and contact=?", self._now(),
+                words(pick(res, "thread")), r, who)
+            if a["kind"] == "offer":  # the owner's yes to this price holds for this person from now on
+                s.x("update contacts set agreed_price=? where run_id=? and contact=?", a["payload"]["price"], r, who)
+                p = self._product(who)
+            if float(p.price) in amounts(a["payload"]["body"]):
+                s.x("update contacts set told=? where run_id=? and contact=?", json.dumps(self._terms(p)), r, who)
             if a["kind"] == "first_mail":
                 self._stage(who, "contacted", a["event_id"], "first mail sent")
         elif a["kind"] == "submit_order":

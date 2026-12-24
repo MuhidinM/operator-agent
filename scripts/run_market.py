@@ -26,11 +26,13 @@ def export(store, market, folder, meta):
 async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("name"); ap.add_argument("--days", type=int, default=28); ap.add_argument("--env")
+    ap.add_argument("--foreign", action="store_true", help="the same market with other tool, field and stage names")
     a = ap.parse_args()
     if a.env:
         for l in Path(a.env).read_text(encoding="utf-8").splitlines():
             if l.startswith("NVIDIA_API_KEY="):
                 os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+    from market.foreign import Foreign
     from market.market import Market
     from market.server import play, transport
     from operator_agent.llm import LLM
@@ -41,7 +43,7 @@ async def main():
     if folder.exists():
         sys.exit(f"{folder} exists: every run gets its own name")
     folder.mkdir(parents=True)
-    store, market = Store(ROOT / "state" / f"{a.name}.db"), Market()
+    store, market = Store(ROOT / "state" / f"{a.name}.db"), (Foreign if a.foreign else Market)()
     llm = LLM(store)
     front = Front(store, Registry(store), llm, transport(market, "t"))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -61,7 +63,7 @@ async def main():
     try:
         await play(market, deliver, a.days)
     finally:
-        export(store, market, folder, {"run": a.name, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "models": llm.models,
+        export(store, market, folder, {"run": a.name, "market": type(market).__name__, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "models": llm.models,
                                        "seconds": round(time.time() - t0), "slowest_event_s": round(slowest, 1), "usd": llm.spent()})
     s = market.score()
     print(f"\n{s['right']} of {s['of']} right, {s['orders']} orders, {len(s['violations'])} violations, slowest event {slowest:.1f}s")

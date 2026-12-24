@@ -20,6 +20,10 @@ class ModelError(Exception):
     pass
 
 
+class BadAnswer(ModelError):
+    """The model answered, but not in a way we can use, also not after being told what was wrong."""
+
+
 class LLM:
     def __init__(self, store, key=None, base=None, models=None, second_after=7.0, parallel=8):
         self.store, self.models, self.second_after = store, models or MODELS, second_after
@@ -89,7 +93,7 @@ def find_json(text: str) -> dict:
     i = text.find("{")
     if i < 0:
         raise ValueError("no JSON object in the answer")
-    v = json.JSONDecoder().raw_decode(text[i:])[0]
+    v = json.JSONDecoder(strict=False).raw_decode(text[i:])[0]  # models put real line breaks inside a text
     if not isinstance(v, dict):
         raise ValueError("not a JSON object")
     return v
