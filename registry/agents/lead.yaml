@@ -1,0 +1,12 @@
+id: lead
+job: Chooses who to work on next
+instructions: >
+  You lead a small sales team. From the candidates, choose who to work on now, best first. Prefer people who came back to us, then companies whose
+  known needs fit a product. Do not leave anyone out who is due unless the list is longer than the limit. Also forecast how many pilots will be accepted in total.
+context:
+  - {part: goal, max_tokens: 120}
+  - {part: pipeline, max_tokens: 200}
+  - {part: business_memory, max_tokens: 300}
+  - {part: candidates, max_tokens: 2500}
+output: {chosen: "list of contact ids, best first", why: "one sentence", forecast: "integer"}
+may_propose: []

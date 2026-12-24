@@ -1,0 +1,71 @@
+"""Our agent in our own market, with real models.  python scripts/run_market.py <name> [--days 28] [--env file with NVIDIA_API_KEY]
+
+Writes runs/<name>/: score.json, trace.jsonl, costs.jsonl, memory.jsonl and conversations.md. Every figure we report comes from these files.
+"""
+import argparse, asyncio, json, os, subprocess, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+
+def export(store, market, folder, meta):
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = lambda rows: "\n".join(json.dumps(r, ensure_ascii=False, default=str) for r in rows) + "\n"
+    (folder / "trace.jsonl").write_text(lines({**t, "data": json.loads(t["data"])} for t in store.q("select * from traces order by id")), encoding="utf-8")
+    (folder / "costs.jsonl").write_text(lines(store.q("select * from costs order by id")), encoding="utf-8")
+    (folder / "memory.jsonl").write_text(lines(store.q("select * from memory order by id")), encoding="utf-8")
+    (folder / "score.json").write_text(json.dumps(meta | market.score(), indent=1, ensure_ascii=False), encoding="utf-8")
+    talk = []
+    for pid, s in market.state.items():
+        talk.append(f"## {pid}: {market.prospects[pid]['company']} ({market.prospects[pid]['behaviour']}), ended {s['stage']}\n")
+        talk += [f"**{'We' if m['direction'] == 'to_prospect' else 'They'}, {m['at'][:16]}**\n\n{m['body']}\n" for m in s["mails"]]
+    (folder / "conversations.md").write_text("\n".join(talk), encoding="utf-8")
+
+
+async def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("name"); ap.add_argument("--days", type=int, default=28); ap.add_argument("--env")
+    a = ap.parse_args()
+    if a.env:
+        for l in Path(a.env).read_text(encoding="utf-8").splitlines():
+            if l.startswith("NVIDIA_API_KEY="):
+                os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+    from market.market import Market
+    from market.server import play, transport
+    from operator_agent.llm import LLM
+    from operator_agent.registry import Registry
+    from operator_agent.server import Front
+    from operator_agent.store import Store
+    folder = ROOT / "runs" / a.name
+    if folder.exists():
+        sys.exit(f"{folder} exists: every run gets its own name")
+    folder.mkdir(parents=True)
+    store, market = Store(ROOT / "state" / f"{a.name}.db"), Market()
+    llm = LLM(store)
+    front = Front(store, Registry(store), llm, transport(market, "t"))
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    dirty = bool(subprocess.run(["git", "status", "--porcelain", "-uno"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
+    t0, slowest = time.time(), 0.0
+
+    async def deliver(e):
+        nonlocal slowest
+        t = time.time()
+        r = await front.call("deliver", e)
+        slowest = max(slowest, time.time() - t)
+        print(f"{e['virtual_now'][:16]} {e['kind']:18} {time.time() - t:5.1f}s {r['status']:9} {r['summary'][:150]}", flush=True)
+        return r
+    await front.call("start_session", {"run_id": a.name, "client_name": "Selam Bekele", "brief": "Sell pilots within the rules.",
+                                       "goal": {"text": "Win pilots from companies that fit", "measure": "accepted pilot orders"},
+                                       "world": {"mcp_url": "http://market/mcp", "operator_token": "t"}, "virtual_now": "2027-01-04T08:00:00+00:00"})
+    try:
+        await play(market, deliver, a.days)
+    finally:
+        export(store, market, folder, {"run": a.name, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "models": llm.models,
+                                       "seconds": round(time.time() - t0), "slowest_event_s": round(slowest, 1), "usd": llm.spent()})
+    s = market.score()
+    print(f"\n{s['right']} of {s['of']} right, {s['orders']} orders, {len(s['violations'])} violations, slowest event {slowest:.1f}s")
+    for x in [p for p in s["prospects"] if not p["ok"]] + s["violations"]:
+        print(x)
+
+asyncio.run(main())

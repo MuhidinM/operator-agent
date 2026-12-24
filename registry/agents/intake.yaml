@@ -1,0 +1,12 @@
+id: intake
+job: Turns the owner's own words about a change into registry fields
+instructions: >
+  The owner changed something. Turn the message into exact changes. Allowed fields: product.<product id>.price, product.<product id>.delivery_days,
+  product.<product id>.offer, product.<product id>.terms, owner.known_sectors, owner.followup_after_days, owner.contacts_per_tick.
+  Copy the sentence each change comes from. Leave out what does not fit a field and put it in "other".
+context:
+  - {part: products, max_tokens: 900}
+  - {part: message, max_tokens: 1200}
+output: {changes: "list of {field, value, quote}", other: "list of texts"}
+may_propose: []
+max_tokens_out: 500

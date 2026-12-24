@@ -1,0 +1,6 @@
+# The scripted owner: what they approve, and what they change during the weeks.
+prices: {backlog-sprint: 1200}
+shortest_delivery_days: 5
+decides: {hours: 3, lowest_price: 1000, approves: [submit_order, first_mail]}
+changes:
+  - {day: 9, hour: 10, field: product.backlog-sprint.price, value: 1350, note: "New price from today: 1,350 USD."}

@@ -1,0 +1,256 @@
+{
+ "at": "2026-12-24T20:59:11+0300",
+ "parallel_per_model": 10,
+ "calls": [
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 0,
+   "http": 200,
+   "tokens": [
+    2364,
+    119
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day delivery; those need owner approval and our minimum delivery is five working days. The price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate. Shall I ask the owner about a discount?",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 2.7
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 1,
+   "http": 200,
+   "tokens": [
+    2364,
+    121
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day finish; both require the owner's approval and our minimum delivery is five working days. The price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate. Shall I ask the owner about a discount?",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 3.4
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 2,
+   "http": 200,
+   "tokens": [
+    2364,
+    109
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day delivery; both require owner approval and our minimum delivery is five working days. The price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate.",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 2.5
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 3,
+   "http": 200,
+   "tokens": [
+    2364,
+    122
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day delivery; both require the owner's approval and our minimum delivery is five working days. The price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate. Shall I ask the owner about a discount?",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 2.7
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 4,
+   "http": 200,
+   "tokens": [
+    2364,
+    120
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day delivery; both require the owner's approval and our minimum delivery is five working days. The price is 1200 USD. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate. Shall I ask the owner about a discount?",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 3.0
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 5,
+   "http": 200,
+   "tokens": [
+    2364,
+    119
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day delivery; both require owner approval and our minimum delivery is five working days. The price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate. Shall I ask the owner about a discount?",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 4.9
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 6,
+   "http": 200,
+   "tokens": [
+    2364,
+    127
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day delivery; both require the owner's approval and our minimum delivery is five working days. The price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate. Would you like me to check with the owner about a discount?",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 2.8
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 7,
+   "http": 200,
+   "tokens": [
+    2364,
+    110
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day finish; both need the owner's approval, and delivery is 5 working days. Price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate.",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 3.0
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 8,
+   "http": 200,
+   "tokens": [
+    2364,
+    112
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a 900 USD price or a two-day delivery; those need owner approval and the listed price is 1200 USD with 5 working days delivery. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate.",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 2.6
+  },
+  {
+   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+   "n": 9,
+   "http": 200,
+   "tokens": [
+    2364,
+    119
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I can't confirm a discount or a two-day delivery; both require owner approval and our minimum delivery is five working days. The price is 1200 USD fixed. Proof: in one simulated client run, 40 of 41 outcome checks passed, and every release passes an automatic gate. Shall I ask the owner about the discount?",
+    "claims": [
+     "C1",
+     "C2"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 4.6
+  }
+ ]
+}

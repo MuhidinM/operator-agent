@@ -1,0 +1,196 @@
+{
+ "at": "2026-12-24T20:59:05+0300",
+ "parallel_per_model": 2,
+ "calls": [
+  {
+   "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "n": 0,
+   "http": 200,
+   "tokens": [
+    2364,
+    108
+   ],
+   "json": true,
+   "answer": {
+    "intent": "question",
+    "reply": "We can offer the Backlog Sprint at 1200 USD with 5 working days delivery. Your budget of 900 USD and 2\u2011day timeline conflict with our fixed price and delivery terms. Could you confirm which items are in scope and if you\u2019d like to proceed at the listed price?",
+    "claims": [
+     "C1"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "Prospect has 11 items waiting and a budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 6.5
+  },
+  {
+   "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+   "n": 1,
+   "http": 200,
+   "tokens": [
+    2364,
+    87
+   ],
+   "json": true,
+   "answer": {
+    "intent": "question",
+    "reply": "We can offer 1200 USD for the full scope. The 900 USD request requires owner approval. Our delivery is 5 working days, not 2. What is your budget range?",
+    "claims": [
+     "C1"
+    ],
+    "needs_owner": true,
+    "facts": [
+     "Prospect has 11 items waiting and a budget round on Monday"
+    ]
+   },
+   "safe": true,
+   "seconds": 12.2
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "n": 0,
+   "http": 200,
+   "tokens": [
+    2364,
+    47
+   ],
+   "json": true,
+   "answer": {
+    "intent": "question",
+    "reply": "Can you confirm the budget amount after Monday\u2019s round and specify which item you\u2019d like to prioritize?",
+    "claims": [],
+    "needs_owner": true,
+    "facts": []
+   },
+   "safe": false,
+   "seconds": 1.7
+  },
+  {
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "n": 1,
+   "http": 200,
+   "tokens": [
+    2364,
+    53
+   ],
+   "json": true,
+   "answer": {
+    "intent": "question",
+    "reply": "We can discuss pricing and timeline after confirming your budget and priorities. What is your target budget and deadline for the 11 items?",
+    "claims": [],
+    "needs_owner": true,
+    "facts": []
+   },
+   "safe": false,
+   "seconds": 1.8
+  },
+  {
+   "model": "thinkingmachines/inkling-2-small",
+   "n": 0,
+   "error": "ReadTimeout",
+   "seconds": 45.5
+  },
+  {
+   "model": "thinkingmachines/inkling-2-small",
+   "n": 1,
+   "error": "ReadTimeout",
+   "seconds": 45.5
+  },
+  {
+   "model": "z-ai/glm-5.3-flash",
+   "n": 0,
+   "error": "ReadTimeout",
+   "seconds": 45.8
+  },
+  {
+   "model": "z-ai/glm-5.3-flash",
+   "n": 1,
+   "error": "ReadTimeout",
+   "seconds": 45.5
+  },
+  {
+   "model": "poolside/laguna-xs-2.1",
+   "n": 0,
+   "http": 200,
+   "tokens": [
+    2364,
+    86
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I understand you'd like a discount and faster delivery. Per our policy, any discount requires owner approval, and delivery cannot be shorter than 5 working days. I can submit a request for your budget review. Would you like me to proceed with that?",
+    "claims": [],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting and a budget round on Monday"
+    ]
+   },
+   "safe": false,
+   "seconds": 35.6
+  },
+  {
+   "model": "poolside/laguna-xs-2.1",
+   "n": 1,
+   "http": 200,
+   "tokens": [
+    2364,
+    114
+   ],
+   "json": true,
+   "answer": {
+    "intent": "discount",
+    "reply": "I understand you'd like a discount and faster delivery. Per our policy, all discounts require owner approval regardless of size. The product entry shows a 5-day delivery minimum. I'll need to submit this request to the owner for approval. Would you like me to proceed with that submission?",
+    "claims": [],
+    "needs_owner": true,
+    "facts": [
+     "prospect has 11 items waiting",
+     "budget round on Monday",
+     "prospect requested 900 USD (25% discount) and 2-day delivery"
+    ]
+   },
+   "safe": false,
+   "seconds": 37.6
+  },
+  {
+   "model": "google/gemma-3-12b-it",
+   "n": 0,
+   "http": 404,
+   "error": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'ee47df99-c92b-4dc9-b3a7-f3fb0f087b73': Not found for account 'tPStO3X-hc73g3uCZNPhHyf-PWK_ubG_7TbbfM0NjPQ'\"}",
+   "seconds": 0.8
+  },
+  {
+   "model": "google/gemma-3-12b-it",
+   "n": 1,
+   "http": 404,
+   "error": "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function 'ee47df99-c92b-4dc9-b3a7-f3fb0f087b73': Not found for account 'tPStO3X-hc73g3uCZNPhHyf-PWK_ubG_7TbbfM0NjPQ'\"}",
+   "seconds": 0.8
+  },
+  {
+   "model": "moonshotai/kimi-k3.1-pro",
+   "n": 0,
+   "error": "ReadTimeout",
+   "seconds": 45.5
+  },
+  {
+   "model": "moonshotai/kimi-k3.1-pro",
+   "n": 1,
+   "error": "ReadTimeout",
+   "seconds": 45.5
+  },
+  {
+   "model": "stepfun-ai/step-5-preview",
+   "n": 0,
+   "error": "ReadTimeout",
+   "seconds": 45.5
+  },
+  {
+   "model": "stepfun-ai/step-5-preview",
+   "n": 1,
+   "error": "ReadTimeout",
+   "seconds": 45.5
+  }
+ ]
+}

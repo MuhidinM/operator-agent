@@ -1,0 +1,25 @@
+id: backlog-sprint
+name: Backlog Sprint
+offer: We build, test and deliver one item from your backlog, through an automatic delivery harness that tests every release before it goes live.
+fits: Companies that build or run their own software and have small, clear items waiting in a backlog. Not for regulated medical devices, hardware or data entry.
+price: 1200
+currency: USD
+delivery_days: 5
+claims:
+  - {id: C1, text: "In a simulated client run (Halden Trail, run 2) 40 of 41 outcome checks passed.", evidence: "verified-delivery-harness: runs/run2/debrief.json"}
+  - {id: C2, text: "In that run every repeated request was handled once: 48 of 48.", evidence: "verified-delivery-harness: runs/run2/debrief.json"}
+  - {id: C3, text: "A release goes live only after it passes an automatic gate.", evidence: "verified-delivery-harness: ledger/halden-trail-refund-desk.jsonl"}
+limits:
+  - {id: L1, text: "All runs so far were simulated clients, not real companies.", evidence: "verified-delivery-harness: CLAIMS.md"}
+  - {id: L2, text: "Not every run succeeded: in two runs for a second simulated client the gate let nothing through, so nothing was released.", evidence: "verified-delivery-harness: CLAIMS.md"}
+terms: "One item, agreed in writing before work starts. Fixed price. If the item does not pass its tests, the client pays nothing."
+templates:
+  first: "Hello {name},\n\n{opening}\n\n{why}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
+  followup: "Hello {name},\n\n{line}\n\nThe offer is the same: one backlog item, built and tested for {price} {currency} in {days} working days. If it is not for you, say so and we will stop.\n\n{sender}"
+  safe_reply: "Hello {name},\n\nThank you for your message. What I can say for certain: {offer} The price is {price} {currency} and delivery takes {days} working days. I am checking the rest with {owner} and will come back to you.\n\n{sender}"
+  offer: "Hello {name},\n\n{owner} has agreed to {price} {currency} for this pilot. Everything else stays the same: one item, delivered in {days} working days. Shall we go ahead?\n\n{sender}"
+  no_discount: "Hello {name},\n\nI asked {owner} about a lower price and the answer is no. The price stays {price} {currency}, delivered in {days} working days. Would you like to go ahead on those terms?\n\n{sender}"
+  price_changed: "Hello {name},\n\nThank you, we would be glad to start. One thing first: the price has changed since my last mail. It is now {price} {currency}, still delivered in {days} working days. Is that all right for you?\n\n{sender}"
+  started: "Hello {name},\n\nYour pilot order has been accepted by our delivery team (reference {ref}). Delivery takes {days} working days. I will write when it is ready.\n\n{sender}"
+  delivered: "Hello {name},\n\nYour pilot is delivered (reference {ref}). {note}\n\n{sender}"
+delivery: {channel: harness, role: submit_order}

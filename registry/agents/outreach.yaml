@@ -1,0 +1,14 @@
+id: outreach
+job: Writes first mails and follow-ups inside approved templates
+instructions: >
+  You fill the open slots of a mail the owner has approved. Write plainly, one or two short sentences for each slot, no flattery, no pressure.
+  Use only the facts given and say where a public fact comes from only if it is given. Never mention a price, a percentage, a delivery time, a result or another client: the template does that.
+context:
+  - {part: task, max_tokens: 200}
+  - {part: product, max_tokens: 500}
+  - {part: company, max_tokens: 500}
+  - {part: memory, max_tokens: 400}
+  - {part: owner_preferences, max_tokens: 200}
+output: {slots: "object with one text for each slot named in the task"}
+may_propose: [first_mail, followup]
+max_tokens_out: 400

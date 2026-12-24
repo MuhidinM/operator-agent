@@ -1,0 +1,144 @@
+"""Owner, products and agents are files. The owner's changes during a run are applied on top, at the moment of reading."""
+from __future__ import annotations
+
+import copy
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+HERE = Path(__file__).resolve().parent.parent / "registry"
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a misspelt field is an error, not a silent default
+
+
+class Rule(Strict):
+    id: str
+    text: str
+    scope: str
+    owner: str
+    check: str
+    tier: str = Field(pattern="^(never|wait|tell|act)$")
+    params: dict = {}
+
+
+class Owner(Strict):
+    id: str
+    name: str
+    goal: dict
+    rules: list[Rule]
+    known_sectors: list[str]
+    followup_after_days: int
+    contacts_per_tick: int
+    stop_words: list[str]
+
+
+class Claim(Strict):
+    id: str
+    text: str
+    evidence: str
+
+
+class Product(Strict):
+    id: str
+    name: str
+    offer: str
+    fits: str
+    price: float
+    currency: str
+    delivery_days: int
+    claims: list[Claim]
+    limits: list[Claim]
+    terms: str
+    templates: dict[str, str]
+    delivery: dict
+
+
+class AgentSpec(Strict):
+    id: str
+    job: str
+    instructions: str
+    context: list[dict]
+    output: dict
+    may_propose: list[str]
+    max_tokens_out: int = 900
+
+
+def when(v) -> float:
+    """Virtual time as a number; unreadable time counts as oldest."""
+    try:
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+    except ValueError:
+        return 0.0
+
+
+class Registry:
+    def __init__(self, store, folder: Path = HERE, owner: str | None = None):
+        self.store, self.folder = store, Path(folder)
+        read = lambda sub, cls: {m.id: m for m in (cls(**yaml.safe_load(p.read_text(encoding="utf-8"))) for p in sorted((self.folder / sub).glob("*.yaml")))}
+        self.owners, self._products, self.agents = read("owners", Owner), read("products", Product), read("agents", AgentSpec)
+        self.owner_id = owner or next(iter(self.owners))
+
+    # ---- the owner's changes: one row per change, newest virtual time wins, whatever order they arrive in
+    def change(self, run_id, field: str, value, virtual_now, event_id):
+        self.store.x("insert or ignore into changes(run_id,field,value,virtual_now,event_id) values(?,?,?,?,?)",
+                     run_id, field, json.dumps(value), virtual_now, event_id)
+
+    def _changes(self, run_id) -> dict:
+        rows = self.store.q("select * from changes where run_id=?", run_id)
+        rows.sort(key=lambda r: (when(r["virtual_now"]), r["id"]))
+        return {r["field"]: json.loads(r["value"]) for r in rows}
+
+    def owner(self, run_id) -> Owner:
+        o = copy.deepcopy(self.owners[self.owner_id])
+        for f, v in self._changes(run_id).items():
+            if f.startswith("rule."):
+                o.rules = [r for r in o.rules if r.id != f[5:]] + ([Rule(**v)] if v else [])
+            elif f.startswith("owner.") and f[6:] in Owner.model_fields:
+                setattr(o, f[6:], v)
+        return o
+
+    def products(self, run_id) -> dict[str, Product]:
+        """The run's own product list wins over our files."""
+        r = self.store.one("select products from runs where run_id=?", run_id)
+        base = {p["id"]: Product(**p) for p in json.loads(r["products"])} if r and r["products"] else copy.deepcopy(self._products)
+        for f, v in self._changes(run_id).items():
+            kind, _, rest = f.partition(".")
+            pid, _, field = rest.rpartition(".")
+            if kind == "product" and pid in base and field in Product.model_fields:
+                base[pid] = Product(**(base[pid].model_dump() | {field: v}))
+        return base
+
+    def valid_change(self, run_id, field: str, value) -> str | None:
+        """None when the change can be applied, else what is wrong with it."""
+        kind, _, rest = str(field).partition(".")
+        try:
+            if kind == "product":
+                pid, _, f = rest.rpartition(".")
+                p = self.products(run_id).get(pid)
+                if not p or f not in Product.model_fields:
+                    return f"no product or field called {rest}"
+                Product(**(p.model_dump() | {f: value}))
+                if f in ("price", "delivery_days") and float(value) <= 0:
+                    return f"{f} must be above zero"
+            elif kind == "rule":
+                if value:
+                    r = Rule(**value)
+                    from .policy import CHECKS
+                    if r.check not in CHECKS:
+                        return f"unknown check {r.check}"
+            elif kind == "owner":
+                o = self.owner(run_id).model_dump()
+                if rest not in o:
+                    return f"no owner setting called {rest}"
+                Owner(**(o | {rest: value}))
+            else:
+                return f"cannot change {field}"
+        except (ValueError, TypeError) as e:
+            return str(e)[:200]
+        return None

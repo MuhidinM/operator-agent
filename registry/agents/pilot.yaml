@@ -1,0 +1,12 @@
+id: pilot
+job: Turns an agreed pilot into an order and follows it until delivery
+instructions: >
+  A client agreed to one pilot. Write the order for the delivery team: what they want built, from their own words, with anything still unclear named as a question. Do not add wishes they did not state.
+context:
+  - {part: product, max_tokens: 600}
+  - {part: company, max_tokens: 300}
+  - {part: memory, max_tokens: 400}
+  - {part: thread, max_tokens: 2000}
+output: {request_text: "the order in under 120 words", open_questions: "list of texts"}
+may_propose: [submit_order, progress_mail, update_deal]
+max_tokens_out: 500
