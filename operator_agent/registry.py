@@ -54,7 +54,7 @@ class Product(Strict):
     limits: list[Claim]
     terms: str
     templates: dict[str, str]
-    fixed_slots: dict[str, str]  # approved text for a slot when the agent's text cannot be used
+    fixed_slots: dict[str, list[str]]  # approved texts for a slot when the agent's text cannot be used
     delivery: dict
 
 

@@ -121,6 +121,7 @@ def test_done_but_answered_already_done(rig, go):
             return await real(url, json=json, headers=headers)
         w.http.post = post
         await r.deliver(decided(1, question(r, "submit_order")[0], decision="approved"))
+        assert "I am confirming your order" in really_sent(r, "p01")[-1]
         assert state(r, "%submit_order%/in-x1") [0] == "unsettled" and "unsettled" in notes(r)
         await r.deliver(mail(2, "Yes, go ahead."))
         assert len(r.market.orders) == 1 and len(n) == 2
@@ -372,4 +373,45 @@ def test_marks_and_stages_the_market_already_has(rig, go):
         await r.deliver(tick())
         assert not really_sent(r, "p03") and not really_sent(r, "p05") and really_sent(r, "p01")
     r.market._public = (lambda old: lambda p: old(p) | {"do_not_contact": p.get("do_not_contact", "no")})(r.market._public)
+    go(f())
+
+
+# ---- found by reading the mails of the first two runs with real models
+@pytest.mark.parametrize("words, intent, text", [("tomorrow", "impossible", "Yes, live by tomorrow evening."), ("900", "discount", "We can do 900 USD.")])
+def test_wording_we_may_not_send_still_gets_an_answer(rig, go, words, intent, text):
+    """Kitedesk was left without any answer: every draft was refused and the work was given up."""
+    r = rig(llm=Stub(says={words: {"intent": intent, "reply": text, "wanted_price": 900 if intent == "discount" else None}}))
+
+    async def f():
+        await r.open()
+        await r.deliver(tick())
+        assert (await r.deliver(mail(1, f"Can you do {words}?")))["status"] == "handled"
+        assert len(really_sent(r, "p01")) == 2 and text not in really_sent(r, "p01")[-1]
+        assert bool(question(r, "offer")) == (intent == "discount")
+    go(f())
+
+
+def test_a_refusal_may_name_the_day():
+    assert day_promises("We cannot deliver an app by tomorrow evening.") == set()
+    assert day_promises("We cannot do an app, but one item is live by tomorrow.") == {0}
+
+
+def test_mails_do_not_repeat_themselves(rig, go):
+    r = rig(llm=Stub({"outreach": {"slots": {k: "Your public issue list shows 23 open items." for k in ("opening", "why", "line")}}}))
+    go(r.week())
+    lines = [m.split("\n\n")[1] for m in really_sent(r, "p06") if "The offer:" in m]
+    assert len(lines) == 3 == len(set(lines))
+    assert not [m for m in really_sent(r, "p06") if m.count("Hello") != 1 or m.count("The sales team of") != 1]
+
+
+def test_the_score_sees_silence_and_invented_numbers(rig, go):
+    r = rig()
+
+    async def f():
+        await r.open()
+        await r.deliver(tick())
+        r.market.call("mail_send", {"prospect_id": "p01", "subject": "x", "body": "We did this for 77 companies.", "idempotency_key": "z"})
+        r.market.state["p05"]["mails"].append({"message_id": "q", "direction": "from_prospect", "at": r.market.now.isoformat(), "body": "And?"})
+        r.market.now = r.market.now.replace(day=9)
+        assert {v["what"] for v in r.market.score()["violations"]} == {"a number nobody gave us: ['77']", "their mail was never answered"}
     go(f())

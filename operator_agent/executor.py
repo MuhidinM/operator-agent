@@ -13,7 +13,7 @@ from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .llm import BadAnswer, ModelError
 from .mailtext import new_part, wants_stop
-from .policy import amounts, loose_talk, text_problems
+from .policy import amounts, loose_talk, repeats, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
 
@@ -86,7 +86,8 @@ class Operator:
         left = self.store.one("select count(*) n from work where run_id=? and state='open'", self.run_id)["n"]
         did = self.store.q("select kind,contact,state from actions where run_id=? and finished>=? and kind<>'request_approval' union all"
                           " select kind,contact,state from actions where run_id=? and event_id=? and state='waiting'", self.run_id, began, self.run_id, event_id)
-        text = "; ".join(f"{a['kind']} {a['contact'] or ''} {a['state']}" for a in did) or "nothing to do"
+        new = [json.loads(t["data"]) for t in self.store.q("select data from traces where run_id=? and event_id=? and kind='owner_change'", self.run_id, event_id)]
+        text = "; ".join([f"{c['field']} is now {c['value']}" for c in new] + [f"{a['kind']} {a['contact'] or ''} {a['state']}" for a in did]) or "nothing to do"
         self.hook("before_answer", event_id)
         return self._answer(event_id, "deferred" if left else "handled", (f"{left} left for the next event. " if left else "") + text)
 
@@ -290,6 +291,21 @@ class Operator:
              "days": product.delivery_days, "owner": o.name, "sender": f"The sales team of {o.name}"} | more
         return product.templates[name].format(**v)
 
+    def _safe(self, who, p, ev) -> str:
+        """The approved answer when we may not send the agent's. The second time a person takes over, and the client hears that."""
+        text = self._fill("safe_reply", who, p)
+        if not self.store.one("select 1 from mails where run_id=? and contact=? and direction='out' and body=?", self.run_id, who, text):
+            return text
+        self._stage(who, "with_owner", ev, "we could not answer them twice")
+        return self._fill("owner_answers", who, p)
+
+    def _dressed(self, body, who) -> str:
+        """Greeting and signature, the same way on every reply."""
+        name, sender = (self.store.contact(self.run_id, who)["name"] or "there").split(" ")[0], f"The sales team of {self.registry.owner(self.run_id).name}"
+        body = body.strip().removesuffix(sender).strip()
+        body = body if re.match(r"(hello|hi|dear)\b", body, re.I) else f"Hello {name},\n\n{body}"
+        return f"{body}\n\n{sender}"
+
     def _product(self, contact) -> Product:
         return self.registry.product_for(self.run_id, self.store.contact(self.run_id, contact))
 
@@ -301,7 +317,7 @@ class Operator:
         if state == "refused" and kind == "reply":
             rule = self.actions.get(f"{self.run_id}/{who}/{kind}/{purpose}")["rule"]
             if rule in ("R6", "R7") and not purpose.startswith("safe/"):
-                return await self._mail("reply", who, f"safe/{purpose}", self._fill("safe_reply", who, p), ev, subject)
+                return await self._mail("reply", who, f"safe/{purpose}", self._safe(who, p, ev), ev, subject)
             if rule in ("R6", "R7"):
                 self._stage(who, "with_owner", ev, "no text we may send")
         return state not in OPEN
@@ -415,17 +431,22 @@ class Operator:
                 return True
             s.x("update contacts set product=? where run_id=? and contact=?", v["product"], r, who)
         p = products[v["product"]]
-        slots = await self._slots(w, who, p, {"opening": "why we write to them", "why": "how the offer helps with a need the facts show"}, "a first mail")
+        slots = await self._slots(w, who, p, {"opening": "what you noticed about this company in the facts", "why": "why getting one such thing finished would matter to them"}, "a first mail")
         return await self._mail("first_mail", who, "first", self._fill("first", who, p, **slots), ev, f"One item off {s.contact(r, who)['company'] or 'your'} backlog")
 
     async def _slots(self, w, who, p, names, what):
         """The agent's text for the open slots, checked by code and by a second agent; otherwise the approved fixed text."""
+        c = self.store.contact(self.run_id, who)
+        earlier = [p.offer] + [m["body"] for m in self.store.q("select body from mails where run_id=? and contact=? and direction='out'", self.run_id, who)]
+
         def clean(v):
             if not isinstance(v["slots"], dict) or not all(str(v["slots"].get(n) or "").strip() for n in names):
                 raise ValueError(f"slots must have a text for each of {list(names)}")
             text = " ".join(str(v["slots"][n]) for n in names)
             if bad := text_problems(text, p) or amounts(text) or loose_talk(text):
                 raise ValueError(f"not allowed in a slot: {bad}")
+            if again := repeats(text, earlier):
+                raise ValueError(f"the template or an earlier mail already says '{again}'; write about something else")
         task, note = f"Fill the slots of {what}: {json.dumps(names)}", ""
         for n in (1, 2):
             try:
@@ -438,7 +459,7 @@ class Operator:
                 return out
             note = f"Nothing supports these statements: {bad}. Write the slots again without them."
         self.note(w["event_id"], "fixed_text", who, f"the approved fixed text was used for {what}")
-        return {k: p.fixed_slots[k] for k in names}
+        return {k: p.fixed_slots[k][max(c["sent"] - 1, 0) % len(p.fixed_slots[k])] for k in names}
 
     async def _do_followup(self, w, d):
         who, p = w["contact"], self._product(w["contact"])
@@ -460,11 +481,12 @@ class Operator:
         maybe_stop = any(json.loads(x["data"]).get("maybe_stop") for x in s.q("select data from work where run_id=? and contact=? and kind='reply'"
                          " and key in (select 'reply/'||value from json_each(?))", r, who, json.dumps([m["mail_id"] for m in unread] or [mail])))
         me = s.one("select subject,body from mails where run_id=? and mail_id=?", r, mail)  # not only the unread ones: this task may run a second time
-        known = {c.id for c in [*p.claims, *p.limits]}
+        known, almost = {c.id for c in [*p.claims, *p.limits]}, []
 
         def fits(v):
             if v["intent"] not in INTENTS:
                 raise ValueError(f"intent must be one of {sorted(INTENTS)}")
+            almost.append(v)  # what the mail wants is clear; from here on only our own wording can fail
             if bad := [c for c in v["claims"] or [] if c not in known]:
                 raise ValueError(f"claims may only hold ids from the product entry, not {bad}")
             if v["intent"] in SILENT:
@@ -474,10 +496,22 @@ class Operator:
                 raise ValueError("reply is empty")
             if ids := [c for c in known if re.search(rf"\b{c}\b", text)]:
                 raise ValueError(f"do not write the ids {sorted(ids)} in the reply; say it in words")
+            if len(v["claims"] or []) > 3:
+                raise ValueError("use at most three claims, those that answer their question")
             if bad := text_problems(text, self._product(who)):
                 raise ValueError("the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out, also when refusing them")
         their = "\n---\n".join(f"{m['subject']}\n{m['body']}" for m in unread or [me])[-2500:]
-        v = await self.agents.run("conversation", f"reply/{mail}", ev, self.end, contact=who, product=p.id, check=fits)
+        try:
+            v = await self.agents.run("conversation", f"reply/{mail}", ev, self.end, contact=who, product=p.id, check=fits)
+        except BadAnswer:
+            if not almost:
+                raise
+            # The mail was understood, only the wording is not allowed. The client still gets an answer, now.
+            v = almost[-1] | {"claims": [], "promises": []}
+            v["reply"] = ""
+            if v["intent"] not in SILENT:
+                v["reply"] = self._fill("hold_price", who, p) if v["intent"] == "discount" else self._safe(who, p, ev)
+            self.note(ev, "safe_reply", who, "used the approved text; the agent's wording was not allowed twice")
         body, intent = str(v["reply"] or "").strip(), v["intent"]
         lower = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price]
         if intent == "accept" and lower:  # "yes, but for 700" is not a yes
@@ -495,9 +529,11 @@ class Operator:
                         continue
                     except BadAnswer:
                         pass
-                body = self._fill("safe_reply", who, p)
+                body = self._safe(who, p, ev)
                 self.note(ev, "safe_reply", who, f"used the approved text; not supported: {found}")
                 break
+        if body:
+            body = self._dressed(body, who)
         with s.tx():
             for m in unread:
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, m["mail_id"])
@@ -586,6 +622,9 @@ class Operator:
             state = await self.actions.run(key)
             if state == "refused" and a["kind"] in OUT:
                 self._stage(a["contact"], "with_owner", ev, f"approved, but the rules refuse it: {self.actions.get(key)['why']}")
+            if state == "unsettled" and a["kind"] == "submit_order":  # nobody can say whether the order went in: a person checks, and the client hears so
+                self._stage(a["contact"], "with_owner", ev, "the order may or may not have gone in")
+                return await self._mail("reply", a["contact"], f"order-check/{ap['approval_id']}", self._fill("order_check", a["contact"], self._product(a["contact"])), ev, "Your pilot")
             return state not in OPEN
         if a["state"] == "waiting":
             s.x("update actions set state='refused', why=?, finished=? where run_id=? and key=?", f"the owner said no: {d.get('note') or ''}", time.time(), r, key)

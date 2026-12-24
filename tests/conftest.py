@@ -46,7 +46,7 @@ class Stub:
 
     def outreach(self, u):
         names = json.loads(re.search(r"\{.*?\}", u.split("## task")[1], re.S).group(0))
-        return {"slots": {n: f"About your backlog ({n}, {len(self.asked)})." for n in names}}
+        return {"slots": {n: f"About your backlog ({n}, {chr(97 + len(self.asked) // 26)}{chr(97 + len(self.asked) % 26)})." for n in names}}
 
     def checker(self, u):
         return {"unproven": []}

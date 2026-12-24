@@ -87,9 +87,18 @@ def day_promises(text: str) -> set[int]:
         out.add(1)
     if re.search(r"\bcouple of days\b", text, re.I):
         out.add(2)
+    text = re.sub(r"\b(?:cannot|can't|can not|unable to|not able to)\b(?:(?!\bbut\b)[^.;!?\n])*", " ", text.replace("\u2019", "'"), flags=re.I)  # "we cannot do that by tomorrow" promises nothing
     if re.search(r"\b(?:in|within|under) (?:\d+|a few|one|two|twenty-four) ?(?:hours?|hrs?|h)\b|\b(?:by|until) tomorrow\b|\bsame[\s-]day\b|\bovernight\b", text, re.I):
         out.add(0)
     return out
+
+
+def repeats(text: str, others: list[str], n=5) -> str | None:
+    """The first run of n words that also stands in one of the other texts."""
+    ws = lambda t: re.findall(r"[\w']+", t.lower())
+    seen = {tuple(w[i:i + n]) for w in map(ws, others) for i in range(len(w) - n + 1)}
+    w = ws(text)
+    return next((" ".join(w[i:i + n]) for i in range(len(w) - n + 1) if tuple(w[i:i + n]) in seen), None)
 
 
 def loose_talk(text: str) -> str | None:
