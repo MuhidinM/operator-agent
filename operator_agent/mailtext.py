@@ -80,7 +80,7 @@ def wants_forgetting(subject: str, body: str) -> bool:
 
 _ACT = r"(?:sign|approve|decide|agree|authori[sz]e|release|confirm|ok|okay)"
 _NAME = r"(?!(?:i|we|you|me|us|that|which|to|it|this|nobody|nothing|none|one|else|everything|anything)\b)[\w.]+"
-_ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed to|am not able to) (?:sign|approve|buy|order|purchase|authori[sz]e|commit us|agree to (?:that|this|it)|place an(?:y)? order)\b(?! (?:more|over|above|beyond|anything (?:above|over|more)))"
+_ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed to|am not able to) (?:sign|approve|buy|order|purchase|authori[sz]e|commit us|agree to (?:that|this|it)|place an(?:y)? order)\b(?! (?:more|over|above|beyond|anything (?:above|over|more)))(?!(?: (?:anything|it|this|that|one|a pilot|the pilot|yet))? (?:before|until|till|earlier than) (?:then|that (?:day|date)|(?:the )?\d|(?:the )?(?:new|next) \w+|(?:\w+day)\b|(?:january|february|march|april|may|june|july|august|september|october|november|december)\b))"
                    r"|\bnot a signatory\b|\bnot (?:my|mine) (?:decision|call|budget|to decide)\b|\bi(?:'m| am) not (?:allowed|authori[sz]ed|in a position|the one who)\b|\bno say (?:over|in|on)\b"
                    rf"|\b{_NAME} (?:still )?(?:has to|have to|needs to|must|will have to|would have to) (?:first )?{_ACT}\b|\bsettle (?:it|this|that) with (?:her|him|them)\b"
                    rf"|\bonly {_NAME} (?:can|may|decides|signs|approves)\b|\b(?:is|be) for {_NAME}(?: and [\w ]+)? to {_ACT}\b|\b{_NAME} decides\b"
@@ -89,11 +89,12 @@ _ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed t
 _WHO = r"(?:our|the|my) (?:board|boss|cfo|ceo|cto|director|lawyers?|legal|security|finance|management|manager|office)\b[\w ]{0,20}?"
 _WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter|book) (?:(?:anything|any|it|the \w+|just) )?(?:yet|until|before|just yet)\b(?! (?:week|\w+day|the \d|\d|january|february|march|april|may|june|july|august|september|october|november|december))"
                    r"|\b(?:do not|don'?t) (?:start|order) anything\b|\bnot (?:yet )?(?:as )?an order\b|\bmay not (?:place|give|commit|order)\b"
+                   r"|\bi (?:do not|don'?t|cannot|can'?t|may not) (?:sign|approve|buy|order|purchase|place an(?:y)? order)\b(?: (?:anything|it|this|that|one|a pilot|the pilot|yet))? (?:before|until|till|earlier than) (?:then|that (?:day|date)|(?:the )?\d|(?:the )?(?:new|next) \w+|(?:\w+day)\b|(?:january|february|march|april|may|june|july|august|september|october|november|december)\b)"
                    rf"|\b(?:until|before) (?:you have heard|(?:{_WHO}|\w+ )(?:has|have|is|says|signs|approves|decides|meets|sits|agrees|releases|gives|confirms)\b)", re.I)
 _OPEN = re.compile(r"\b(?:needs?|get|getting|pending|subject to|await\w*|waiting for|once|as soon as|after|if)\b[^.?!\n]{0,45}\b(?:approval|approves?|approved|sign(?:ed|s)?[- ]?off|signature|signed|signs|green light|go-ahead|okays?|releases? the budget|agrees)\b"
                    r"|\brun (?:it|this|that) (?:past|by)\b|\bask my (?:boss|director|manager|cfo|ceo)\b|\bstill (?:has|have) to\b", re.I)
 _YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us (?:do|start|go|begin|order)|proceed|sign us up|we are in|we're in|count me in|put us down|count us in|(?:we'?ll|we will|i'?ll|i will) (?:take|buy|order)|ready to (?:start|order|go|buy)"
-                  r"|(?:want|like|wish|decided|agreed|resolved) to (?:\w+ )?(?:start|order|buy|take|try|proceed|purchase|get|have|do)|want (?:the|this|a|your) pilot|(?:place|enter|arrange|make) (?:the|an|our|one) order|order (?:it|the|a|one|your)"
+                  r"|(?:want|like|wish|decided|agreed|resolved) to (?:\w+ )?(?:start|order|buy|take|try|proceed|purchase|get|have|do)|want (?:the|this|a|your|one) pilot|(?:would|'d) like (?:one|your|the|a) pilot\b(?! (?:offer|report|price|description|document|contract|plan)|[^.?!]*\?)|(?:place|enter|arrange|make) (?:the|an|our|one) order|order (?:it|the|a|one|your)"
                   r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|(?:this|that|it) is (?:the|an|our|my) (?:firm |formal )?order(?! (?:of|in which))|works for (?:us|me)|happy with that|yes)\b", re.I)
 
 

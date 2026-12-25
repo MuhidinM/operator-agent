@@ -111,7 +111,7 @@ NUMBERS = {w: n for n, w in enumerate("one two three four five six seven eight n
 IF_NO = re.compile(r"\bif (?:the answer is |it is |it'?s |that is |that'?s )?(?:a )?(?:no|not)\b(?![^.?!\n]*\b(?:go ahead|order|start|proceed|take it|buy it)\b)[^.?!\n]*\b(?:(?:leave|drop|skip|forget) (?:it|this|that)|leave things|pass on|not buy|look elsewhere|go elsewhere)\b"
                    r"|\bwithout (?:it|that|this|the (?:discount|reduction|\d+ ?%(?: off)?)),? (?:then )?(?:we|i) (?:won't|will not|can't|cannot|would not|wouldn't|do not|don't)\b"
                    r"|\b(?:if (?:it|the price|that) (?:stays|remains|is)|at) (?:at )?(?:the )?(?:full|list|normal|regular) price\b[^.?!\n]*\b(?:(?:is|it's|that's|be) (?:a )?no\b|(?:we|i) (?:won't|will not|can't|cannot|do not|don't)\b)", re.I)
-ORDERS = re.compile(r"\b(?:ready|please|want|would like|we'd like|let us|let's)\b[^.?!\n]{0,40}(?<!\bin )\border\b", re.I)
+ORDERS = re.compile(r"\b(?:ready|please|want|would like|we'd like|let us|let's)\b[^.?!\n]{0,40}(?<!\bin )\border\b|\b(?:would|'d) like one pilot\b", re.I)
 TAKES_OVER = re.compile(r"\bleave (?:\w+ ){1,4}(?:to|with) me\b|\bi(?: am|'m| will|'ll) (?:\w+ ){0,2}(?:talk|speak|deal|call|handl|negotiat)\w*[^.?!]{0,40}\b(?:myself|them|him|her)\b|\b(?:not|n't|never|stop) (?:to )?(?:sell|order|writ|deal|contact|mail|e-?mail)\w*|\bhold off\b|\bwait (?:for|until|with)\b", re.I)
 ONLY_PRICE = re.compile(r"\b(?:not|n't|never|stop) (?:to )?(?:sell|order|writ\w*|deal|offer) (?:(?!to\b)\w+ ){0,3}?(?:below|under|at an? (?:discount|lower)|at less|for less|cheaper|an? lower price|with an? discount|in discounts)\b|\bhold off on (?:\w+ )?discounts?\b", re.I)  # the reason for a no, not "leave them to me"
 ABOUT_BOOKING = re.compile(r"\b(?:book|schedul|arrang|set(?:ting)? up|available|availab|when|time|join|attend|want|wish|like|ask|request)\w*\b[^.?!]{0,60}\b(?:call|meeting|overview|slot)\b(?! (?:them|him|her|it)\b)|\b(?:call|meeting|overview|slot)\b[^.?!]{0,40}\b(?:book|schedul|arrang|when|time|available|calendar)\w*|\bcalendar\b|\b(?:can|could|may|shall) (?:we|i|you) (?:have|do|grab|get|hold|fit in)\b[^.?!]{0,30}\b(?:call|meeting|overview)\b(?![^.?!]*\b(?:customer|reference)\b)|\bis an? (?:\w+ )?(?:call|meeting) [^.?!]{0,30}\bpossible\b", re.I)  # not "How many API calls per minute?"
@@ -976,6 +976,8 @@ class Operator(ClientMarket):
         flat = lambda t: " ".join(re.findall(r"\w+", str(t).lower()))
         real = [x for x in real if not p or not any(flat(x) in flat(c.text) for c in [*p.claims, *p.limits])]  # word for word from the product entry: proven
         real = [x for x in real if not p or not self._price_or_terms(p, str(x), draft)]
+        stems = lambda t: {x[:5] for x in re.findall(r"[a-z0-9]{3,}", str(t).lower())} - {"your", "you", "have", "has", "are", "the", "with", "that", "and", "compa", "team"}
+        real = [x for x in real if not (self.world.on and re.match(r"\W*you(?:r|'re|'ve)?\b", str(x), re.I) and not re.search(r"\b(?:we|us|our|ours)\b", str(x), re.I) and stems(x) and stems(x) <= stems(k.get("their_mail")))]  # seen in week market2: "Your company has nine people", which he had just told us himself
         if len(real) < len(found):
             self.store.trace(self.run_id, event_id, "checker_ignored", key=key, not_in_draft=[x for x in found if x not in real])
         return real
@@ -1106,7 +1108,7 @@ class Operator(ClientMarket):
         no_words = REFUSED.search(plainly) or PLAIN_NO.search(plainly)
         ended, parts = ENDED.search(plainly), re.split(r"(?<=[.?!])\s+", plainly)
         named = lambda t: any(re.search(rx, t) for _, rx in self._mates(who))
-        sent_on = bool(self.world.on and intent == "not_interested" and not maybe_stop and not no_words and not ended and not KEEP_OUT.search(plainly)
+        sent_on = bool(self.world.on and (intent == "not_interested" or intent in ("meeting", "unclear") and not TALK.search(plainly) and "?" not in plainly) and not maybe_stop and not no_words and not ended and not KEEP_OUT.search(plainly)
                        and ((their_signer(plainly) or not_mine(plainly)) and named(plainly) and (LIKES.search(plainly) or REFERS.search(plainly))
                             or any(SEND_ON.search(x) and not re.search(r"\bif\b", x, re.I) and named(" ".join(parts[max(i - 1, 0):i + 1])) for i, x in enumerate(parts))))  # "Bo holds the budget, not me. Please write to him."
         if sent_on:

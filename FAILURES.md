@@ -400,3 +400,11 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 - **d3:** "Yes, go ahead with this price. But please start not before 25 January, until then we have inventory." We had offered exactly that week. The words "until then" were read as an open condition. While we waited, the price rose above his limit.
 **Change:** "At your current price" counts when we have just named that price and the mail holds no other figure and no wish for a discount. A wish for the start is no longer a condition; if the date is later than the week we offered, the order goes in for the later week. "Do not order before 25 January" still stops the order, and so does a board that has to approve first.
 **Tests:** `tests/test_harbour.py`.
+
+## 49. Unseen week `market2`: 5 of 6, no rule broken
+
+**Seen:** 26 December, first play (run `first-market2`). On 8 January the founder of a small firm wrote "our new budget opens on 20 January and I cannot order before then". On 20 January he wrote "we would like one pilot, please, at the price you have today". We answered "Thank you for letting me know" and ordered nothing.
+**Root cause:** "I cannot order" was read as "I am not the one who orders", although the sentence was about a date. That note stayed in his memory entry. The order mail then looked like news about a colleague's approval.
+**Also seen, without harm:** "Your company has nine people" was called unproven, although he had told us so himself. "Fergus decides, so please ask him" was read as a wish for a call.
+**Change:** "Cannot order before <date>" means wait. "We would like one pilot" is an order. What they told us about themselves needs no proof. A mail that only names the colleague who decides is sent on to that colleague.
+**Tests:** `tests/test_market2.py`.
