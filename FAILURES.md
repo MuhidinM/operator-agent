@@ -306,3 +306,11 @@ Three reviewers attacked the version, and three others tried to refute what they
 **Seen:** run `calm-signoff`, 5 of 6 companies right, no violations. The checker of Brackenholt Tram Signals writes that he is done and that "she" will order. We asked him to confirm the order, he answered "That is not for me to say. Marguerite Oldacre places the orders", and we asked nobody else.
 **Change:** When the person we ask says that somebody else orders, and names one colleague or did so in the mail, that colleague is asked.
 **Also seen in that run:** a call booked for 10:00 although the mail came at 15:00 the same day, and an order for "week 2 of next month" that became week-3. Both fixed.
+
+## 40. Unseen week `committee`: 3 of 6
+
+**Seen:** run `calm-committee`, 3 of 6 companies right, no violations. It ran on the version from before number 38.
+- Brackwater Playhouse Tickets: the boss orders and mentions that his assistant had ordered for him. We asked the assistant. That is the first fault of number 38, already fixed when this run ended.
+- Tarnhow Pension Records: the security officer asks four numbered questions. Our whole answer was "Yes. Yes. Yes. Yes." Each yes was true, and the checker passes true sentences, but nobody can put that in a file.
+- Hollin & Marsh Bookbinders: the buyer asks which price counts, the old or the new one. Our code saw "before anything is ordered", took it for "please wait", and threw the agent's answer away. He never got the figure.
+**Change:** Several questions need a full sentence each. A question about the price gets the price in force, also in a mail that says "not yet". Somebody who tells us "only Emeric can order" is no longer treated as a buyer who waits, so nobody is asked twice for an order they cannot give.
