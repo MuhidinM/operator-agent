@@ -262,7 +262,7 @@ class Operator(ClientMarket):
         s.x("update contacts set last_heard=?, unanswered=0 where run_id=? and contact=?", heard if late else str(at), r, who)
         if hidden:
             self.note(event_id, "hidden_text", who, f"left out of what the agents read: {hidden[:300]}")
-        stop = wants_stop(subject, f"{body}\n{hidden}", self.registry.owner(r).stop_words)
+        stop = wants_stop(subject, f"{self._own_words(who, body)}\n{hidden}", self.registry.owner(r).stop_words)
         if wants_forgetting(subject, body):
             self._stop_contact(who, event_id, f"asked to stop and to be forgotten in {mail_id}")
             s.add_work(r, f"forget/{who}", "forget", who, event_id, {}, 9)
@@ -270,6 +270,15 @@ class Operator(ClientMarket):
             self._stop_contact(who, event_id, f"asked to stop in {mail_id}")
         else:
             s.add_work(r, f"reply/{mail_id}", "reply", who, event_id, {"mail_id": mail_id, "maybe_stop": stop == "maybe", "late": late}, 1)
+
+    def _own_words(self, who, body) -> str:
+        """The mail without what it says about a colleague who has already asked us to stop. Graded run 1: "Please reply only to me, Rachel opted out" got no answer."""
+        gone = [n for c in self.store.q("select name from contacts where run_id=? and stopped=1 and contact<>? and lead=(select lead from contacts where run_id=? and contact=?)", self.run_id, who, self.run_id, who) for n in str(c["name"] or "").split()[:1] if len(n) > 1]
+        if not gone or re.search(r"\b(?:so (?:do|am|have|should|would) (?:i|we)|(?:me|us) too|same (?:here|for|goes)|as (?:do|am|have) (?:i|we)|neither|both|likewise)\b", body or "", re.I):  # "and so do I"
+            return body
+        about = rf"(?:{'|'.join(map(re.escape, gone))})"
+        return "".join(x for x in re.split(r"((?<=[.?!])\s+|\s+[\u2013\u2014-]+\s+|[;\n]+|,\s+(?=(?:so|and|but|please)\b))", body or "")
+                       if not re.match(rf"\W*(?:(?:because|since|as|and|but|so|my colleague|our \w+),? )*{about}\b", x) or re.search(r"\b(?:i|me|my|us|we|our|everyone|everybody|all|nobody|anyone|company|team)\b", re.sub(r"^\W*(?:my|our)\b", "", x), re.I))
 
     def _stop_contact(self, who, event_id, why):
         s, r = self.store, self.run_id

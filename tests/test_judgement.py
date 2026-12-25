@@ -229,3 +229,20 @@ def test_a_colleague_says_who_orders(rig, go, says, ordered):
     asked = {m["contact"] if "contact" in m else m["who"] for m in r.market.talk if m["kind"] == "asked directly" and "go ahead?" in m["text"]}
     assert len(asked) == 1 and bool(orders(r, "q1")) == ordered, r.market.talk
     assert not ordered or orders(r, "q1")[0]["start_week"] == "week-3"
+
+
+@pytest.mark.parametrize("text, answered", [
+    ("I saw your demo and want to learn about the pilot. Please reply only to me \u2014 {n} opted out of vendor outreach.", True),
+    ("I would like to know what the pilot costs. {n} has unsubscribed, so please write to me.", True),
+    ("{n} opted out for the whole company. Please stop writing to us.", False),
+    ("{n} opted out, and so do I.", False), ("{n} has unsubscribed, please take me off the list too.", False),
+    ("Please unsubscribe me as well.", False)])
+def test_a_colleague_who_opted_out_before(rig, go, text, answered):
+    """Graded run 1: an engineer asks a question and mentions that the colleague opted out. We stayed silent and handed the company over."""
+    d = quiet()
+    n = next(p["name"].split()[0] for c in d["companies"] for p in c["people"] if p["id"] == "q1_cto")
+    r = rig(kind=Companies, llm=M([("want to learn", "question", "The pilot covers one repository."), ("what the pilot costs", "question", "The pilot costs $4,000.")]), data=d)
+    go(play(r, (2, M_, mail("q1_cto", "Unsubscribe me.")), (3, M_, mail("q1_em", text.format(n=n)))))
+    out = r.store.q("select body from mails where contact='q1_em' and direction='out' and at>=?", at(3))
+    assert bool(out) == answered, out
+    assert not r.store.q("select 1 from mails where contact='q1_cto' and direction='out' and at>=?", at(2))

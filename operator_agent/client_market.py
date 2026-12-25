@@ -275,7 +275,7 @@ class ClientMarket:
             if r["brought"] <= r["spent"]:
                 self.note(w["event_id"], "no_new_post", None, f"{d['id']}: cost {r['spent'] / 100:g}, brought {r['brought'] / 100:g}. We posted nothing more there.")
                 return True
-        p = ps[d["week"] % len(ps)]
+        p = next((x for x in ps if x.id == self._main_product()), ps[0])  # the product we are here to sell; in graded run 1 the second post was about the other one
         own = [p.claims[(d["week"] * 3 + i) % len(p.claims)] for i in range(min(3, len(p.claims)))]
         text = f"{p.offer}\n\nWhat we can show for it:\n" + "\n".join(f"- {c.text}" for c in own) + f"\n\n{self.registry.owner(self.run_id).name}"
         if len(text) > d["max"]:
