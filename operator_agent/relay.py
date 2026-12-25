@@ -50,6 +50,15 @@ def left(item) -> float | None:
     return s if 0 < s < 600 else None
 
 
+def whole(v):
+    """No fractions in an answer. Practice runs 1 and 2: each answer that held 0.0 reached Sim Hours as empty and was graded "wrong outcome"; each one with 0 was right."""
+    if isinstance(v, dict):
+        return {k: whole(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [whole(x) for x in v]
+    return (int(v) if v == int(v) else f"{v:g}") if isinstance(v, float) else v
+
+
 class Relay:
     def __init__(self, front, url, key, transport=None, log: Path | None = None, wait=20, say=print):
         self.front, self.log, self.wait, self.say = front, log, wait, say
@@ -114,7 +123,7 @@ class Relay:
         mid, t = item["message_id"], time.time()
         if mid not in self.done:
             ack = asyncio.create_task(self.ack(mid)) if item.get("tool") == "deliver" else None
-            self.done[mid] = await self.answer(item)
+            self.done[mid] = whole(await self.answer(item))
             if ack:
                 await ack
         await self.send(mid, self.done[mid])

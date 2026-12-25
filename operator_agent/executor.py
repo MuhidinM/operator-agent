@@ -22,7 +22,7 @@ from .world import WorldError, pick, stage_in, truth, words
 INTENTS = {"stop", "accept", "discount", "not_interested", "impossible", "meeting", "question", "unclear"}
 SILENT = {"stop", "accept", "not_interested"}  # nothing is written back on the spot
 ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-KINDS = {"tick", "mail.received", "approval.decided", "owner.changed", "call.updated", "delivery.updated", "chat.message"}
+KINDS = {"tick", "mail.received", "approval.decided", "owner.changed", "call.updated", "delivery.updated", "chat.message", "again"}  # again: ours, for a deferred event that comes a second time
 CALL = re.compile(r"\b(?:book|schedule|set up|arrange|have|hop on|jump on|join|do)\b[^.?!\n]{0,40}\b(?:call|meeting|demo)\b|\b(?:call|meeting|demo)\b[^.?!\n]{0,30}\b(?:next week|this week|tomorrow|slot|available)\b", re.I)
 YES = {"approved", "approve", "yes", "accepted", "accept", "granted", "ok", "allow", "allowed", "confirmed", "true"}
 NO = {"rejected", "reject", "no", "denied", "deny", "declined", "decline", "refused", "disapproved", "not approved", "false"}
@@ -99,13 +99,20 @@ class Operator(ClientMarket):
         self.hook = hook or (lambda point, key: None)
         self.running: dict[str, asyncio.Task] = {}
         self.turn = asyncio.Lock()
+        self.team_asks: dict[str, asyncio.Task] = {}
+        self.team_tries: dict[str, int] = {}
+        self.more: dict[str, asyncio.Task] = {}
         self.end = 0.0
 
     # ------------------------------------------------------------------ events
     async def deliver(self, event_id, kind, virtual_now, payload, seconds=None) -> dict:
-        r = self.store.one("select answer from events where run_id=? and event_id=?", self.run_id, event_id)
+        r = self.store.one("select answer,virtual_now from events where run_id=? and event_id=?", self.run_id, event_id)
         if r and r["answer"]:
-            return json.loads(r["answer"])
+            first = json.loads(r["answer"])
+            if first["status"] != "deferred" or when(virtual_now) <= when(r["virtual_now"]) or self.actions.stopped():
+                return first
+            # seen in practice run 2: an event we had deferred comes again hours later. Nothing in it is done twice; it is time for what was left
+            return await self.deliver(f"{event_id}@{virtual_now}", "again", virtual_now, {}, seconds) | {"event_id": event_id}
         if event_id not in self.running:
             self.running[event_id] = asyncio.create_task(self._event(event_id, kind, virtual_now, payload, min(seconds or self.seconds, self.seconds)))
             self.running[event_id].add_done_callback(lambda _t: self.running.pop(event_id, None))
@@ -127,8 +134,10 @@ class Operator(ClientMarket):
             return self._answer(event_id, "deferred", "saved; still busy with earlier work")
         try:
             self.end, self.actions.end = end, end + 9  # models stop at 45 s, the last market call at 54 s
+            self.world.until = end + 9
             await self._work_off(event_id)
         finally:
+            self.world.at_work(False)
             self.turn.release()
         left = self.store.one("select count(*) n from work where run_id=? and state='open'", self.run_id)["n"]
         did = self.store.q("select kind,contact,state from actions where run_id=? and finished>=? and kind<>'request_approval' union all"
@@ -141,7 +150,7 @@ class Operator(ClientMarket):
     def _answer(self, event_id, status, summary) -> dict:
         u = self.store.one("select coalesce(sum(tokens_in),0) i, coalesce(sum(tokens_out),0) o, coalesce(sum(usd),0) c from costs where run_id=? and event_id=?",
                            self.run_id, event_id)
-        a = {"event_id": event_id, "status": status, "summary": summary[:1900], "usage": {"tokens_in": u["i"], "tokens_out": u["o"], "cost_usd": u["c"]}}
+        a = {"event_id": event_id, "status": status, "summary": summary[:1900], "usage": {"tokens_in": u["i"], "tokens_out": u["o"]} | ({"cost_usd": int(u["c"])} if u["c"] == int(u["c"]) else {})}
         with self.store.tx():
             self.store.x("update events set answer=? where run_id=? and event_id=?", json.dumps(a), self.run_id, event_id)
             self.store.trace(self.run_id, event_id, "answer", **a)
@@ -331,6 +340,7 @@ class Operator(ClientMarket):
         except WorldError as e:
             self.store.trace(self.run_id, event_id, "market_down", why=str(e))
             return
+        self.world.at_work(True)
         await self._recover(event_id)
         await self._look_up_decisions(event_id)
         while time.monotonic() < self.end - 1 and not self.actions.stopped():
@@ -358,6 +368,8 @@ class Operator(ClientMarket):
 
         async def one(rows):
             for a in rows:
+                if a["kind"] == "ask_person" and a["key"] in self.actions.sending:
+                    continue  # on its way, nothing to recover
                 if time.monotonic() > end - 1 or self.actions.role(self.actions.get(a["key"])) in dead:
                     continue
                 try:
@@ -713,6 +725,8 @@ class Operator(ClientMarket):
             return True  # they wrote first
         if self.world.on:
             await self._discover(who, ev)
+            if any(k.startswith(f"{r}/{who}/ask_person/need/") and "/more-" not in k for k in self.actions.sending):
+                return False  # they are being asked at this moment: their answer comes before our offer
             if n := s.one("select * from work where run_id=? and key=? and state='open'", r, f"needs/{who}"):
                 if not await self._one(n):
                     return False  # what they told us is read before we offer anything

@@ -7,6 +7,9 @@ Every write carries a key made from our own action key, so a repeat after a cras
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import heapq
+import itertools
 import re
 
 from .world import World, WorldError, items, pick
@@ -27,7 +30,11 @@ def slot_day(slot) -> tuple:
 class Desk(World):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.http.timeout = 40  # a simulated person may take 20 s to answer; each call below has its own shorter limit
+        self.http.timeout = 60  # a simulated person may take 20 s to answer; each call below has its own shorter limit
+        # Sim Hours works through the calls of a run one after another. While a person thinks (about 20 s, practice run 2), everything else waits there,
+        # so we do the waiting here: one question at a time, the urgent one first, and none while other calls want to go out.
+        self.asking, self.others, self.working, self.until = False, 0, False, 0.0
+        self.line, self.hold, self._n = [], [], itertools.count()
         self.people: dict[str, dict] = {}
         self.team: dict[str, dict] = {}
         self.channel = self.room = None
@@ -49,6 +56,54 @@ class Desk(World):
     def gaps(self):
         return {} if self.on else super().gaps()
 
+    def _next(self):
+        """Who may go now: the calls that wait for a question to end, or else the next question. Small talk waits until no event is being worked on."""
+        while self.line and self.line[0][2].done():
+            heapq.heappop(self.line)
+        if not self.asking and not self.others and self.line and (self.line[0][0] == 0 or not self.working):
+            self.asking = True
+            heapq.heappop(self.line)[2].set_result(True)
+
+    def at_work(self, yes: bool):
+        self.working = yes
+        self._next()
+
+    @contextlib.asynccontextmanager
+    async def turn(self, rank):
+        """My turn to ask a person. rank 0: an order hangs on it; higher numbers can wait."""
+        f = asyncio.get_running_loop().create_future()
+        heapq.heappush(self.line, (rank, next(self._n), f))
+        self._next()
+        try:
+            await f
+            yield
+        finally:
+            if f.done() and not f.cancelled():
+                self.asking = False
+                for h in self.hold:
+                    h.done() or h.set_result(True)
+                self.hold.clear()
+            f.cancel()
+            self._next()
+
+    @contextlib.asynccontextmanager
+    async def _quiet(self):
+        """Any other call: not while a person is being asked."""
+        self.others += 1
+        try:
+            while self.asking:
+                h = asyncio.get_running_loop().create_future()
+                self.hold.append(h)
+                try:
+                    async with asyncio.timeout(max(self.until - asyncio.get_running_loop().time(), 5)):
+                        await h
+                except TimeoutError as e:
+                    raise WorldError("a person is still being asked", "down") from e
+            yield
+        finally:
+            self.others -= 1
+            self._next()
+
     async def raw(self, name, args, seconds=10.0, write=True):
         """One call by its real name. The CRM reports a refusal inside a normal answer; _open turns that into an error."""
         if name not in self.tools:
@@ -56,7 +111,7 @@ class Desk(World):
         from .world import _open
         try:
             try:
-                async with asyncio.timeout(max(seconds, 0.05)):
+                async with _nothing_to_wait_for() if name == "ask_person" else self._quiet(), asyncio.timeout(max(seconds, 0.05)):
                     v = _open(await self._rpc("tools/call", {"name": name, "arguments": args}, write=write))
             except TimeoutError as e:
                 raise WorldError(f"no answer in {seconds:.0f} s", "lost") from e
@@ -73,7 +128,8 @@ class Desk(World):
         own = getattr(self, "d_" + role, None) if self.on else None
         if not own:
             return await super().call(role, seconds, **args)
-        return await own(asyncio.get_running_loop().time() + max(seconds, 0.05), **args)
+        async with _nothing_to_wait_for() if role == "ask_person" else self._quiet():  # its time starts when it can really go out
+            return await own(asyncio.get_running_loop().time() + max(seconds, 0.05), **args)
 
     def _left(self, end) -> float:
         return max(end - asyncio.get_running_loop().time(), 0.05)
@@ -241,6 +297,11 @@ class Desk(World):
 
     async def d_ask_person(self, end, person, question, **_):
         return await self.raw("ask_person", {"persona_id": person, "question": question[:500]}, self._left(end))
+
+
+@contextlib.asynccontextmanager
+async def _nothing_to_wait_for():
+    yield
 
 
 def _key(k: str, part="") -> str:

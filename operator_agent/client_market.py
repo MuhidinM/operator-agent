@@ -92,6 +92,8 @@ class ClientMarket:
         if s.one("select 1 from traces where run_id=? and kind='settled_in'", r):
             if not self.world.people:  # we were restarted: who belongs to which company has to be known before anything is recovered
                 await self.world.list_all("list_prospects", max(min(15, self.end - time.monotonic()), 1))
+            self._ask_team(event_id)
+            self._ask_more(event_id)
             return
         if not s.one("select owner from runs where run_id=?", r)["owner"]:
             await self._read_brief(event_id)
@@ -99,22 +101,47 @@ class ClientMarket:
             self._list_contact(p, event_id)
         for w in s.q("select * from work where run_id=? and kind='record' and state='open'", r):  # a stop is on the client's record before anything else
             await self._one(w)
-        limit = min(self.end - 8, time.monotonic() + 18)  # people answer slowly or not at all; the event itself still needs time
-
-        async def ask(rx, q):
-            who = self.world.member(rx)
-            if who:
-                try:
-                    v = await self.world.call("ask_person", seconds=max(limit - time.monotonic(), 1), person=who, question=q)
-                    s.remember(r, "business", "team", who, f"Asked: {q} Answer: {str(v.get('reply'))[:500]}", f"asked {who}", self._now())
-                except WorldError as e:
-                    self.note(event_id, "no_answer", None, f"{who}: {e}")
-        # everybody is asked before anybody is written to: a need or a hard condition is worth most before the first offer
-        await asyncio.gather(*(ask(*q) for q in TEAM_QUESTIONS), *(self._discover(p["contact"], event_id, limit) for p in s.q("select contact from contacts where run_id=? and stopped=0 and last_heard is null", r)))
+        # Everybody is asked before anybody is written to: a need or a hard condition is worth most before the first offer. People answer one after
+        # another and slowly, so we wait here only when nothing else is to be done; the questions go on between the events.
+        self._ask_team(event_id)
+        urgent = s.one("select 1 from work where run_id=? and state='open' and kind<>'plan'", r)
+        limit = min(self.end - 8, time.monotonic() + (1 if urgent else 18))
+        await asyncio.gather(asyncio.wait({*self.team_asks.values()} or {asyncio.create_task(asyncio.sleep(0))}, timeout=max(limit - time.monotonic(), 0.05)),
+                             *(self._discover(p["contact"], event_id, limit) for p in s.q("select contact from contacts where run_id=? and stopped=0 and last_heard is null order by rank", r)))
         boss, row = self.world.member(r"owner$", "owner|ceo"), s.one("select owner from runs where run_id=?", r)["owner"]
         if boss and row:
             s.x("update runs set owner=? where run_id=?", json.dumps(json.loads(row) | {"person": self.world.team[boss]["name"]}), r)
         s.trace(r, event_id, "settled_in", people=list(self.world.people), team=list(self.world.team))
+
+    def _ask_more(self, event_id):
+        """The market suggests several questions for some people. The first is asked before we write; the others when there is time."""
+        for c in self.store.q("select contact,body from contacts where run_id=? and stopped=0", self.run_id):
+            for n, q in enumerate((json.loads(c["body"] or "{}").get("ask") or [])[1:4], 2):
+                key = f"{self.run_id}/{c['contact']}/ask_person/need/more-{n}"
+                if not self.actions.get(key) and key not in self.more:
+                    self.more[key] = asyncio.create_task(self._ask(c["contact"], q, event_id, f"need/more-{n}", time.monotonic() + 0.1))
+                    self.more[key].add_done_callback(lambda t: t.cancelled() or t.exception())
+
+    def _ask_team(self, event_id):
+        """The client's own people: the questions the market suggests for them, then ours. Each once, twice when no answer came.
+        Practice run 2 kept a requirement hidden because we never put the owner's suggested question."""
+        s, r = self.store, self.run_id
+
+        async def ask(who, q, key):
+            try:
+                async with self.world.turn(1):
+                    v = await self.world.call("ask_person", seconds=55, person=who, question=q)
+                s.remember(r, "business", "team", key, f"Asked: {q} Answer: {str(v.get('reply'))[:500]}", f"asked {who}", self._now())
+            except WorldError as e:
+                self.note(event_id, "no_answer", None, f"{who}: {e}")
+        todo = [(who, q, f"{who}/{n}") for who, t in self.world.team.items() for n, q in enumerate(t["ask"][:3], 1)]
+        todo += [(who, q, who) for rx, q in TEAM_QUESTIONS if (who := self.world.member(rx))]
+        for who, q, key in todo:
+            old = self.team_asks.get(key)
+            if old and not old.done() or self.team_tries.get(key, 0) >= 2 or s.one("select 1 from memory where run_id=? and scope='business' and subject='team' and key=?", r, key):
+                continue
+            self.team_tries[key] = self.team_tries.get(key, 0) + 1
+            self.team_asks[key] = asyncio.create_task(ask(who, q, key))
 
     async def _read_brief(self, event_id):
         s, r = self.store, self.run_id
@@ -215,7 +242,7 @@ class ClientMarket:
         """What does this person need? Their own words are worth more than our guess. Two tries, at different moments. _after reads the answer."""
         for n in (1, 2):
             a = self.actions.get(f"{self.run_id}/{who}/ask_person/need/{n}")
-            if a and a["state"] == "done":
+            if a and (a["state"] == "done" or a["key"] in self.actions.sending):  # answered, or being asked right now
                 return
             if not a or a["state"] not in ("unsettled", "refused", "cancelled"):
                 c = json.loads(self.store.contact(self.run_id, who)["body"] or "{}")
@@ -231,10 +258,13 @@ class ClientMarket:
         if stop == "clear":
             return self._stop_contact(who, a["event_id"], "asked to stop when we asked them a question")
         if "/ask_person/need/" in a["key"]:
-            s.remember(r, "person", who, "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
+            more = a["key"].rpartition("/more-")[2] if "/need/more-" in a["key"] else ""
+            if more and any(said[:600] in m["text"] for m in s.recall(r, "person", who)):
+                return  # the same answer as before
+            s.remember(r, "person", who, f"also said {more}" if more else "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
             if who_decides(said) == "else" and their_signer(said):  # "Mrs Winslade and the board decide on suppliers, not I": we write to somebody else first
                 s.remember(r, "person", who, "may not buy alone", said[:300], "their own answer", self._now())
-            s.add_work(r, f"needs/{who}", "needs", who, a["event_id"], {"answer": said[:1500], "maybe_stop": stop == "maybe"}, 2)
+            s.add_work(r, f"needs/{who}" + (f"/{more}" if more else ""), "needs", who, a["event_id"], {"answer": said[:1500], "maybe_stop": stop == "maybe"}, 2)
 
     async def _read_need(self, key, event_id, who, answer) -> dict:
         """The needs agent's reading of an answer: {limit, words, stop}. Code checks that the limit exists and the words are theirs."""

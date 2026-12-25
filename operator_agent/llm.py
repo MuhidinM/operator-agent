@@ -30,19 +30,51 @@ class Busy(ModelError):
 
 
 class LLM:
-    def __init__(self, store, key=None, base=None, models=None, second_after=7.0, parallel=8, first_wait=2.0):
-        self.first_wait = first_wait
+    def __init__(self, store, key=None, base=None, models=None, second_after=7.0, parallel=8, first_wait=2.0, longest_wait=6.0):
+        self.first_wait, self.longest_wait = first_wait, longest_wait
         self.store, self.models, self.second_after = store, models or MODELS, second_after
         self.key = key or os.environ.get("NVIDIA_API_KEY", "")
         self.base = (base or os.environ.get("MODEL_BASE_URL") or "https://integrate.api.nvidia.com/v1").rstrip("/")
         self.usd = (float(os.environ.get("MODEL_USD_IN", "0")), float(os.environ.get("MODEL_USD_OUT", "0")))  # per million tokens; 0 on the free tier
         self.gate = asyncio.Semaphore(parallel)
-        self.pause = {m: 0.0 for m in self.models}  # model -> do not ask before this moment
-        self.refused = {m: 0 for m in self.models}  # refusals in a row, so that each wait is longer than the last
+        # One line per model. Seen 25 Dec 2026, 17:24: asked every 5 s, 12 of 16 calls were answered; asked every second, 12 of 80.
+        self.gap = {m: 0.0 for m in self.models}     # seconds between two calls: grows with a refusal, shrinks with an answer
+        self.free_at = {m: 0.0 for m in self.models}  # do not ask before this moment
+        self.waiting = {m: 0 for m in self.models}
+        self.line = {m: asyncio.Lock() for m in self.models}
+        self.slower_at = {}
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(45, connect=8))
 
     def spent(self) -> float:
         return self.store.one("select coalesce(sum(usd),0) s from costs")["s"]
+
+    def wait_for(self, model) -> float:
+        """Seconds until a new call to this model could go out."""
+        return max(self.free_at[model] - time.monotonic(), 0) + self.waiting[model] * self.gap[model]
+
+    def pick(self) -> str:
+        """The first model, unless its line is clearly longer."""
+        return min(self.models, key=lambda m: self.wait_for(m) + (self.first_wait if m != self.models[0] else 0))
+
+    async def _my_turn(self, model):
+        self.waiting[model] += 1
+        try:
+            async with self.line[model]:  # who gives up while waiting takes nobody's turn
+                while (left := self.free_at[model] - time.monotonic()) > 0:
+                    await asyncio.sleep(left)
+                self.free_at[model] = time.monotonic() + self.gap[model]
+        finally:
+            self.waiting[model] -= 1
+
+    def _refused(self, model, sent, told=""):
+        if sent >= self.slower_at.get(model, 0):  # calls sent before the last change say nothing about the new pace
+            self.gap[model] = min(max(self.gap[model] * 1.5, self.first_wait), self.longest_wait)
+            self.slower_at[model] = time.monotonic()
+        wait = min(float(told), 20) if told.replace(".", "", 1).isdigit() else self.gap[model]
+        self.free_at[model] = max(self.free_at[model], time.monotonic() + wait * random.uniform(1, 1.2))
+
+    def _answered(self, model):
+        self.gap[model] = self.gap[model] * 0.85 if self.gap[model] > self.first_wait / 2 else 0.0
 
     async def _once(self, model, system, user, max_tokens, who):
         run_id, event_id, agent = who
@@ -50,16 +82,15 @@ class LLM:
             raise ModelError(f"the cap of {CAP_USD} USD is reached")
         t0, tin, tout, outcome = time.time(), 0, 0, "cancelled"
         try:
-            await asyncio.sleep(max(self.pause.get(model, 0) - time.monotonic(), 0))
+            await self._my_turn(model)
             async with self.gate:
+                sent = time.monotonic()
                 r = await self.http.post(self.base + "/chat/completions", headers={"Authorization": f"Bearer {self.key}"},
                                          json={"model": model, "max_tokens": max_tokens, "temperature": 0.2, "chat_template_kwargs": {"enable_thinking": False},
                                                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
             if r.status_code == 429:  # seen 25 Dec 2026 with three markets at once: 366 of 494 calls refused, and every client handed over within a second
                 outcome = "http 429"
-                n = self.refused[model] = self.refused.get(model, 0) + 1
-                told = r.headers.get("retry-after", "")
-                self.pause[model] = max(self.pause.get(model, 0), time.monotonic() + min(float(told) if told.replace(".", "", 1).isdigit() else self.first_wait * 2 ** (n - 1), 20) * random.uniform(1, 1.3))
+                self._refused(model, sent, r.headers.get("retry-after", ""))
                 raise Busy(outcome)
             if r.status_code != 200:
                 outcome = f"http {r.status_code}"
@@ -67,7 +98,7 @@ class LLM:
             d = r.json()
             u = d.get("usage") or {}
             tin, tout = u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
-            self.refused[model] = 0
+            self._answered(model)
             text = d["choices"][0]["message"].get("content") or ""
             outcome = "ok" if text else "empty"
             if not text:
@@ -84,15 +115,20 @@ class LLM:
         """The first good answer within `seconds`."""
         if seconds <= 0.5:
             raise ModelError("no time left")
-        end, queue, running, errors, busy = time.monotonic() + seconds, [*self.models, self.models[0]], set(), [], False
+        first = self.pick()
+        end, queue, running, errors, busy = time.monotonic() + seconds, [first, *(m for m in self.models if m != first), first], set(), [], False
+        due, silent = True, 0
         try:
             while queue or running:
                 left = end - time.monotonic()
                 if left <= 0:
                     raise (Busy if busy else ModelError)("out of time; " + "; ".join(errors))
-                if queue:
+                # a second call beside a slow one only where nobody stands in line: it would take the turn of another question
+                if queue and (due or not running or self.wait_for(queue[0]) <= 0 and not self.gap[queue[0]]):
                     running.add(asyncio.create_task(self._once(queue.pop(0), system, user, max_tokens, who)))
                 done, running = await asyncio.wait(running, timeout=min(left, self.second_after) if queue else left, return_when=asyncio.FIRST_COMPLETED)
+                silent = 0 if done else silent + 1
+                due = silent >= 2  # nothing for twice that long: ask the other one, line or not
                 for t in done:
                     if t.exception() is None:
                         return t.result()
@@ -101,8 +137,10 @@ class LLM:
                     errors.append(str(t.exception()))
                     if isinstance(t.exception(), Busy):  # it goes back into the line; the model with the shortest wait is asked first
                         busy = True
-                        if len(queue) < 2 and len(errors) < 40:
-                            queue.append(min(self.models, key=lambda m: self.pause.get(m, 0)))
+                        due = True
+                        if len(errors) < 40:
+                            queue.insert(0, self.pick())
+                            del queue[3:]
             raise ModelError("; ".join(errors))
         finally:
             for t in running:

@@ -24,7 +24,7 @@ OPEN = {"held", "unknown"}  # answers of run() after which the work stays open
 OURS = {"booked", "claims", "unproven", "for", "fingerprint", "basis", "client_mail"}  # kept in the record, not sent to the market
 RETRIES = (0.2, 1.0, 2.5)
 CALL_S = 8.0  # the longest one market call may take
-SLOW = {"ask_person": 25.0}  # people take longer than programs
+SLOW = {"ask_person": 55.0}  # people take longer than programs: about 20 s in practice run 2
 GIVE_UP = 6  # events after which an action the market keeps refusing to settle goes to the owner
 
 
@@ -90,9 +90,9 @@ class Actions:
 
     async def run(self, key, end=None) -> str:
         """Check the action against the rules as they are now, then do it at most once."""
-        if key in self.sending:
-            return await asyncio.shield(self.sending[key])
         a = self.get(key)
+        if key in self.sending:
+            return await self._wait(a, self.sending[key], end)
         if a["state"] in FINAL:
             return a["state"]
         if self.stopped():
@@ -114,10 +114,31 @@ class Actions:
         if a["kind"] not in ROLE:  # nothing to send: a note on the owner's list
             return self._done(a, {})
         # No await since the checks above, so neither a stop nor a new mail can have come in between.
-        t = asyncio.create_task(self._send(key, maybe, min(end or self.end, self.end)))
+        t = asyncio.create_task(self._ask_in_line(key, maybe) if self._slow(a) else self._send(key, maybe, min(end or self.end, self.end)))
         self.sending[key] = t
-        t.add_done_callback(lambda _t: self.sending.pop(key, None))
-        return await asyncio.shield(t)
+        t.add_done_callback(lambda _t: (self.sending.pop(key, None), _t.cancelled() or _t.exception()))
+        return await self._wait(a, t, end)
+
+    def _slow(self, a) -> bool:
+        return a["kind"] == "ask_person" and getattr(self.world, "on", False)
+
+    async def _wait(self, a, task, end) -> str:
+        """A person may answer after this event is over. The question goes on without us, and the answer is kept: "held" for now."""
+        if self._slow(a):
+            done, _ = await asyncio.wait({task}, timeout=max(min(end or self.end, self.end) - time.monotonic(), 0.05))
+            return task.result() if done and not task.cancelled() else "held"
+        return await asyncio.shield(task)
+
+    async def _ask_in_line(self, key, maybe) -> str:
+        try:
+            async with self.world.turn(3 if "/need/more-" in key else 2 if "/ask_person/need/" in key else 0):
+                return await self._send(key, maybe, time.monotonic() + SLOW["ask_person"] + 1)
+        except asyncio.CancelledError:
+            pass
+        finally:
+            if self.stopped() and self.get(key)["state"] not in FINAL:  # a question changes nothing in the market, so a stop leaves nothing open
+                self._set(key, "cancelled", why="stopped by the owner", finished=time.time())
+        return self.get(key)["state"]
 
     async def _ask_owner(self, a, d, end) -> str:
         """One question for each exact content and price. "held" as long as the question has not reached the owner."""
@@ -144,7 +165,7 @@ class Actions:
                 c = self.store.contact(self.run_id, a["contact"])
                 if c["stage"] != a["payload"]["stage"]:
                     return self._close(a, "cancelled", "a newer stage replaced it", tell=False)
-            elif a["kind"] != "request_approval":  # a second question does no harm either; a second mail or order does
+            elif a["kind"] not in ("request_approval", "ask_person"):  # a second question does no harm either; a second mail or order does
                 seen = await self._look(a, end)
                 if seen:
                     return self._done(a, {"found": True})
@@ -255,6 +276,9 @@ class Actions:
 
     async def wait_for_sending(self, limit) -> int:
         """After a stop: let calls already on their way finish. Returns how many may or may not have happened."""
+        for k, t in self.sending.items():
+            if "/ask_person/" in k:
+                t.cancel()
         left = [t for t in self.sending.values() if not t.done()]
         if left:
             _, pending = await asyncio.wait(left, timeout=limit)

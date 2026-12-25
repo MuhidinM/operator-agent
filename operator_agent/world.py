@@ -36,6 +36,10 @@ class World:
         self.session, self.tools, self._ids = None, {}, itertools.count(1)
         self.on_call = on_call or (lambda **k: None)
         self.may_write = lambda: True
+        self.until = 0.0  # when the event being worked on has to be answered
+
+    def at_work(self, yes: bool):
+        """Only a market that answers one call at a time has to know (desk.py)."""
 
     async def _rpc(self, method, params=None, notify=False, write=False, again=True):
         msg = {"jsonrpc": "2.0", "method": method, "params": params or {}}

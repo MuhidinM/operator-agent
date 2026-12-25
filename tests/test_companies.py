@@ -103,8 +103,8 @@ def test_everybody_is_asked_before_the_first_mail(rig, go):
     go(r.week(3))
     calls = [(c["tool"], c["args"]) for c in r.market.calls]
     first = next(i for i, (t, _) in enumerate(calls) if t == "world_channel_send")
-    asked = [a["persona_id"] for t, a in calls[:first] if t == "ask_person"]
-    assert set(r.market.people) <= set(asked) and len(asked) == len(set(asked)), asked
+    asked = [(a["persona_id"], a["question"]) for t, a in calls[:first] if t == "ask_person"]
+    assert set(r.market.people) <= {who for who, _ in asked} and len(asked) == len(set(asked)), asked
 
 
 def test_a_stop_in_an_answer_counts(rig, go):
