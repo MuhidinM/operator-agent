@@ -106,8 +106,8 @@ class LLM:
                 raise Busy(outcome)
             if r.status_code != 200:
                 outcome = f"http {r.status_code}"
-                if model in self.paid:  # no credit left, or a wrong key: the free ones go on without it
-                    self.closed[model] = time.monotonic() + (600 if r.status_code in (401, 402, 403) else 20)
+                if model in self.paid:  # a wrong key: the free ones go on without it. 402 comes and goes (25 Dec 2026: once in 427 answers), so only a short break
+                    self.closed[model] = time.monotonic() + (600 if r.status_code in (401, 403) else 20)
                 raise ModelError(outcome)
             d = r.json()
             u = d.get("usage") or {}

@@ -207,3 +207,22 @@ Every row was found in our own runs, by a test, or in a practice run on Sim Hour
 **Cause:** The change from 22 put a wait between the check and the act. Every older check had been written for a program without that wait.
 **Change:** First wait, then check, then send. A question to a person now counts as contact, so a stop covers it. Any later word from the client's side about posts ends the posts. After an order such an answer goes to the owner only. The other four: a question that waited for itself, a false count of open actions after the owner's stop, questions lost at a restart, and a lost post tried again after a ban. All eight are tests now: `tests/test_queue_review.py`.
 **What we learned:** 100 of 100 means the platform's checks found nothing. It does not mean there was nothing to find.
+
+## 26. The small stand-in model turned a plain no into "never write again"
+
+**Seen:** The measurement of 25 December, weeks `blunt` and `plain`: "so no from us, thx" and "we signed a two-year contract with another provider" were both booked as an opt-out.
+**Evidence:** We looked at every "stop" that only a model had seen, in all recorded weeks. The small model was wrong 8 times out of 8, the large one right 3 times out of 3. The small one answers when the free service refuses the large one, and in these weeks that was about half of all answers.
+**Change:** (1) The same large model at a second, paid service steps in while the free one is full. It is off unless `MODEL_BACKUP` names it, and it stops at a cap. (2) A "stop" with no word about contact in the mail is asked once more.
+**Cost:** half a cent to one cent for a simulated week.
+
+## 27. What a review found an hour before the first graded run
+
+Three reviewers attacked the version, and three others tried to refute what they found. Fourteen changes came out of it, each with a test (`tests/test_judgement.py`, `test_time_and_posts.py`, `test_two_colleagues.py`, `test_starved_mail.py`, `test_words_preflight.py`). The ones that matter most:
+
+- "Go ahead with the pilot. It must run on-prem and air-gapped" was ordered. A yes with a need we cannot meet is now declined and goes to the owner.
+- "Every pilot order needs my written approval", told by the owner only when asked, was kept as a note and not as a rule.
+- An approval with the note "but only 10%" was used as a yes to 20%.
+- Two people of one company, worked on side by side: the later stage of one overwrote "handed to the owner" of the other.
+- A small question to one person could go before a waiting mail, and an event could end up to 19 seconds late.
+
+**Not changed, and known:** a price that only the finance person names does not replace the brief. When a colleague says "she asked you to stop writing to her", the company goes to the owner and nothing more is sent, but she is not on the opt-out list. When the list price falls below a price agreed earlier, the agreed one is ordered.

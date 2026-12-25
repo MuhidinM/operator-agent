@@ -97,6 +97,13 @@ def test_without_credit_or_beyond_the_cap_the_free_ones_go_on(monkeypatch):
     assert ask() == "paid/large" and ask() == "free/small" and m.spent() == 0.01
 
 
+def test_one_refused_payment_is_a_short_break(monkeypatch):
+    m, seen, ask = paid(monkeypatch, {"free/large": [429], "paid/large": [402, 200], "free/small": [200]})
+    assert ask() == "free/small" and 0 < m.closed["paid/large"] - time.monotonic() <= 20
+    m.closed["paid/large"] = 0
+    assert ask() == "paid/large"
+
+
 def test_no_paid_service_unless_it_is_named(monkeypatch):
     monkeypatch.delenv("MODEL_BACKUP", raising=False)
     monkeypatch.setenv("OPENROUTER_API_KEY", "p")
