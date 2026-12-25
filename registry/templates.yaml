@@ -12,5 +12,6 @@ no_discount: "Hello {name},\n\nI asked {owner} about a lower price and the answe
 price_changed: "Hello {name},\n\nThank you, we would be glad to start. One thing first, so that we agree on the same terms: the price is {price} {currency} and delivery takes {days} working days. {terms} This differs from what I wrote to you before. Is that all right for you?\n\n{sender}"
 hold_price: "Hello {name},\n\nThank you. I cannot agree to a lower price myself, so I am asking {owner} about it and will come back to you. Until then the price is {price} {currency}, delivered in {days} working days.\n\n{sender}"
 order_check: "Hello {name},\n\nThank you, we have your yes. I am confirming your order with our delivery team together with {owner}, and I will write to you as soon as it is settled.\n\n{sender}"
+call_booked: "Hello {name},\n\nYour call with {owner} is booked for {ref}.\n\n{sender}"
 started: "Hello {name},\n\nYour pilot order has been accepted by our delivery team (reference {ref}). Delivery takes {days} working days. I will write when it is ready.\n\n{sender}"
 delivered: "Hello {name},\n\nYour pilot is delivered (reference {ref}). {note}\n\n{sender}"

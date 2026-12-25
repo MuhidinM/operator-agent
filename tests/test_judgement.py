@@ -256,3 +256,24 @@ def test_a_week_of_next_month(rig, go, text, week):
     go(play(r, (15, M_, mail("q1_cto", text))))
     assert len(orders(r, "q1")) == 1
     assert week is None or orders(r, "q1")[0]["start_week"] == week
+
+
+@pytest.mark.parametrize("tool", ["calendar_list_bookings", "calendar_list_slots", "calendar_book_call"])
+def test_a_call_booked_late_is_confirmed(rig, go, tool):
+    """Graded run 1: the calendar was down when he asked for a call. It was booked at the next event, and he never heard the time."""
+    class Asks(M):
+        def conversation(self, u):
+            return super().conversation(u) | {"ask_owner": "Can we schedule a technical overview?"}
+    r = rig(kind=Companies, llm=Asks([("calendar slot", "meeting", "I will ask Imani about a call.")]), data=quiet())
+    async def story():
+        await r.open()
+        await event(r, 1, "tick", {"day": 1}, at(1))
+        r.market.faults.append({"tool": tool, "mode": "down", "times": 60})
+        await event(r, 2, M_, mail("q1_cto", "Can we grab a calendar slot for a 20-minute overview?"), at(3))
+        r.market.faults.clear()
+        for i in (4, 5):
+            await event(r, i, "tick", {"day": i}, at(i))
+    go(story())
+    out = [m["body"] for m in r.store.q("select body from mails where contact='q1_cto' and direction='out' and at>=? order by seq", at(3))]
+    assert len(r.market.bookings) == 1 and len(out) == 2 and "arranging your call" in out[0] and "is booked for day" in out[1], out
+    assert not r.store.q("select 1 from actions where kind='hand_over' and contact='q1_cto'")
