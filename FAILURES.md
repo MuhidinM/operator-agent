@@ -416,3 +416,16 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause 2:** nothing in the agent noticed that a letter with a price and a question had stayed unanswered.
 **Change:** the wording is known now, and the test uses the whole mail. The second change matters more: whoever does not answer our price for three days is asked directly, once. That also catches wording that we have never seen.
 **Tests:** `tests/test_everyday.py`.
+
+## 51. Our fixes for 48 and 49 were attacked before we merged them: 14 more faults
+
+**Seen:** 26 December, two rounds with one attacker and one checker each. All were found by tests, before anything was merged.
+**The worst ones:**
+- "Please start on 25 January, until then our CFO has to release the funds" was taken for a plain wish about the start, and we ordered. Now only harmless reasons (stocktaking, holiday, no time) are dropped.
+- "We would order one pilot, but not at your current price" was ordered.
+- We could order for an earlier week than they had asked for.
+- "I cannot order before the new CTO has signed" was taken for a date, so nobody wrote to the person who may buy.
+- "You get a SOC 2 Type II report" went out, although we do not have one: the client had asked for it, and we took the question for proof.
+**Lesson:** a fix for "we were too careful" makes the agent bolder, so it needs an attack of its own.
+**Not solved:** a condition like "our board only starts looking at it on 25 January" is left to the model that reads the answer.
+**Tests:** `tests/test_after_harbour.py`, `tests/test_after_market2.py`.

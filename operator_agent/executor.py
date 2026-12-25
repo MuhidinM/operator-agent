@@ -17,7 +17,7 @@ from .agents import Agents
 from .client_market import ClientMarket, _money, binding, free_week, need_in, we_have
 from .desk import slot_day
 from .llm import BadAnswer, Busy, ModelError
-from .mailtext import NO_ANSWER, wants_new_call, conditional, only_a_price_wish, orders_if_granted, named_date, time_to_come, wished_day, wished_time, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
+from .mailtext import NO_ANSWER, wants_new_call, conditional, only_a_price_wish, orders_if_granted, named_date, time_to_come, wished_day, wished_time, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, plain_yes, they_said, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -31,7 +31,7 @@ YES = {"approved", "approve", "yes", "accepted", "accept", "granted", "ok", "all
 NO = {"rejected", "reject", "no", "denied", "deny", "declined", "decline", "refused", "disapproved", "not approved", "false"}
 HOLDS = re.compile(r"\bwithout my (?:signature|approval|sign-?off|ok(?:ay)?)\b|\b(?:before|until) i (?:have |'ve )?(?:sign|approve|agree)d?\b|\bi (?:have not|haven't) (?:yet )?(?:signed|approved|agreed)\b", re.I)
 OPEN_NO = re.compile(r"\bif (?:i am|i'm|we are|we're) (?:wrong|mistaken)\b|\b(?:please|do) correct me\b|\bprove (?:me|us) wrong\b|\b(?:i|we)(?: will| would|'ll|'d)(?: (?!not|never)\w+)? (?:think again|reconsider|look again|change (?:my|our) minds?)\b|\bunless you (?:can (?:show|prove)|hold|do have)\b", re.I)
-OUR_KEYS = re.compile(r"in their words|also said|may not buy alone|second approval|cannot meet|about the price|would also pay|outside|stop$", re.I)  # written by code only: an agent's note may not replace them
+OUR_KEYS = re.compile(r"in their words|also said|may not buy alone|second approval|cannot meet|about the price|would also pay|not before|outside|stop$", re.I)  # written by code only: an agent's note may not replace them
 CLOSED = {"won", "lost", "no_fit", "opted_out", "with_owner"}
 
 
@@ -130,6 +130,8 @@ _WEEKDAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day\b(?!')"
 _THEN = rf"(?:on (?:\w+day|the \d|\d)|that (?:morning|day|week|afternoon)|tomorrow|next (?:week|month|\w+day)|by \w+day|in (?:a few|a couple of|\w+) (?:days|weeks)|the (?:next|same) (?:day|morning)|{_WEEKDAY})"
 WRITES_THEN = re.compile(rf"\b(?:i|we)(?:'ll| will| shall) (?:\w+ )?{_WRITE}{_GAP}\b{_THEN}\b|\byou(?:'ll| will| shall) (?:\w+ )?hear (?:back )?from (?:me|us)\b{_GAP}\b{_THEN}\b|(?:^|[.?!,;:\n])\s*(?:and |then )?{_THEN}[^.?!,;]{{0,15}},? (?:i|we)(?:'ll| will| shall) (?:\w+ )?{_WRITE}", re.I)
 NOT_YET = re.compile(r"\b(?:not|before|until|if|unless|once|after|maybe|later)\b|n't\b", re.I)
+MEET = re.compile(r"\b(?:invite|join|come(?! back)|video|see (?:you|me|us|each other)|minutes|book)\b", re.I)  # a wish to meet without the word call; only next to a day or a time
+FOR_ME = re.compile(r"\b(?:tell|show|send|give) (?:me|us)\b|\bexplain\b|\b(?:would like|'d like|want|need|wish) to (?:know|see|understand)\b", re.I)  # a request to us that needs an answer
 TALK = re.compile(r"\b(call|meet(?! (?:that|this|your|it|the|these|those)\b)|meeting|demo|talk|chat|speak|discuss|calendar|slot|zoom|phone|(?:give me|give us) a ring)\b", re.I)
 
 
@@ -993,8 +995,7 @@ class Operator(ClientMarket):
         flat = lambda t: " ".join(re.findall(r"\w+", str(t).lower()))
         real = [x for x in real if not p or not any(flat(x) in flat(c.text) for c in [*p.claims, *p.limits])]  # word for word from the product entry: proven
         real = [x for x in real if not p or not self._price_or_terms(p, str(x), draft)]
-        stems = lambda t: {x[:5] for x in re.findall(r"[a-z0-9]{3,}", str(t).lower())} - {"your", "you", "have", "has", "are", "the", "with", "that", "and", "compa", "team"}
-        real = [x for x in real if not (self.world.on and re.match(r"\W*you(?:r|'re|'ve)?\b", str(x), re.I) and not re.search(r"\b(?:we|us|our|ours)\b", str(x), re.I) and stems(x) and stems(x) <= stems(k.get("their_mail")))]  # seen in week market2: "Your company has nine people", which he had just told us himself
+        real = [x for x in real if not (self.world.on and they_said(str(x), str(k.get("their_mail") or "")))]  # seen in week market2: "Your company has nine people", which he had just told us himself
         if len(real) < len(found):
             self.store.trace(self.run_id, event_id, "checker_ignored", key=key, not_in_draft=[x for x in found if x not in real])
         return real
@@ -1104,6 +1105,8 @@ class Operator(ClientMarket):
             v["intent"], v["reply"], v["claims"] = "meeting", "", []
         body, intent = str(v["reply"] or "").strip(), v["intent"]
         wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(call_part(me["body"])) or intent == "meeting" and TALK.search(call_part(me["body"]))))
+        meets = bool(self.world.on and intent == "meeting" and not wants_call and not maybe_stop and any(MEET.search(x) and not re.search(r"\b(?:pilot|order|start)\b", x, re.I) and (wished_day(x, self._today()) or wished_time(x)) for x in re.split(r"(?<=[.?!\n])\s*", call_part(me["body"]))))
+        wants_call = wants_call or meets  # "Please book Thursday at 10 with me"
         if self.world.on and intent == "meeting" and not maybe_stop and not asks(me["body"]) and s.one("select 1 from actions where run_id=? and contact=? and kind='book_meeting' and state='done'", r, who):
             wants_call, intent, body, v["claims"], v["ask_owner"] = False, "question", self._fill("noted", who, p), [], None  # "Thank you, I have put it in my calendar."
         if d.get("late") and intent not in ("question", "stop") and not maybe_stop and self._decided_later(who, mail):
@@ -1125,9 +1128,14 @@ class Operator(ClientMarket):
         no_words = REFUSED.search(plainly) or PLAIN_NO.search(plainly)
         ended, parts = ENDED.search(plainly), re.split(r"(?<=[.?!])\s+", plainly)
         named = lambda t: any(re.search(rx, t) for _, rx in self._mates(who))
-        sent_on = bool(self.world.on and (intent == "not_interested" or intent in ("meeting", "unclear") and not TALK.search(plainly) and "?" not in plainly) and not maybe_stop and not no_words and not ended and not KEEP_OUT.search(plainly)
+        referred = bool(self.world.on and (intent == "not_interested" or intent in ("meeting", "unclear") and not TALK.search(plainly) and "?" not in plainly) and not maybe_stop and not no_words and not ended and not KEEP_OUT.search(plainly)
                        and ((their_signer(plainly) or not_mine(plainly)) and named(plainly) and (LIKES.search(plainly) or REFERS.search(plainly))
                             or any(SEND_ON.search(x) and not re.search(r"\bif\b", x, re.I) and named(" ".join(parts[max(i - 1, 0):i + 1])) for i, x in enumerate(parts))))  # "Bo holds the budget, not me. Please write to him."
+        sent_on = referred and not meets and not (intent != "not_interested" and FOR_ME.search(plainly))
+        if meets and any(REFERS.search(x) and re.search(r"\b(?:join|come|invite)\b", x, re.I) and named(" ".join(parts[max(i - 1, 0):i + 1])) for i, x in enumerate(parts)):
+            s.add_work(r, f"tell/join/{mail}", "tell", who, ev, {"text": f"They would like a colleague to be in the call: {plainly[:300]}"}, 4)
+        elif referred and not sent_on and (mate := self._named(who, me["body"])):  # their own wish is answered, and the colleague hears from us too
+            s.add_work(r, f"first/{mate}", "first", mate, ev, {}, 6)
         if sent_on:
             self.note(ev, "sent_to_a_colleague", who, their[:300])  # seen in week partners: "I recommend it. I'm not allowed to order. Cosima does that, please write to her" was read as a no
             intent, body, v["claims"], v["ask_owner"] = "accept", "", [], None
@@ -1143,6 +1151,8 @@ class Operator(ClientMarket):
             decides, plain = "else", False  # whatever words they use, the colleague is the one to write to
         if decides == "else" and not (intent == "accept" and plain) and (sent_on or their_signer(me["body"])) and intent != "impossible":
             s.remember(r, "person", who, "may not buy alone", new_part(me["body"])[:300], mail, self._now())
+        if intent not in SILENT:
+            self._mark_not_before(who, me["body"], mail)
         if intent == "accept" and decides in ("else", "wait") and not plain and not self._ordered(who):  # seen in week-north-1: "I would love to have this. I do not sign for anything though" became an order
             self.note(ev, "not_theirs_to_order", who, their[:300])
             asked_price = [x for x in brief.sentences(" ".join(new_part(me["body"]).split())) if x.endswith("?") and re.search(r"\b(?:price|figure|cost|amount|which (?:one|of them)|\d[\d,]{2,})\b", x, re.I)]
@@ -1420,7 +1430,8 @@ class Operator(ClientMarket):
         """Do we know already that somebody else has to agree: from this person, or from a colleague who wrote that nothing is bought without them?"""
         s, r, lead = self.store, self.run_id, self.store.contact(self.run_id, who)["lead"]
         newest = {m["contact"]: m["body"] for m in s.q("select m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, lead, who)} if lead else {}
-        return any(HOLDS.search(new_part(b).replace("\u2019", "'")) and not self._no_say(c) for c, b in newest.items()) or any(m["key"] in ("may not buy alone", "second approval") for m in s.recall(r, "person", who))
+        return any(HOLDS.search(new_part(b).replace("\u2019", "'")) and not self._no_say(c) for c, b in newest.items()) or any(
+            m["key"] in ("may not buy alone", "second approval") or m["key"] == "not before" and not m["text"][:10] <= self._today().isoformat() for m in s.recall(r, "person", who))
 
     def _named(self, who, text) -> str | None:
         """A colleague whom this text names and whom we have not written to yet."""
@@ -1531,7 +1542,7 @@ class Operator(ClientMarket):
                     s.x("update memory set replaced_by=id where run_id=? and scope='system' and subject=? and key='order waits' and replaced_by is null", r, who)
                     return await self._mail("reply", who, f"declined/{d['mail_id']}", self._fill("declined", who, p), ev, "Your pilot")
                 if said == "yes":  # whoever has to agree has agreed
-                    s.x("update memory set replaced_by=id where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, who)
+                    s.x("update memory set replaced_by=id where run_id=? and subject=? and key in ('may not buy alone','not before') and replaced_by is null", r, who)
                 if s.contact(r, who)["stopped"]:
                     return True
                 if said != "yes" and not d.get("again") and not re.match(r"\W*(?:no|not)\b", words_, re.I) and (who_decides(d.get("client_mail") or "") not in ("wait", "open") or self._is_settled(d.get("client_mail"))) and not re.search(r"\bi order nothing\b|\b(?:not|n't) (?:order|place the order)\b", f"{words_} {d.get('client_mail')}", re.I) and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition

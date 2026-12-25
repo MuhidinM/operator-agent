@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .llm import ModelError
-from .mailtext import _ON, named_date, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, start_wish, their_signer, wants_stop, who_decides, without_past_dates
+from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -372,6 +372,7 @@ class ClientMarket:
             if more and any(said[:600] in m["text"] for m in s.recall(r, "person", who)):
                 return  # the same answer as before
             s.remember(r, "person", who, f"also said {more}" if more else "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
+            self._mark_not_before(who, said, "their own answer")
             if who_decides(said) == "else" and their_signer(said):  # "Mrs Winslade and the board decide on suppliers, not I": we write to somebody else first
                 s.remember(r, "person", who, "may not buy alone", said[:300], "their own answer", self._now())
             if any(who_decides(x) in ("else", "open") and re.search(r"\b(?:purchas\w*|buy\w*|bought|suppliers?|vendors?|contracts?|spend\w*|orders?)\b", x, re.I) for x in brief.sentences(said)):
@@ -633,6 +634,11 @@ class ClientMarket:
             if re.search(rf"\b(?:start\w*|begin\w*|kick\w* off)\b[^.?!\n]{{0,20}}\b{month}\b", x, re.I) and not THEIR_START.search(x) and not WEEK.search(x):
                 return 1, " of next month"
         return None, ""
+
+    def _mark_not_before(self, who, text, source) -> None:
+        """"I cannot order before 25 January": a yes that comes before that day is asked back (_doubt)."""
+        if self.world.on and (x := not_before(text, self._today())):
+            self.store.remember(self.run_id, "person", who, "not before", f"{x[0] or 'no date'}: {x[1]}", source, self._now())
 
     def _today(self):
         return datetime.fromtimestamp(when(self._now()), timezone.utc).date()
