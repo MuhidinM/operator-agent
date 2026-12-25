@@ -1,5 +1,6 @@
 """Three products from three registry entries. No product name appears in the agent's code."""
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -52,8 +53,20 @@ PROOF = yaml.safe_load((HERE.parent / "evidence" / "product-claims.yaml").read_t
 def test_every_claim_has_its_quote_in_this_repository(p):
     assert set(PROOF[p.id]) == {c.id for c in [*p.claims, *p.limits]}
     for q in PROOF[p.id].values():
-        if REPOS[q["repo"]].exists():
-            assert q["quote"] in (REPOS[q["repo"]] / q["file"]).read_text(encoding="utf-8"), q
+        for part in [q, *q.get("more", [])]:
+            if REPOS[q["repo"]].exists():  # the committed file, not the working copy: a reader can open only the first
+                at = f"{PROOF['sources'][q['repo']]['commit']}:{part['file']}"
+                got = subprocess.run(["git", "-C", str(REPOS[q["repo"]]), "show", at], capture_output=True, encoding="utf-8")
+                assert got.returncode == 0 and part["quote"] in got.stdout, (at, part["quote"])
+
+
+@pytest.mark.parametrize("p", PRODUCTS.values(), ids=lambda p: p.id)
+def test_every_approved_sentence_rests_on_a_claim_a_limit_or_a_term(p):
+    sentences = {s for texts in p.fixed_slots.values() for t in texts for s in re.split(r"(?<=[.!?])\s+", t.strip())}
+    assert sentences == set(PROOF["approved_texts"][p.id])
+    basis = {c.id: c.text for c in [*p.claims, *p.limits]} | {"offer": p.offer, "fits": p.fits, "terms": p.terms}
+    for sentence, b in PROOF["approved_texts"][p.id].items():
+        assert b["words"] in basis[b["from"]], sentence
 
 
 def test_each_company_gets_its_own_product_through_its_own_channel(rig, go):

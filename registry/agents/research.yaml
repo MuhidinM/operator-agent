@@ -12,5 +12,5 @@ context:
   - {part: company, max_tokens: 700}
   - {part: their_mail, max_tokens: 500}
   - {part: memory, max_tokens: 400}
-output: {need: "object: product id -> exact words copied from the facts, or null", excluded_by: "exact words copied from the facts, or null", product: "product id or null", reason: "one sentence", facts: "list of {key, text}: key is a short name such as backlog or team"}
+output: {need: "object: product id -> exact words copied from the facts, or null", excluded_by: "exact words copied from the facts, or null", product: "product id or null", reason: "one sentence", facts: "list of {key, text}: key is a short name such as team or releases"}
 may_propose: [update_deal]

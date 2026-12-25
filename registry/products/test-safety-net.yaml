@@ -12,7 +12,7 @@ claims:
 limits:
   - {id: L1, text: "Tests do not catch everything: in practice runs our checks caught 68 of 156 bugs that we planted on purpose.", evidence: "verified-delivery-harness: CLAIMS.md, known gap 6"}
   - {id: L2, text: "All runs so far were simulated clients, not real companies.", evidence: "verified-delivery-harness: CLAIMS.md"}
-terms: "One part of the product, agreed in writing before work starts. Fixed price. If the tests do not run in your own project, the client pays nothing."
+terms: "One part of the product, agreed in writing before work starts. Fixed price. The tests stay in your own project, and your team may run and change them. If the tests do not run in your own project, the client pays nothing."
 templates:
   subject: "Tests for one risky part of {company}"
   first: "Hello {name},\n\n{opening}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"

@@ -9,6 +9,7 @@ delivery_days: 8
 claims:
   - {id: C1, text: "On five coding tasks our setup cost an estimated 18% less at list prices than the strong model alone would have cost for the same work.", evidence: "routed-harness: RESULTS.md, CLAIMS.md R2"}
   - {id: C2, text: "Every choice is recorded with its reason and can be replayed: 275 of 275 choices came out the same.", evidence: "routed-harness: observations/raw/2026-12-12-replay-0.5.2.jsonl"}
+  - {id: C3, text: "The setup can be switched off: in a short test of ours the next calls went to one model again.", evidence: "routed-harness: CLAIMS.md C7, observations/raw/2026-12-12-route-command.jsonl"}
 limits:
   - {id: L1, text: "It did not make results better: 1 of 5 tasks passed with our setup, and the same 1 of 5 without it.", evidence: "routed-harness: RESULTS.md"}
   - {id: L2, text: "The small model alone was cheaper still and also passed 1 of 5.", evidence: "routed-harness: RESULTS.md, CLAIMS.md R3"}
@@ -23,5 +24,5 @@ fixed_slots:
   line:
     - You keep a record of every choice the setup makes, so your team can check it.
     - We begin with one tool, so you can judge the result before you change anything else.
-    - The setup can be switched off at any time, and your calls go to one model again.
+    - The setup can be switched off, and then your calls go to one model again.
 delivery: {channel: the owner's task list, role: create_task}

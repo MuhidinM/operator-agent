@@ -1,14 +1,17 @@
-# The exact words behind every claim and limit in registry/products/. Checked against the source files by tests/test_products.py when those repositories are on the machine.
+# The exact words behind every claim and limit in registry/products/. Checked against the files at the commits below by tests/test_products.py when those repositories are on the machine.
 # repo -> public address, and the commit whose files were quoted
 sources:
   routed-harness: {url: "https://github.com/MuhidinM/routed-harness", commit: 1d11870}
-  verified-delivery-harness: {url: "https://github.com/MuhidinM/verified-delivery-harness", commit: bef9960}
+  verified-delivery-harness: {url: "https://github.com/MuhidinM/verified-delivery-harness", commit: 8de6aaf}  # on the pushed branch final3-submit; master stops earlier
 backlog-sprint:
   C1: {repo: verified-delivery-harness, file: runs/run2/debrief.json, quote: "40 of 41 case(s) correct"}
   C2: {repo: verified-delivery-harness, file: runs/run2/debrief.json, quote: "48 of 48 case(s) exactly once"}
-  C3: {repo: verified-delivery-harness, file: ledger/halden-trail-refund-desk.jsonl, quote: '"stage": "gate"'}
+  C3: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "Larkspur run 1 released with 4 of 9 checks failing and waived", more: [{file: ledger/halden-trail-refund-desk.jsonl, quote: '"stage": "gate"'}], note: "Known gap 4. The gate stage itself is recorded in ledger/halden-trail-refund-desk.jsonl."}
   L1: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "never proof about a real client"}
-  L2: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "Larkspur runs 2 and 3 released nothing", note: "This line is in the author's working copy; it was not yet pushed on 25 December 2026."}
+  L2: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "Larkspur runs 2 and 3 released nothing"}
+  L3: {repo: verified-delivery-harness, file: runs/larkspur-1/debrief/debrief.json, quote: "6 of 42 case(s) correct"}
+  L4: {repo: verified-delivery-harness, file: RELEASES.md, quote: "The desk was hand-written and has no product repo", more: [{file: runs/run1/debrief.json, quote: "3 of 41 case(s) correct"}], note: "The first try is in runs/run1/debrief.json."}
+  L5: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "**Larkspur runs 5 and 6 released with no checks and no gate:** the hand-written desk skips the examiner and the gate", note: "Known gap 23. Each run got 42 of 42 outcome checks right."}
 test-safety-net:
   C1: {repo: verified-delivery-harness, file: evidence/coverage/halden-trail.md, quote: "| CO-1 |", note: "The table has 13 rows, R1 to R12 and CO-1, each with at least one test."}
   C2: {repo: verified-delivery-harness, file: evidence/trials/two-readers.md, quote: "| the client's words | 3 | payables_pay 19400 | right |", note: "3 of 3 right with the client's words, 0 of 3 with our rules."}
@@ -17,6 +20,25 @@ test-safety-net:
 model-cost-setup:
   C1: {repo: routed-harness, file: CLAIMS.md, quote: "so routing saved 18% on the same work", note: "The source calls this an estimate."}
   C2: {repo: routed-harness, file: observations/raw/2026-12-12-replay-0.5.2.jsonl, quote: '"decisions":87,"sameDecision":87', note: "Five lines like this one; the decisions add up to 275 and none changed."}
+  C3: {repo: routed-harness, file: CLAIMS.md, quote: "`/route off` pins Nemotron 3 Ultra from the next call", more: [{file: observations/raw/2026-12-12-route-command.jsonl, quote: "Routing off. Pinned to nvidia/nemotron-3-ultra-550b-a55b."}], note: "Claim C7 there. One short session on simple prompts."}
   L1: {repo: routed-harness, file: CLAIMS.md, quote: "A, B and Best each passed 1 of 5, the same task"}
   L2: {repo: routed-harness, file: CLAIMS.md, quote: "Best cost 2.9 times Lightning alone ($0.7074 against $0.2467) for the same one pass"}
   L3: {repo: routed-harness, file: CLAIMS.md, quote: "Five tasks, one run each"}
+
+# Every sentence in fixed_slots, and what it rests on: a claim or limit id, or a field of the product entry, with the words there that support it.
+approved_texts:
+  backlog-sprint:
+    We are writing because your company builds or runs its own software.: {from: fits, words: "Companies that build or run their own software"}
+    One small, clear item is enough to see how we work.: {from: fits, words: "a small, clear thing waiting to be built or repaired"}
+    You choose the item and we agree in writing what done means before any work starts.: {from: terms, words: "One item, agreed in writing before work starts"}
+    If a small item has been waiting for a while, you could start with that one.: {from: offer, words: "one item from your backlog"}
+  test-safety-net:
+    We are writing because your company releases its own software.: {from: fits, words: "Companies that release their own software"}
+    You choose the part, and you describe in your own words how it should behave.: {from: offer, words: "written from your own description of how it should behave"}
+    The tests stay in your own project, so your team can run and change them.: {from: terms, words: "The tests stay in your own project, and your team may run and change them"}
+    One part is enough to see whether this helps you.: {from: terms, words: "One part of the product"}
+  model-cost-setup:
+    We are writing because your company uses AI models in its own product or tools.: {from: fits, words: "Companies whose own product or tools call AI models"}
+    You keep a record of every choice the setup makes, so your team can check it.: {from: C2, words: "Every choice is recorded with its reason"}
+    We begin with one tool, so you can judge the result before you change anything else.: {from: terms, words: "One product or tool, agreed in writing before work starts"}
+    The setup can be switched off, and then your calls go to one model again.: {from: C3, words: "The setup can be switched off"}

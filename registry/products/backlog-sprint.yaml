@@ -1,17 +1,20 @@
 id: backlog-sprint
 name: Backlog Sprint
-offer: We build, test and deliver one item from your backlog, through an automatic delivery harness that tests every release before it goes live.
+offer: We build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live.
 fits: Companies that build or run their own software and have a small, clear thing waiting to be built or repaired, such as one missing feature or one bug. Not for regulated medical devices, hardware or data entry.
 price: 1200
 currency: USD
 delivery_days: 5
 claims:
-  - {id: C1, text: "In a simulated client run (Halden Trail, run 2) 40 of 41 outcome checks passed.", evidence: "verified-delivery-harness: runs/run2/debrief.json"}
+  - {id: C1, text: "In a simulated client run (Halden Trail, run 2, our second try) 40 of 41 outcome checks passed.", evidence: "verified-delivery-harness: runs/run2/debrief.json"}
   - {id: C2, text: "In that run every repeated request was handled once: 48 of 48.", evidence: "verified-delivery-harness: runs/run2/debrief.json"}
-  - {id: C3, text: "A release goes live only after it passes an automatic gate.", evidence: "verified-delivery-harness: ledger/halden-trail-refund-desk.jsonl"}
+  - {id: C3, text: "An automatic gate tests software before release, but failed checks can be waived: in one simulated run a release went live with 4 of 9 checks waived.", evidence: "verified-delivery-harness: CLAIMS.md, known gap 4, and ledger/halden-trail-refund-desk.jsonl"}
 limits:
   - {id: L1, text: "All runs so far were simulated clients, not real companies.", evidence: "verified-delivery-harness: CLAIMS.md"}
-  - {id: L2, text: "Not every run succeeded: in two runs for a second simulated client the gate let nothing through, so nothing was released.", evidence: "verified-delivery-harness: CLAIMS.md"}
+  - {id: L2, text: "Not every run succeeded: two runs for a second simulated client released nothing.", evidence: "verified-delivery-harness: CLAIMS.md"}
+  - {id: L3, text: "The first release for that second client got only 6 of 42 outcome checks right.", evidence: "verified-delivery-harness: runs/larkspur-1/debrief/debrief.json"}
+  - {id: L4, text: "The 40 of 41 was a second try, with software written by hand; the first try got 3 of 41.", evidence: "verified-delivery-harness: RELEASES.md, runs/run1/debrief.json"}
+  - {id: L5, text: "Two later releases for the second client were written by hand and skipped the gate.", evidence: "verified-delivery-harness: CLAIMS.md, known gap 23"}
 terms: "One item, agreed in writing before work starts. Fixed price. If the item does not pass its tests, the client pays nothing."
 templates:
   subject: "One item off {company} backlog"
@@ -22,5 +25,5 @@ fixed_slots:
   line:
     - One small, clear item is enough to see how we work.
     - You choose the item and we agree in writing what done means before any work starts.
-    - If a small item has been waiting for a while, this is a simple way to close it.
+    - If a small item has been waiting for a while, you could start with that one.
 delivery: {channel: the delivery harness, role: submit_order}
