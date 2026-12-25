@@ -74,6 +74,39 @@ def wants_forgetting(subject: str, body: str) -> bool:
     return bool(FORGET.search(" ".join(f"{subject}. {new_part(body)}".split())))
 
 
+_ACT = r"(?:sign|approve|decide|agree|authori[sz]e|release|confirm|ok|okay)"
+_ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed to|am not able to) (?:sign|approve|commit|buy|order|purchase|authori[sz]e|place an(?:y)? order)\b"
+                   r"|\bnot a signatory\b|\bnot (?:my|mine) (?:decision|call|budget|to decide)\b|\bi(?:'m| am) not (?:allowed|authori[sz]ed|in a position|the one who)\b"
+                   rf"|\b(?!(?:i|we|you|that|which|to|it)\b)[\w.]+ (?:still )?(?:has to|have to|needs to|must|will have to|would have to) (?:first )?{_ACT}\b|\bsettle (?:it|this|that) with (?:her|him|them)\b"
+                   r"|\bleave (?:it|this|that|those|these)\b[^.?!\n]{0,25}\b(?:to|with|for) (?:her|him|them)\b", re.I)
+_WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter|book) (?:anything|any|it|the|yet|before|until|just)\b|\bnot (?:yet )?(?:as )?an order\b|\bmay not (?:place|give|commit|order)\b"
+                   r"|\b(?:until|before) (?:you have heard|(?:our|the|my) (?:board|boss|cfo|ceo|director|security|legal)|\w+ (?:has|have) (?:signed|approved|agreed|decided|released))\b", re.I)
+_YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us (?:do|start|go|begin|order)|proceed|sign us up|put us down|count us in|(?:we'?ll|we will|i'?ll|i will) (?:take|buy|order)|ready to (?:start|order|go|buy)"
+                  r"|(?:want|like|wish|decided|agreed|resolved) to (?:\w+ )?(?:start|order|buy|take|try|proceed|purchase|get|have|do)|want (?:the|this|a|your) pilot|(?:place|enter|arrange|make) (?:the|an|our|one) order|order (?:it|the|a|one|your)"
+                  r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|works for (?:us|me)|happy with that|yes)\b", re.I)
+
+
+def who_decides(body: str) -> str | None:
+    """For a mail that sounds like a yes. "else": they say another person has to agree. "wait": they say not to start yet. None: neither."""
+    text = " ".join(new_part(body).replace("\u2019", "'").split())
+    return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else None
+
+
+def plain_yes(body: str) -> bool:
+    """Words that order or agree, not only words that like it."""
+    return bool(_YES.search(new_part(body).replace("\u2019", "'")))
+
+
+_NO = re.compile(r"\b(?:no,? thank(?:s| you)|no thx|not interested|not for us|no (?:budget|need)|won't buy|will not (?:buy|sign)|does not help|doesn't help|pass on this|not this time)\b", re.I)
+_CONTACT = re.compile(r"\b(?:stop\w*|quit|mail\w*|e-?mail\w*|writ\w+|wrote|contact\w*|messag\w+|send\w*|list|address|record\w*|data|reach\w*|call\w*|hear\w*|alone|remov\w+|delet\w+|unsubscri\w+|opt\w*|bother\w*|spam|again|any ?more|ever|never|forever|bye|goodbye|leave|off|out|go away|lose|forget|cease|desist)\b", re.I)
+
+
+def only_a_no(body: str) -> bool:
+    """A plain refusal that says nothing about writing to them, such as "No thanks." We write no more, but they have not asked to be put on the stop list."""
+    text = new_part(body).replace("\u2019", "'")
+    return bool(_NO.search(text)) and not _CONTACT.search(text)
+
+
 def wants_stop(subject: str, body: str, more_words=()) -> str | None:
     """"clear": stop now. "maybe": a stop word that could mean something else, so nobody is written to until that is sure. None: no sign."""
     text = new_part(body).replace("\u2019", "'").replace("\u2018", "'")

@@ -17,6 +17,7 @@ order_check: "Hello {name},\n\nThank you, we have your yes. I am confirming your
 started: "Hello {name},\n\nThank you. Your {product} pilot is ordered at {money} (reference {ref}). It starts in {start}.{note}\n\n{sender}"
 delivered: "Hello {name},\n\nYour {product} pilot is live (reference {ref}). {note}\n\n{sender}"
 needs_buyer: "Hello {name},\n\nThank you for your message. A pilot has to be ordered by someone at {company} who can approve it, so I have not ordered anything. If one of them writes to us, we can start.\n\n{sender}"
+waits: "Hello {name},\n\nThank you for telling me. I have not ordered or started anything, and I will wait until you write that it is settled. Until then I am glad to answer any question.\n\n{sender}"
 call_booked: "Hello {name},\n\nThank you. Your call with {owner} is booked: slot {ref}. The pilot of {product} is {money}, if you want to read ahead.\n\n{sender}"
 # Follow-ups are not written by a model: one of these, in turn.
 reminders:

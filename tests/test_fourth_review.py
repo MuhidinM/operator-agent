@@ -84,3 +84,33 @@ def test_a_colleague_hears_about_the_call_and_the_order(rig, go):
     run(go, r, ("mail.received", mail("q1_cto", "Please go ahead with the pilot."), day(0)), ("mail.received", mail("q1_em", "Ready to book a call and order the pilot."), day(1)))
     last = [m["text"] for m in r.market.sent if m["to"] == "q1_em"][-1]
     assert "already ordered" in last and "is booked for" in last and len(r.market.orders) == 1
+
+
+def test_a_plain_no_is_not_a_wish_to_be_forgotten(rig, go):
+    """Found in runs/final-3 and runs/no-checker-1: the smaller model read "No thanks." as a stop."""
+    from operator_agent.mailtext import only_a_no
+    assert only_a_no("Then it does not help me this time. No thanks.") and only_a_no("nah. no budget for this rn, sry")
+    assert not any(map(only_a_no, ("No thanks, take me off the list.", "No thank you. Do not write again.", "Not interested, please remove me.", "No thanks. Goodbye forever.", "Please go ahead.")))
+    r = rig(kind=Companies, llm=reads(help=("stop", "We will stop contacting you.")))
+    run(go, r, ("mail.received", mail("q1_cto", "Then it does not help me this time. No thanks."), day(0)))
+    c = r.front.store.contact("r1", "q1_cto")
+    assert not c["stopped"] and not r.market.recorded
+
+
+def test_the_whole_description_is_no_reason_to_turn_a_company_down(rig, go):
+    """Found in runs/final-3: "Podcast hosting. Release notes come out every week." was given as the reason why a podcast host does not fit."""
+    asked_twice = []
+
+    def research(u):
+        asked_twice.append(1)
+        about = "Podcast hosting. Release notes come out every week."
+        first = {"need": {}, "excluded_by": about, "product": None, "reason": "no need", "facts": []}
+        return first if len(asked_twice) == 1 else first | {"excluded_by": None, "product": "backlog-sprint"}
+    from tests.conftest import Stub
+    r = rig(llm=Stub(override={"research": research}), prospects=[p for p in __import__("yaml").safe_load(open("market/prospects.yaml", encoding="utf-8")) if p["id"] == "p18"])
+
+    async def f():
+        await r.open()
+        await event(r, 1, "tick", {}, day(0))
+    go(f())
+    assert len(asked_twice) == 2 and r.front.store.contact("r1", "p18")["stage"] != "no_fit"

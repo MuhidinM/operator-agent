@@ -14,7 +14,7 @@ from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .client_market import ClientMarket, _money, binding
 from .llm import BadAnswer, Busy, ModelError
-from .mailtext import new_part, split_hidden, wanted_price, wants_forgetting, wants_stop
+from .mailtext import new_part, only_a_no, plain_yes, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -441,7 +441,8 @@ class Operator(ClientMarket):
             return True  # a newer stage has replaced it
         c = self.store.contact(self.run_id, w["contact"])
         if c["lead"] and d["stage"] in ("opted_out", "lost", "no_fit") and self.store.one("select 1 from contacts where run_id=? and lead=? and contact<>? and stopped=0"
-                " and stage in ('talking','meeting','quoted','won','with_owner')", self.run_id, c["lead"], w["contact"]):
+                " and (stage in ('meeting','quoted','won','with_owner') or stage='talking' and not exists (select 1 from memory where run_id=contacts.run_id and subject=contacts.contact"
+                " and key in ('may not buy alone','outside') and replaced_by is null))", self.run_id, c["lead"], w["contact"]):
             return True  # one person left; the company still talks to us through someone else
         more = {"past_owner": not self._unmet(w["contact"])} if self.world.on else {}
         return await self._act("update_deal", w["contact"], f"{d['stage']}/{w['event_id']}", {"stage": d["stage"], "note": d["why"]} | more, w["event_id"]) not in OPEN
@@ -670,6 +671,10 @@ class Operator(ClientMarket):
             for t in [*need.values(), *([out] if out else [])]:
                 if not quoted(t, facts):
                     raise ValueError(f"'{t}' does not stand in the facts about the company; copy the company's words exactly, never the product's, or use null")
+            about = str((json.loads(profile) if profile else {}).get("about") or "")
+            for t in [*need.values(), *([out] if out else [])]:  # seen in final-3: the whole description as the reason, which reasons nothing
+                if len(brief.sentences(about)) > 1 and len(t) >= 0.9 * len(about):
+                    raise ValueError("that is the whole description; copy only the few words that state the need or the exclusion, or use null")
             if v["product"] is None and not out:
                 raise ValueError("a company may only be turned down for words in the facts; excluded_by is empty, so choose the closest product")
             if v["product"] is not None and need and v["product"] not in need:
@@ -703,6 +708,8 @@ class Operator(ClientMarket):
                 raise ValueError("do not describe our product; write only about them")
             if TOLD.search(text) and not self.store.one("select 1 from memory where run_id=? and scope='person' and subject=? and key='in their words'", self.run_id, who):
                 raise ValueError("they never told us anything: this is from public facts, so do not write that they said it")
+            if re.search(r"\bthey (?:said|say|told|mention\w*|explained)\b", text, re.I):
+                raise ValueError("this text goes to that person: write 'you', not 'they'")
             if again := repeats(text, earlier):
                 raise ValueError(f"the template or an earlier mail already says '{again}'; write about something else")
         task, note = f"Fill the slots of {what}: {json.dumps(names)}", ""
@@ -802,6 +809,8 @@ class Operator(ClientMarket):
             if v["intent"] not in SILENT:
                 v["reply"] = self._fill("hold_price", who, p) if v["intent"] == "discount" else self._safe(who, p, ev)
             self.note(ev, "safe_reply", who, "used the approved text; the agent's wording was not allowed twice")
+        if v["intent"] == "stop" and not maybe_stop and all(only_a_no(m["body"]) for m in unread or [me]):  # seen in final-3 and no-checker-1: "No thanks." read as a wish never to hear from us
+            v["intent"] = "not_interested"
         body, intent = str(v["reply"] or "").strip(), v["intent"]
         wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(new_part(me["body"])) or intent == "meeting" and TALK.search(me["body"])))
         if d.get("late") and intent not in ("question", "stop") and not maybe_stop and self._decided_later(who, mail):
@@ -809,14 +818,24 @@ class Operator(ClientMarket):
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, mail)
                 self.note(ev, "late_mail", who, f"arrived after a newer mail of theirs, so it changes nothing: {their[:300]}")
             return True
+        approved = False  # is the text one of the approved templates?
         lower, ask_first = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price], bool(d.get("late"))
         if self.world.on and intent == "meeting" and any(ORDERS.search(x) and not NOT_YET.search(x) for x in re.split(r"(?<=[.?!\n])\s*", new_part(me["body"]))):
             intent, body, v["claims"], ask_first = "accept", "", [], True  # a call and an order in one mail: both are done. Our reading, so they are asked first
+        decides = who_decides(me["body"]) if self.world.on else None
+        if decides == "else" or decides and intent == "accept":
+            s.remember(r, "person", who, "may not buy alone", new_part(me["body"])[:300], mail, self._now())
+        if intent == "accept" and decides:  # seen in week-north-1: "I would love to have this. I do not sign for anything though" became an order
+            intent, body, v["claims"], v["ask_owner"], v["wanted_price"] = "question", self._fill("needs_buyer" if decides == "else" else "waits", who, p), [], None, None
+            self.note(ev, "not_theirs_to_order", who, their[:300])
+            approved = True
+        elif intent == "accept" and self.world.on and not plain_yes(me["body"]):
+            ask_first = True  # they like it; whether they order is asked, not guessed
         if intent == "accept" and lower and self.world.on and not v["wanted_price"]:  # another amount in a yes, such as what they spend on servers: ask, do not guess
             ask_first |= float(p.price) not in amounts(new_part(me["body"]))
         elif intent == "accept" and lower and not (float(p.price) in amounts(new_part(me["body"])) and not v["wanted_price"]):  # "yes, but for 700" is not a yes
             intent, body, v["wanted_price"], v["claims"] = "discount", self._fill("hold_price", who, p), max(lower), []
-        elif intent not in SILENT:
+        elif intent not in SILENT and not approved:
             for n in (1, 2):
                 found = await self._unproven(f"check/{mail}/{n}", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body)
                 if not found:
@@ -954,6 +973,9 @@ class Operator(ClientMarket):
             if self._no_say(who):  # the company's own state stays what its buyers made it
                 self._stage(who, "talking", ev, "someone without buying authority asked for an order; a person who may buy has to confirm")
                 s.add_work(r, f"tell/{d['mail_id']}", "tell", who, ev, {"text": "Asked for an order without the authority to buy. Nothing was ordered."}, 4)
+                s.remember(r, "person", who, "outside", "asked for an order without the authority to buy", d["mail_id"], self._now())
+                if s.one("select 1 from actions where run_id=? and contact=? and key like '%/no-authority/%' and state='done'", r, who):
+                    return True  # told once already
                 return await self._mail("reply", who, f"no-authority/{d['mail_id']}", self._fill("needs_buyer", who, p), ev, "Your pilot request")
             if done := s.one("select a.contact,a.result from actions a join contacts x on x.run_id=a.run_id and x.contact=a.contact where a.run_id=? and (a.contact=? or x.lead=?) and a.kind='submit_order'"
                              " and a.state in ('done','sending','unknown','unsettled') and a.key<>?", r, who, c["lead"], f"{r}/{who}/submit_order/{d['mail_id']}"):

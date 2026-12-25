@@ -278,7 +278,7 @@ class ClientMarket:
             all_ = [c for c in everyone if c["lead"] == lead]
             mates = [c for c in all_ if not c["stopped"]]
             ended = any(c["stage"] in ("lost", "no_fit", "opted_out") and not self._no_say(c["contact"]) for c in all_)
-            if not mates or any(c["stage"] in ("won", "meeting", "with_owner") for c in mates) or ended and not any(c["stage"] in ("talking", "quoted") for c in mates) or \
+            if not mates or any(c["stage"] in ("won", "meeting", "with_owner") for c in mates) or ended and not any(c["stage"] in ("talking", "quoted") and not self._no_say(c["contact"]) and not s.one("select 1 from memory where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, c["contact"]) for c in mates) or \
                     s.one("select 1 from work w join contacts c on c.run_id=w.run_id and c.contact=w.contact where w.run_id=? and c.lead=? and w.state='open'", r, lead):
                 continue
             best = max(mates, key=lambda c: (c["last_heard"] or "", -(c["rank"] or 0)))
