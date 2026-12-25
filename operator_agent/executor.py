@@ -52,6 +52,9 @@ def unwrap(p: dict) -> dict:
     return p
 
 
+TALK = re.compile(r"\b(call|meet|meeting|demo|talk|chat|speak|discuss|calendar|slot)\b", re.I)
+
+
 class Operator(ClientMarket):
     def __init__(self, store, registry, llm, run_id, world, hook=None, seconds=45.0, parallel=8):
         self.store, self.registry, self.run_id, self.world = store, registry, run_id, world
@@ -328,7 +331,7 @@ class Operator(ClientMarket):
         c, o = self.store.contact(self.run_id, contact), self.registry.owner(self.run_id)
         v = {"name": (c["name"] or "there").split(" ")[0], "company": c["company"] or "your company", "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency, "terms": product.terms,
              "days": product.delivery_days, "owner": o.person or o.name, "sender": o.sender or f"The sales team of {o.name}",
-             "sender_name": o.name, "product": product.name, "money": _money(product), "proof": product.claims[(c["sent"] or 0) % len(product.claims)].text if product.claims else ""} | more
+             "reminder": self.registry.client_reminders[(c["sent"] or 0) % len(self.registry.client_reminders)], "sender_name": o.name, "product": product.name, "money": _money(product), "proof": product.claims[(c["sent"] or 0) % len(product.claims)].text if product.claims else ""} | more
         return product.templates[name].format(**v)
 
     def _safe(self, who, p, ev) -> str:
@@ -550,7 +553,7 @@ class Operator(ClientMarket):
         c = self.store.contact(self.run_id, who)
         if c["last_heard"]:
             return True
-        slots = await self._slots(w, who, p, {"line": "one new, useful reason to answer, different from our earlier mails"}, f"follow-up number {c['sent']}")
+        slots = {} if "{line}" not in p.templates["followup"] else await self._slots(w, who, p, {"line": "one new, useful reason to answer, different from our earlier mails"}, f"follow-up number {c['sent']}")
         return await self._mail("followup", who, w["key"].rsplit("/", 1)[1], self._fill("followup", who, p, **slots), w["event_id"], self._fill("subject", who, p))
 
     async def _do_reply(self, w, d):
@@ -601,7 +604,7 @@ class Operator(ClientMarket):
                 v["reply"] = self._fill("hold_price", who, p) if v["intent"] == "discount" else self._safe(who, p, ev)
             self.note(ev, "safe_reply", who, "used the approved text; the agent's wording was not allowed twice")
         body, intent = str(v["reply"] or "").strip(), v["intent"]
-        wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (intent == "meeting" or CALL.search(new_part(me["body"]))))
+        wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(new_part(me["body"])) or intent == "meeting" and TALK.search(me["body"])))
         lower = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price]
         if intent == "accept" and lower:  # "yes, but for 700" is not a yes
             intent, body, v["wanted_price"], v["claims"] = "discount", self._fill("hold_price", who, p), max(lower), []
@@ -628,7 +631,11 @@ class Operator(ClientMarket):
         if wants_call and intent != "not_interested":
             if await self._act("book_meeting", who, "call", {"note": "asked for a call", "after_day": self._day(), "wish": me["body"][:500]}, ev) == "done":
                 booked = f" Your call with {self.registry.owner(r).person or self.registry.owner(r).name} is booked for {_slot(self.actions.get(f'{r}/{who}/book_meeting/call')['result'])}."
-        if body:
+        if booked:  # the call stands already: nothing in the mail may still ask about it
+            body = " ".join(x for x in re.split(r"(?<=[.!?])\s+", body) if not TALK.search(x))
+        elif body and intent == "impossible" and self.registry.owner(r).hand_over_impossible:
+            body += f"\n\nI have passed your request to {self.registry.owner(r).person or self.registry.owner(r).name}, who will come back to you if anything changes."
+        if body or booked:
             body = self._dressed(body + ("\n\n" + booked.strip() if booked else ""), who)
         with s.tx():
             for m in unread:
@@ -769,7 +776,7 @@ class Operator(ClientMarket):
 
     async def _do_progress(self, w, d):
         who, p = w["contact"], self._product(w["contact"])
-        return await self._mail("progress_mail", who, f"{d['template']}/{d['ref']}", self._fill(d["template"], who, p, ref=d["ref"], note=d.get("note", "")), w["event_id"], "Your pilot")
+        return await self._mail("progress_mail", who, f"{d['template']}/{d['ref']}", self._fill(d["template"], who, p, ref=d["ref"], note=d.get("note", ""), start=d.get("start") or "the week we agree with you"), w["event_id"], "Your pilot")
 
     async def _do_delivery(self, w, d):
         if not w["contact"]:
@@ -801,7 +808,7 @@ class Operator(ClientMarket):
                 self._stage(who, "contacted", a["event_id"], "first mail sent")
         elif a["kind"] == "submit_order":
             self._stage(who, "won", a["event_id"], "pilot order accepted")
-            s.add_work(r, f"progress/{who}/started", "progress", who, a["event_id"], {"template": "started", "ref": pick(res, "ref", ""), "note": a["payload"].get("booked", "")}, 3)
+            s.add_work(r, f"progress/{who}/started", "progress", who, a["event_id"], {"template": "started", "ref": pick(res, "ref", ""), "note": a["payload"].get("booked", ""), "start": a["payload"].get("start_week", "")}, 3)
         elif a["kind"] == "book_meeting" and self.world.on:
             if s.contact(r, who)["stage"] not in ("won", "with_owner"):
                 self._stage(who, "meeting", a["event_id"], "a call is booked")

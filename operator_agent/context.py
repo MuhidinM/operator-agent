@@ -26,8 +26,9 @@ def cut_mail(text: str, limit: int) -> str:
 def product_text(p) -> str:
     c = "\n".join(f"- {x.id}: {x.text}" for x in p.claims)
     lim = "\n".join(f"- {x.id}: {x.text}" for x in p.limits)
-    return (f"{p.name} (id {p.id}). {p.offer}\nFits: {p.fits}\nPrice: {p.price:g} {p.currency}, fixed. "
-            + (f"Delivery: {p.delivery_days} working days.\n" if p.delivery_days else "Delivery time: not given by the client, so say we will confirm the start with our team.\n") +
+    as_money = f" (write ${p.price:,.0f})" if p.currency == "USD" and p.delivery_days is None else ""
+    return (f"{p.name} (id {p.id}). {p.offer}\nFits: {p.fits}\nPrice: {p.price:g} {p.currency}{as_money}, fixed. "
+            + (f"Delivery: {p.delivery_days} working days.\n" if p.delivery_days else "Delivery time: not given. Only if they ask when, say that we name the start week with the order.\n") +
             f"Terms: {p.terms}\nClaims we can prove:\n{c}\nLimits we must be honest about:\n{lim}")
 
 

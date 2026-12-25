@@ -102,6 +102,7 @@ class Registry:
         self._client = yaml.safe_load((self.folder / "client/owner.yaml").read_text(encoding="utf-8"))
         self.client_templates = yaml.safe_load((self.folder / "client/templates.yaml").read_text(encoding="utf-8"))
         self.client_slots = self.client_templates.pop("fixed_slots")
+        self.client_reminders = self.client_templates.pop("reminders")
 
     def client_owner(self, name, brief, rules) -> dict:
         """An owner entry for this run: the client's written rules as they wrote them, and the checks that keep them."""

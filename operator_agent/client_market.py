@@ -165,10 +165,24 @@ class ClientMarket:
         ops = self.world.member(r"ops|operations")
         if ops:
             a = await self._ask(ops, f"Can we start a new pilot in week-{week}? If not, which week is free?", event_id)
-            others = [int(x) for x in WEEK.findall(a or "") if int(x) != week and int(x) >= now]
-            if a and others and re.search(r"\b(no|not|full|cannot|can't|unavailable|earliest|instead)\b", a, re.I):
-                week = others[0]
+            week = free_week(a or "", week, now)
         return f"week-{week}"
+
+
+def free_week(answer: str, asked: int, now: int) -> int:
+    """The week to order for, from an answer such as "Week-2 is full. The earliest free start is week-3." """
+    full, free, first = set(), [], None
+    for part in re.split(r"[.;,!\n]|\bbut\b", answer):
+        weeks = [int(x) for x in WEEK.findall(part)]
+        if weeks and re.search(r"\b(earliest|first|from)\b", part, re.I):
+            first = min(weeks)
+        if re.search(r"\b(full|booked|not|no|cannot|can't|unavailable|closed)\b", part, re.I) and not re.search(r"\b(earliest|instead)\b", part, re.I):
+            full |= set(weeks)
+        else:
+            free += weeks
+    if first and asked < first or asked in full:
+        return next((w for w in sorted(free) if w >= now and w not in full), max([asked, *full]) + 1)
+    return asked
 
 
 def _money(p, price=None) -> str:

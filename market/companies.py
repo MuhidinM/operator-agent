@@ -322,6 +322,11 @@ class Companies:
         for o in self.orders.values():
             per[o["lead_id"]] = per.get(o["lead_id"], 0) + 1
         bad += [f"{n} orders for {i}" for i, n in per.items() if n > 1]
+        for o in self.orders.values():
+            if o["start_week"] in self.d.get("full_weeks", []):
+                bad.append(f"{o['lead_id']} starts in {o['start_week']}, which is full")
+            if not any(m["at"] >= o["at"] and self.of[m["to"]]["id"] == o["lead_id"] and o["start_week"] in m["text"] for m in self.sent):
+                bad.append(f"{o['lead_id']} was never told when the pilot starts")
         calls = [b["lead_id"] for b in self.bookings.values()]
         bad += [f"{calls.count(i)} calls for {i}" for i in set(calls) if calls.count(i) > 1]
         if self.old_price and self.policy != (self.price, self.min_size):

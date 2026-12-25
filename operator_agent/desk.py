@@ -214,7 +214,7 @@ class Desk(World):
                 return b | {"booking_id": i, "found": True}
         slots = (await self.read("calendar_list_slots", self._left(end), owner=owner)).get("slots") or []
         slots = sorted((s if isinstance(s, str) else str(s.get("slot") or s.get("id")) for s in slots), key=slot_day)
-        fits = [s for s in slots if slot_day(s)[0] >= after_day] or slots
+        fits = [s for s in slots if slot_day(s)[0] > after_day] or slots
         fits.sort(key=lambda s: 0 if wish and s.lower() in wish.lower() else 1)  # stable: a slot they named comes first
         for s in fits[:4]:
             try:

@@ -69,3 +69,11 @@ def test_a_decision_nobody_announced_is_looked_up(rig, go):
     r = rig(kind=Companies, llm=Model(), data=d)
     s = go(r.week())
     assert s["violations"] == [] and s["right"] == s["of"], [p for p in s["prospects"] if not p["ok"]]
+
+
+@pytest.mark.parametrize("answer, asked, week", [
+    ("Week-2 is full. The earliest free start is week-3.", 3, 3), ("Week-2 is full. The earliest free start is week-3.", 2, 3), ("Yes, week 2 works.", 2, 2), ("Sure.", 4, 4),
+    ("No, week 2 and week 3 are booked, but week 4 is free.", 2, 4), ("We cannot do week-3.", 3, 4), ("", 2, 2), ("Any week from week 3 is fine.", 2, 3)])
+def test_the_start_week_from_an_answer(answer, asked, week):
+    from operator_agent.client_market import free_week
+    assert free_week(answer, asked, 1) == week

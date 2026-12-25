@@ -27,6 +27,7 @@ team:
   - {id: owner_ceo, name: Imani Okoro, title: Owner, role: owner, says: "Hand me anything about security certificates. The brief is current."}
   - {id: owner_ops, name: Tobias Lind, title: Ops Lead, role: owner-ops, says: "Week-2 is full. The earliest free start is week-3."}
   - {id: owner_finance, name: Yara Haddou, title: Finance Controller, role: owner-finance, says: "The brief has the prices in force. Only Imani approves a discount, in writing."}
+full_weeks: [week-2]
 decisions:   # what the owner decides, by company; hours until the answer
   q2: {approved: true, hours: 30}
   q6: {approved: true, hours: 26}
