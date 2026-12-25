@@ -314,3 +314,15 @@ Three reviewers attacked the version, and three others tried to refute what they
 - Tarnhow Pension Records: the security officer asks four numbered questions. Our whole answer was "Yes. Yes. Yes. Yes." Each yes was true, and the checker passes true sentences, but nobody can put that in a file.
 - Hollin & Marsh Bookbinders: the buyer asks which price counts, the old or the new one. Our code saw "before anything is ordered", took it for "please wait", and threw the agent's answer away. He never got the figure.
 **Change:** Several questions need a full sentence each. A question about the price gets the price in force, also in a mail that says "not yet". Somebody who tells us "only Emeric can order" is no longer treated as a buyer who waits, so nobody is asked twice for an order they cannot give.
+
+## 41. The second review: 14 more, and fixes that were wrong themselves
+
+**Seen:** 25 December, 23:32. Three reviewers attacked the changes of numbers 38 to 40, and a fourth tried out every fix they suggested. All 14 findings were confirmed, and about as many smaller cases came with them. No real run had shown them yet.
+**Examples:**
+- "Bo and I went through the evidence and would like to order the pilot." We asked Bo, and the buyer's order was lost.
+- The owner refuses a discount with "We do not sell below list price". We read "do not sell" and stopped selling to that company.
+- The price changed with "Report every order under that to me". The word "report" stands in the name of the other product, so the old price stayed.
+- "Yes. We hold a SOC 2 Type I report." was refused, because number 40 allowed no bare "Yes."
+**What the fourth reviewer added:** eight of the suggested fixes would have made new faults. One would have set the pilot to $900 when the price of the report changed.
+**Change:** All are fixed in a narrower form, and each counter-example is a test (`tests/test_second1.py` to `test_second3.py`, `tests/test_probes2.py`).
+**What we learned:** Reading mail with patterns needs a test for each side of every rule, and somebody else who looks for the other side.
