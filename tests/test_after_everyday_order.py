@@ -65,7 +65,7 @@ NO = ["If that works, you do not need to come back to me, I will compare it with
 @pytest.mark.parametrize("text", [P + NO[0], P + NO[4], P + NO[6], P + NO[7]])
 def test_no_order_and_the_usual_question(rig, go, text):
     _, got, _, texts = run(rig, go, ("q1_cto", text))
-    assert not got and "Shall we go ahead?" in texts[-1], texts
+    assert not got and any("Shall we go ahead?" in t for t in texts), texts
 
 
 @pytest.mark.parametrize("text", [*(P + x for x in NO), "Could you do it for $3,600 including two days of training for my team? If so, please go ahead.", "Could you do the pilot for $3,600 with the weekly report included? " + T, "Could you do $3,600 a month? " + T,

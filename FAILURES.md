@@ -408,3 +408,11 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Also seen, without harm:** "Your company has nine people" was called unproven, although he had told us so himself. "Fergus decides, so please ask him" was read as a wish for a call.
 **Change:** "Cannot order before <date>" means wait. "We would like one pilot" is an order. What they told us about themselves needs no proof. A mail that only names the colleague who decides is sent on to that colleague.
 **Tests:** `tests/test_market2.py`.
+
+## 50. Week `everyday` played again: another company lost, with no rule broken
+
+**Seen:** 26 December (run `first-everyday`, 5 of 6). The buyer had ordered in advance: "If that is all right with you, please take this as our order and start as early as you can." After the owner agreed, we asked "Shall we go ahead?" and then stayed silent for almost three weeks.
+**Root cause 1:** our list of harmless wording did not know "as early as you can". The test for number 46 used a shortened copy of his mail without those words, so it passed.
+**Root cause 2:** nothing in the agent noticed that a letter with a price and a question had stayed unanswered.
+**Change:** the wording is known now, and the test uses the whole mail. The second change matters more: whoever does not answer our price for three days is asked directly, once. That also catches wording that we have never seen.
+**Tests:** `tests/test_everyday.py`.

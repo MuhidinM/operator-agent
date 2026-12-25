@@ -656,6 +656,7 @@ class Operator(ClientMarket):
                 due.append((c, "followup", f"followup/{c['contact']}/{c['sent']}"))
         if self.world.on:
             self._ask_again(w["event_id"], now)
+            self._ask_the_silent(w["event_id"], now)
             self._close_open(w["event_id"], everyone)
         if not s.recall(r, "business", "results"):
             self._forecast(w["event_id"], 1)
@@ -684,6 +685,22 @@ class Operator(ClientMarket):
                     and not s.one("select 1 from actions a join contacts x on x.run_id=a.run_id and x.contact=a.contact where a.run_id=? and x.lead=? and a.kind in ('offer','submit_order') and a.state='waiting'", r, c["lead"]) \
                     and not s.one("select 1 from contacts where run_id=? and lead=? and (stopped=1 or stage in ('with_owner','lost'))", r, c["lead"]):
                 s.add_work(r, f"order/{who}/{d['mail']}/again-{tries + 1}", "order", who, event_id, {"mail_id": f"{d['mail']}-again-{tries + 1}", "client_mail": d["text"], "ask_first": True, "doubt": "open", "again": True}, 5)
+
+    def _ask_the_silent(self, event_id, now):
+        """We named a price ("Shall we go ahead?") and heard nothing for three days: they are asked directly, once for each such mail. Seen in week everyday: he had said that we need not ask again, our letter asked all the same, and nobody spoke for three weeks."""
+        s, r = self.store, self.run_id
+        for c in s.q("select * from contacts where run_id=? and stopped=0 and stage in ('talking','contacted','meeting')", r):
+            who = c["contact"]
+            ours = s.one("select mail_id,at,seq from mails where run_id=? and contact=? and direction='out' order by seq desc", r, who)
+            if not ours or not re.search(r"/(?:offer|reply/(?:new-terms|price-fell))/", ours["mail_id"]) or now - when(ours["at"]) < 3 * 86400:
+                continue
+            theirs = s.one("select mail_id,body,seq from mails where run_id=? and contact=? and direction='in' order by seq desc", r, who)
+            if not theirs or theirs["seq"] > ours["seq"] or self._ordered(who) or self._unmet(who) or self._waits_for_colleague(who) or s.one("select 1 from memory where run_id=? and scope='system' and subject=? and key='order waits' and replaced_by is null", r, who) \
+                    or re.search(r"\b(?:do not|don't|no need to) (?:chase|remind|follow up|push)\b", theirs["body"].replace("\u2019", "'"), re.I) \
+                    or s.one("select 1 from actions a join contacts x on x.run_id=a.run_id and x.contact=a.contact where a.run_id=? and (a.contact=? or x.lead=?) and a.kind in ('offer','submit_order') and a.state='waiting'", r, who, c["lead"]) \
+                    or c["lead"] and s.one("select 1 from contacts where run_id=? and lead=? and (stopped=1 or stage in ('with_owner','lost','won'))", r, c["lead"]):
+                continue
+            s.add_work(r, f"order/{who}/{ours['mail_id'].rsplit('/', 1)[1]}/silent", "order", who, event_id, {"mail_id": f"{theirs['mail_id']}-again-9", "client_mail": new_part(theirs["body"])[:1500], "ask_first": True, "again": True}, 5)
 
     def _not_before(self, body) -> int:
         """The day after which a call may lie: today, or the end of this week when they ask for next week."""

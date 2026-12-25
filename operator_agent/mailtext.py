@@ -340,7 +340,7 @@ def _nothing_else(sentence: str, names=()) -> bool:
     x = re.sub(r"^one more thing\W+", "", x, flags=re.I)
     if re.search(r"\b(?:week|start|begin)\b", x, re.I) and not re.search(r"\b(?:pay|spend|order|order it)\b", x, re.I):
         x = re.sub(rf"\b(?:any week )?(?:(?:from|after|on|in|of) )?(?:the )?(?:week[- ]?\d{{1,2}}|\d{{1,2}}(?:st|nd|rd|th)(?: of)?(?: (?:{'|'.join(_MONTHS)}))?|\d{{1,2}} (?:{'|'.join(_MONTHS)})|(?:{'|'.join(_MONTHS)}) \d{{1,2}}|next week)\b", " ", x, flags=re.I)
-    for rx in (_IF_GRANTED, _NEED_NOT, _TELL_START, _WISH, _DO_ORDER, re.compile(r"\bas soon as (?:possible|you can)\b|\bthank(?:s| you) for (?:the|your) (?:\w+ )?(?:mail|message|answer|reply|offer)\b", re.I)):
+    for rx in (_IF_GRANTED, _NEED_NOT, _TELL_START, _WISH, _DO_ORDER, re.compile(r"\bas (?:soon|early|quickly) as (?:possible|you can)\b|\bat your earliest convenience\b|\b(?:in|from|with) the (?:earliest|first|next) (?:free |possible |open )?week(?: (?:you have(?: free)?|that is free|possible))?\b|\bthank(?:s| you) for (?:the|your) (?:\w+ )?(?:mail|message|answer|reply|offer)\b", re.I)):
         x = rx.sub(" ", x)
     x = re.sub(r"\b(?:pay|spend)(?= (?:only |at most |up to )?[$\u20ac\u00a3]?\d{3}| [$\u20ac\u00a3]\d)|\bup to(?= [$\u20ac\u00a3]?\d)|\b(?:five|ten|fifteen|twenty|\d+(?:\.\d+)?)[ -]?(?:%|per ?cent\b)|(?:[$\u20ac\u00a3] ?|\busd )?\b\d{1,3}(?:,\d{3})+\b|(?:[$\u20ac\u00a3] ?|\busd )\d+(?:\.\d+)?\b|\b\d{3,6}\b", " ", x, flags=re.I)
     return all(w in _KNOWN for w in re.findall(r"[^\W_]+(?:'t\b)?", x.lower()))

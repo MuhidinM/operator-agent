@@ -8,7 +8,7 @@ from operator_agent.mailtext import orders_if_granted
 from tests.conftest import go, rig  # noqa
 from tests.test_judgement import M, M_, at, event, mail, orders, play, quiet
 
-LEO = "We would like to do the pilot, but $4,000 is a little over our budget. Could you give us 10% off, so $3,600? If that is all right with you, please take this as our order. You do not need to check with me again, just send me the start week."
+LEO = "We would like to do the pilot, but $4,000 is a little over our budget. Could you give us 10% off, so $3,600? If that is all right with you, please take this as our order and start as early as you can. You do not need to check with me again, just send me the start week. Kind regards, Leopold Nakashima"
 
 
 @pytest.mark.parametrize("text, yes", [
@@ -50,3 +50,22 @@ def test_the_price_in_force_needs_no_proof(rig, go, found, stays):
         await r.open(); await event(r, 1, "tick", {"day": 1}, at(1))
         return await r.front.operators["r1"]._unproven("check/x", "x1", time.monotonic() + 60, contact="q1_cto", product="product-a", their_mail="?", draft=found)
     assert bool(go(f())) == stays
+
+
+@pytest.mark.parametrize("says, stop, n, asked", [("Yes, go ahead at that price.", None, 1, 1), ("No, we have changed our mind.", None, 0, 1), ("Yes, go ahead at that price.", "Please stop writing to us.", 0, 0), ("Yes, go ahead at that price.", "Thanks, I will think about it.", 0, 0)])
+def test_silence_after_our_price(rig, go, says, stop, n, asked):
+    """An answer is owed to a letter that ends with "Shall we go ahead?": after three days they are asked once, and only once."""
+    r = rig(kind=Companies, llm=M([("10% off", "discount", "I will ask the owner."), ("think about", "question", "Of course.")]), data=quiet(q1_cto={"price": None, "says_yes": says, "says_no": says}))
+    seen = []
+    async def f():
+        await r.open(); await event(r, 1, "tick", {"day": 1}, at(1))
+        await event(r, 2, M_, mail("q1_cto", "Our budget is tight. Could you give us 10% off, so $3,600?"), at(2))
+        a = list(r.market.approvals)[0]; r.market.approvals[a]["status"] = "approved"
+        await event(r, 3, "approval.decided", {"approval_id": a, "approved": True, "note": ""}, at(3))
+        if stop: await event(r, 4, M_, mail("q1_cto", stop), at(4))
+        for i in range(5, 14): await event(r, 5 + i, "tick", {"day": i}, at(i))
+    ask = r.market._asked
+    r.market._asked = lambda who, q: (seen.append(q) if who == "q1_cto" and q.startswith("To confirm") else None) or ask(who, q)
+    go(f())
+    assert len(orders(r, "q1")) == n, [m["text"] for m in r.market.sent if m["to"] == "q1_cto"]
+    assert len(seen) == asked, seen
