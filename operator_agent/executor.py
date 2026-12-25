@@ -74,6 +74,15 @@ def _slot(r) -> str:
     return f"day {int(m[1])} at {m[2]}:{m[3]} (slot {slot})" if m else f"slot {slot}"
 
 
+def not_mine(text) -> bool:
+    """Somebody else orders: "I can't order, only Emeric can." Not "I can't sign without Cornelia", who still orders once she agrees."""
+    text = str(text or "").replace("\u2019", "'")
+    return bool(NOT_MINE.search(text)) and not re.search(r"\b(?:without|until|before|unless|alone|first|yet|once|as soon as)\b", text, re.I)
+
+
+ORDER_NEWS = re.compile(r"\b(?:orders?|ordering|go ahead|green light|approved|signed|sign-?off|(?:ready|wants?) to (?:start|go|buy|sign|begin)|no objections?)\b", re.I)
+
+
 def unwrap(p: dict) -> dict:
     """Some markets put the mail inside the payload: {mail: {...}}."""
     for k in ("mail", "message", "email", "data"):
@@ -951,6 +960,8 @@ class Operator(ClientMarket):
                 raise ValueError(f"claims may only hold ids from the product entry, which are {sorted(known)}, not {bad}")
             if v["intent"] in SILENT:
                 return
+            if self.world.on and new_part(me["body"]).count("?") > 1 and any(re.fullmatch(r"\W*(?:\d+\W+)?(?:yes|no)\W*", x, re.I) for x in re.split(r"(?<=[.!?])\s+|\n+", str(v["reply"] or "")) if x.strip()):  # seen in calm-committee: four questions, and "Yes. Yes. Yes. Yes."
+                raise ValueError("they ask several things, so a bare 'Yes.' or 'No.' does not say what it answers. Write one full sentence for each question that names the thing itself, in the words of the claims")
             text = str(v["reply"] or "")
             if not text.strip():
                 raise ValueError("reply is empty")
@@ -1020,9 +1031,14 @@ class Operator(ClientMarket):
         if decides == "else" and not (intent == "accept" and plain) and their_signer(me["body"]) and intent != "impossible":
             s.remember(r, "person", who, "may not buy alone", new_part(me["body"])[:300], mail, self._now())
         if intent == "accept" and decides in ("else", "wait") and not plain and not self._ordered(who):  # seen in week-north-1: "I would love to have this. I do not sign for anything though" became an order
-            intent, body, v["claims"], v["ask_owner"], v["wanted_price"] = "question", self._fill("needs_buyer" if decides == "else" else "waits", who, p), [], None, None
             self.note(ev, "not_theirs_to_order", who, their[:300])
-            approved = True
+            asked_price = [x for x in brief.sentences(" ".join(new_part(me["body"]).split())) if x.endswith("?") and re.search(r"\b(?:price|figure|cost|amount|which (?:one|of them)|\d[\d,]{2,})\b", x, re.I)]
+            told = json.loads(s.contact(r, who)["told"] or "null")
+            if self.world.on and asked_price:  # seen in calm-committee: "Which one counts for us, the one I accepted or the new one?" got "I will wait"
+                body = self._fill("price_moved" if told and told["price"] != p.price else "price_now", who, p)
+            else:
+                body = self._fill("needs_buyer" if decides == "else" else "waits", who, p)
+            intent, v["claims"], v["ask_owner"], v["wanted_price"], approved = "question", [], None, None, True
             if mate := self._named(who, me["body"]):  # they send us to a colleague: that person hears from us now
                 s.add_work(r, f"first/{mate}", "first", mate, ev, {}, 6)
         elif intent == "accept" and self.world.on and (decides or not plain):
@@ -1185,7 +1201,8 @@ class Operator(ClientMarket):
         titles = [str(json.loads(m["body"] or "{}").get("title") or "").strip() for m in rows]
         out = []
         for m, title in zip(rows, titles):
-            ways = [rf"{re.escape(n)}\b(?: [A-Z][\w-]+)?" for n in str(m["name"] or "").split()[:1] if len(n) > 1]
+            full = str(m["name"] or "").split()
+            ways = [rf"{re.escape(n)}\b(?: [A-Z][\w-]+)?" for n in full[:1] if len(n) > 1] + [rf"{re.escape(n)}\b" for n in full[-1:] if len(full) > 1 and len(n) > 2]  # also "Mr Fennimore"
             ways += [rf"(?i:our|the) (?i:{re.escape(title)})\b"] if title and titles.count(title) == 1 else []
             if ways:
                 out.append((m["contact"], rf"\b(?:{'|'.join(ways)})(?: \([^)]{{1,40}}\)|,[^,.?!]{{1,30}},)?"))
@@ -1310,10 +1327,10 @@ class Operator(ClientMarket):
                 if said != "yes" and not d.get("doubt") and not d.get("again") and re.search(r"\b(?:not yet|check|first|until|ask|soon|later|wait|when|once|\w+day|next)\b", str(d.get("said") or ""), re.I) and "?" not in str(d.get("said")):
                     d["doubt"] = "open"  # put off, not refused
                 words_ = str(d.get("said") or "")
-                if said != "yes" and not d.get("met") and not d.get("via") and NOT_MINE.search(words_.replace("\u2019", "'")):  # the writer does not order. Did the mail name the one who does?
+                if said != "yes" and not d.get("met") and not d.get("via") and not_mine(words_) and ORDER_NEWS.search(str(d.get("client_mail") or "")):  # the writer does not order. Did the mail bring news of an order, and name the one who does?
                     mates = self._mates(who)  # seen in calm-signoff: "She is ready to order", and then "That is not for me to say. Marguerite Oldacre places the orders"
                     named = [m for m, rx in mates if re.search(rx, words_)] or [m for m, rx in mates if re.search(rx, str(d.get("client_mail") or ""))]
-                    if len(named) == 1 and not s.contact(r, who)["stopped"]:
+                    if len(named) == 1 and not s.contact(r, who)["stopped"] and s.contact(r, named[0])["stage"] != "new":  # nobody is asked to order before our first mail
                         self._to_colleague(who, named[0], d, ev, False)
                         return await self._mail("reply", who, f"noted/{d['mail_id']}", self._thanks(who, p, d), ev, "Your pilot")
                 if said != "yes" and not d["mail_id"].startswith("said-") and ("?" in words_ or d.get("names_price") or asks_for_call(words_) or lower_price(words_, self.registry.products(r)[p.id].price)) and not s.contact(r, who)["stopped"]:
@@ -1330,17 +1347,18 @@ class Operator(ClientMarket):
                     s.x("update memory set replaced_by=id where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, who)
                 if s.contact(r, who)["stopped"]:
                     return True
-                if said != "yes" and not d.get("again") and not re.match(r"\W*(?:no|not)\b", words_, re.I) and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
+                if said != "yes" and not d.get("again") and not re.match(r"\W*(?:no|not)\b", words_, re.I) and who_decides(d.get("client_mail") or "") not in ("wait", "open") and not re.search(r"\bi order nothing\b|\b(?:not|n't) (?:order|place the order)\b", f"{words_} {d.get('client_mail')}", re.I) and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
                     return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("settled", who, p), ev, "Your pilot")
         if told != self._terms(p):
             if d.get("again"):
                 return True  # still not settled: nothing new to write
-            if self.world.on and (d.get("doubt") or who_decides(d.get("said", ""))):
+            other = self.world.on and not_mine(d.get("said"))  # seen in calm-committee: "Not mine to order. Lucan Ferrers does that" got "Is that price all right for you?"
+            if self.world.on and not other and (d.get("doubt") or who_decides(d.get("said", ""))):
                 s.remember(r, "system", who, "order waits", json.dumps({"mail": d["mail_id"], "text": d.get("client_mail")}), d["mail_id"], self._now())
                 early = [m for m in s.q("select m.mail_id,m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, c["lead"], who) if self._is_settled(m["body"])] if c["lead"] else []
                 if any([self._condition_met(m["contact"], m["mail_id"], ev) for m in early]):
                     return True  # the colleague this hangs on had written before: they are asked once more, now
-            if self.world.on and (why := who_decides(d.get("said", "")) or d.get("doubt")):  # the price is not what is open: somebody else has to agree
+            if self.world.on and (why := "else" if other else who_decides(d.get("said", "")) or d.get("doubt")):  # the price is not what is open: somebody else has to agree
                 if c["stage"] in ("new", "contacted", "lost", "no_fit"):
                     self._stage(who, "talking", ev, "a colleague has to approve" if why == "else" else "they want it, and something has to be settled first")
                 if why == "else":

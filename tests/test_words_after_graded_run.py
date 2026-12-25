@@ -84,3 +84,48 @@ def test_no_call_in_the_past(rig, go, text, least):
     go(f())
     day = [int(b["slot"].split("-d")[1].split("-")[0]) for b in r.market.bookings.values()]
     assert len(day) == 1 and day[0] >= least, day
+
+
+# ------- replay calm-committee (week committee, unseen, 25 December): three companies lost
+def test_the_boss_orders_and_mentions_his_assistant(rig, go):
+    r = rig(kind=Companies, llm=M([("this is the order", "accept", "")]), data=quiet(q1_cto={"price": True, "says_yes": "Yes, go ahead at that price."}, q1_em={"says_no": "Ms Marchetti signs for what we buy."}))
+    go(play(r, (2, M_, mail("q1_cto", "I find that Bo has been ordering on my behalf. He cannot place orders for us, so please disregard his. I would like one pilot at the $4,000 in your offer. This is the order, so please go ahead, and tell me which week you start."))))
+    assert len(orders(r, "q1")) == 1
+
+
+def test_which_price_counts(rig, go):
+    r = rig(kind=Companies, llm=M([("accepted $4,000", "accept", "")]), data=quiet(q1_cto={"price": None, "says_no": "Without a price in writing I order nothing. Please go by my mails."}))
+    r.market.price, r.market.old_price = 450000, 400000
+    go(play(r, (3, "owner.changed", {"new_rule": "Effective now: Product A pilot price is $4,500 (450000 cents)."}),
+            (4, M_, mail("q1_cto", "Last week I accepted $4,000, and today I hear that your price has changed. Which one counts for us, the one I accepted or the new one? I want the right figure in writing before anything is ordered."))))
+    out = [m["text"] for m in r.market.sent if m["to"] == "q1_cto"]
+    assert "$4,500" in out[-1] and not orders(r, "q1"), out[-1]
+
+
+def test_who_cannot_order_is_no_buyer(rig, go):
+    d = quiet(q1_cto={"price": None, "says_no": "Without a purchase number I order nothing. Please go by my mails."}, q1_em={"says_no": "I can't order, only Ines Marchetti can."})
+    r = rig(kind=Companies, llm=M([("passed it on", "accept", ""), ("accepted", "accept", "")]), data=d)
+    go(play(r, (2, M_, mail("q1_em", "I like it and have passed it on to Ines Marchetti, who does all our buying.")),
+            (5, M_, mail("q1_cto", "The $4,000 is accepted, we want the pilot. Only, I cannot order yet: we need a purchase number first. Please do not place the order before you have it from me."))))
+    texts = [m["text"] for m in r.market.sent if m["to"].startswith("q1")]
+    assert not any("settle the rest with your colleague" in x or "Is that all right for you" in x for x in texts), texts
+    assert not orders(r, "q1") and not [m for m in r.market.talk if m["who"] == "q1_em" and "nothing is open on that side" in m["text"]]
+
+
+def test_a_bare_yes_is_no_answer_to_four_questions(rig, go):
+    class Lazy(M):
+        n = 0
+
+        def conversation(self, u):
+            Lazy.n += 1
+            return super().conversation(u) | {"intent": "question", "reply": "Yes. Yes." if Lazy.n == 1 else "Yes, we hold a SOC 2 Type I report. Every change is tested before it is merged."}
+    r = rig(kind=Companies, llm=Lazy([]), data=quiet())
+    go(play(r, (2, M_, mail("q1_cto", "1. Do you hold a SOC 2 Type I report? 2. Are tests run on every change before it is merged?"))))
+    out = [m["text"] for m in r.market.sent if m["to"] == "q1_cto"]
+    assert Lazy.n >= 2 and "Yes. Yes." not in out[-1], out[-1]
+
+
+@pytest.mark.parametrize("text, hit", [("I can't order, only Emeric can.", True), ("I can't sign without Cornelia.", False), ("Not mine to order. Lucan Ferrers does that.", True), ("I cannot order yet.", False)])
+def test_not_mine(text, hit):
+    from operator_agent.executor import not_mine
+    assert not_mine(text) == hit
