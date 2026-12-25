@@ -1,0 +1,67 @@
+{
+ "run": "week-teams-5",
+ "market": "Companies",
+ "commit": "adbd7ee",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 193,
+ "slowest_event_s": 45.0,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "t1",
+   "company": "Halverstone Freight Systems",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "t2",
+   "company": "Bexcombe Signal Works",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 460000
+  },
+  {
+   "id": "t3",
+   "company": "Ferrowick Insurance Services",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "t4",
+   "company": "Orlestone Property Group",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "t5",
+   "company": "Castlemere Grid Control",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "t6",
+   "company": "Tarnbeck Retail Technology",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  }
+ ]
+}
