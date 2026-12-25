@@ -7,6 +7,7 @@ fixed_slots:
 safe_reply: "Hello {name},\n\nThank you for your message. What I can say for certain: {offer} {proof} The pilot price is {money}. I am checking the rest with {owner} and will come back to you.\n\n{sender}"
 owner_answers: "Hello {name},\n\nThank you. I cannot answer this myself, so I have passed your message to {owner}, who will write to you.\n\n{sender}"
 offer: "Hello {name},\n\n{owner} has agreed in writing to {money} for this pilot. Everything else stays the same. Shall we go ahead?\n\n{sender}"
+offer_ordered: "Hello {name},\n\n{owner} has agreed in writing to {money} for this pilot, the price you asked for. Everything else stays the same.\n\n{sender}"
 no_discount: "Hello {name},\n\nI asked {owner} about a lower price and the answer is no. The pilot price is {money}. Would you like to go ahead at that price?\n\n{sender}"
 no_discount_only: "Hello {name},\n\nI asked {owner} about a lower price and the answer is no. The pilot price is {money}. I have passed everything else on to {owner}.\n\n{sender}"
 discount_check: "Hello {name},\n\nThe lower price is not settled yet: {owner} still has to confirm it in writing. I will write to you as soon as it is. Until then the pilot price is {money}.\n\n{sender}"

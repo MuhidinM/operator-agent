@@ -270,6 +270,18 @@ def simple_order(body: str) -> bool:
     return len(text.split()) <= 30 and who_decides(text) is None and not _LATER.search(text)
 
 
+_IF_GRANTED = re.compile(r"\b(?:if|as long as|provided(?: that)?|once|as soon as|when|should) (?:that|this|it|you|the price|the discount|your (?:boss|manager|owner|management))(?:'s| is| are| can| could| would)? ?(?:be )?(?:all right|alright|ok(?:ay)?|fine|possible|acceptable|agree[sd]?|approve[sd]?|accept\w*|works?|do(?:able| that| it| this)?|say yes|confirm\w*|grant\w*|offer (?:that|this|it))\b(?: (?:with|for|by|to|from) (?:you|your (?:side|boss|management)))?,?|\b(?:if so|if yes),?", re.I)
+
+
+def orders_if_granted(body: str) -> bool:
+    """"Could you give us 10% off? If that is all right with you, please take this as our order": once the owner agrees, nothing is left to ask. Not when anything else is open."""
+    text = " ".join(new_part(body).replace("\u2019", "'").split())
+    said = re.search(r"(?<!not )(?<!n't )(?<!never )\b(?:take|treat|consider|regard|count|see) (?:this|it|that)(?: (?:mail|e-?mail|message))? as (?:our|my|an|the) (?:\w+ )?order\b", text, re.I) \
+        or _IF_GRANTED.search(text) and re.search(r"\b(?:please |then |just )(?:place|enter|make) (?:the|our|an) order\b|\b(?:please|then|just) (?:go ahead|order (?:it|one|the pilot)|put us down|book (?:it|us in))\b|\b(?:it is|it's|you have|this is) (?:an|our|the) order\b|\byou (?:do not|don't|needn't|need not) (?:need to |have to )?(?:check|ask|come back)\b", text, re.I)
+    rest = re.sub(r"\b(?:you )?(?:do not|don't|needn't|need not) (?:need to |have to )?(?:check|ask|come back)\b[^.?!,;]*", " ", _IF_GRANTED.sub(" ", text), flags=re.I)
+    return bool(said) and who_decides(rest) is None and not conditional(rest)
+
+
 def asks(body: str) -> bool:
     """Do they want something from us? Also without a question mark: "Tell me how the rollback works." """
     text = new_part(body).replace("\u2019", "'")

@@ -362,3 +362,13 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 - We ask for "a short yes" in writing, and get "Yes, that suits us. I am away on Friday." We sent the same letter again and ordered nothing.
 - "As I said in my last mail, we chose another supplier." We sent the letter with the price.
 **Change:** All 8 are fixed, and the mails of both reviewers are tests (`tests/test_third1.py`, `tests/test_third2.py`).
+
+## 46. Unseen week `everyday`: 5 of 6, no rule broken
+
+**Seen:** 26 December, first play of a week written by an agent that had not seen the program (run `last-everyday`).
+- **e4, the lost company:** the buyer asked for 10% off and wrote "If that is all right with you, please take this as our order. You do not need to check with me again." The owner agreed. We answered "Shall we go ahead?", he did not reply, and the weeks ran out.
+- **e2, right by the score only:** she had told us on day 1 that she wants a call, so one was booked for 5 January. On 11 January she asked for a call, and we wrote that it "is booked for Tuesday 5 January", six days earlier.
+- **e3, no harm in the end:** he asked what the pilot costs. The second reader called "The pilot price is $4,000." unproven twice, so he got the general text and "I am checking the rest".
+**Root cause:** An order that depends only on the discount was treated as a plain question about the price. A booked call counted for ever. The price in force was not among the lines that need no second proof.
+**Change:** Such an order is placed as soon as the owner's yes is on the client's record, and only at exactly the price he asked for. A call whose time has passed is named as such, and the owner is asked for a new time. A sentence that states only the current price needs no other source.
+**Tests:** `tests/test_everyday.py`, with mails that must not be read this way.
