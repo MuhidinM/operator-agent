@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 
 from .context import Context
@@ -11,7 +12,22 @@ from .llm import BadAnswer, find_json
 class Agents:
     def __init__(self, store, registry, llm, run_id):
         self.store, self.registry, self.llm, self.run_id = store, registry, llm, run_id
+        self.solo = os.environ.get("AGENT_SOLO") == "1"
         self.context = Context(store, registry, run_id)
+
+    def _everything(self, agent):
+        """For the comparison only: one agent that gets every part any of ours gets, with the largest budget of each."""
+        parts = {}
+        for s in self.registry.agents.values():
+            for p in s.context:
+                parts[p["part"]] = max(parts.get(p["part"], 0), p["max_tokens"])
+        for p in self.registry.agents[agent].context:  # what this step gives directly comes last, as it does for the team
+            parts[p["part"]] = parts.pop(p["part"])
+        return [{"part": k, "max_tokens": v} for k, v in parts.items()]
+
+    def _all_jobs(self, agent):
+        jobs = "\n\n".join(f"### {s.job}\n{s.instructions}" for s in self.registry.agents.values() if s.id != "checker")
+        return f"You are the only sales agent and do all of these jobs:\n\n{jobs}\n\nThe job to do now: {self.registry.agents[agent].job}."
 
     def saved(self, key) -> dict | None:
         r = self.store.one("select body from proposals where run_id=? and key=?", self.run_id, key)
@@ -22,8 +38,10 @@ class Agents:
         if (v := self.saved(key)) is not None:
             return v
         spec = self.registry.agents[agent]
-        ctx, sizes = self.context.build(agent, contact, product, **given)
-        system = f"{spec.instructions}\nAnswer with one JSON object and nothing else. Its fields:\n{json.dumps(spec.output)}"
+        if self.solo and agent == "checker":  # one agent does not check itself: that second look is what the split buys
+            return {"unproven": []}
+        ctx, sizes = self.context.build(agent, contact, product, spec=self._everything(agent) if self.solo else None, **given)
+        system = f"{self._all_jobs(agent) if self.solo else spec.instructions}\nAnswer with one JSON object and nothing else. Its fields:\n{json.dumps(spec.output)}"
         note, last = redo, ""
         for attempt in (1, 2):
             text, model = await self.llm.ask(system, ctx + (f"\n\n## correction\n{note}" if note else ""), max_tokens=spec.max_tokens_out,

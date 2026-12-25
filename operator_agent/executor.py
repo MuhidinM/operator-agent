@@ -37,6 +37,14 @@ def decision(d: dict) -> bool | None:
     return None
 
 
+def _amount(v):
+    """A price may come as 1350, "1,350 USD" or {value: 1350, currency: "USD"}."""
+    if isinstance(v, dict):
+        v = next((v[k] for k in ("value", "amount", "price") if v.get(k) is not None), v.get("cents", 0) / 100 if isinstance(v.get("cents"), (int, float)) else v)
+    m = re.fullmatch(r"\D{0,5}(\d[\d,]*(?:\.\d+)?)\D{0,5}", v.strip()) if isinstance(v, str) else None
+    return float(m[1].replace(",", "")) if m else v
+
+
 def _slot(r) -> str:
     """"p-d3-1430" -> "day 3 at 14:30"; anything else as the calendar wrote it."""
     slot = str((r or {}).get("slot") or "")
@@ -217,7 +225,8 @@ class Operator(ClientMarket):
             return
         got = payload.get("changes") or payload.get("change") or [payload]
         todo = [self._exact(c, payload) for c in (got if isinstance(got, list) else [got])]
-        if todo and all(todo):
+        good = lambda f: not self.registry.valid_change(self.run_id, *f)
+        if todo and all(todo) and all(good(x) for fields in todo for x in fields):
             for i, (field, value) in enumerate(x for fields in todo for x in fields):
                 self._apply(event_id, at, field, value, i)
         else:
@@ -232,10 +241,12 @@ class Operator(ClientMarket):
             (next(iter(ps)) if len(ps) == 1 else None)
         value = next((c[k] for k in ("value", "new_value", "new", "to") if c.get(k) is not None), None)
         field = c.get("field") or c.get("key")
+        value = _amount(value) if str(field).endswith("price") else value
         if field and value is not None:
             if str(field).split(".")[0] in ("product", "rule", "owner") and "." in str(field):
                 return [(str(field), value)]
             return [(f"product.{pid}.{field}", value)] if pid and field in Product.model_fields else []
+        c = {k: _amount(v) if k == "price" else v for k, v in c.items()}
         named = [(f"product.{pid}.{k}", v) for k, v in c.items() if k in ("price", "delivery_days", "terms", "offer") and v is not None]
         return named if pid else []
 
@@ -587,12 +598,28 @@ class Operator(ClientMarket):
             except BadAnswer:
                 break
             out = {k: str(v["slots"][k]).replace("{", "(").replace("}", ")").strip() for k in names}
-            bad = (await self.agents.run("checker", f"check/{w['key']}/{n}", w["event_id"], self.end, contact=who, product=p.id, their_mail="", draft="\n".join(out.values())))["unproven"]
+            bad = await self._unproven(f"check/{w['key']}/{n}", w["event_id"], self.end, contact=who, product=p.id, their_mail="", draft="\n".join(out.values()))
             if not bad:
                 return out
             note = f"Nothing supports these statements: {bad}. Write the slots again without them."
         self.note(w["event_id"], "fixed_text", who, f"the approved fixed text was used for {what}")
         return {k: p.fixed_slots[k][max(c["sent"] - 1, 0) % len(p.fixed_slots[k])] for k in names}
+
+    async def _unproven(self, key, event_id, end, *, draft, **k) -> list:
+        """What the second agent finds unsupported, as far as it stands in the draft at all. It has listed lines of our own product entry (25 Dec)."""
+        v = await self.agents.run("checker", key, event_id, end, draft=draft, **k)
+        found = [x for x in v["unproven"] if str(x).strip()] if isinstance(v["unproven"], list) else [str(v["unproven"])]
+        real = [x for x in found if taken_from(str(x), draft)]
+        if len(real) < len(found):
+            self.store.trace(self.run_id, event_id, "checker_ignored", key=key, not_in_draft=[x for x in found if x not in real])
+        return real
+
+    def _order_refused(self, who, ref, ev, why):
+        """The delivery side said no. The client hears that a person takes over, and never that work has started."""
+        why = f"the order was refused: {why}"
+        self._stage(who, "with_owner", ev, why)
+        self.store.add_work(self.run_id, f"tell/order/{ref}", "tell", who, ev, {"text": why}, 4)
+        return self._mail("reply", who, f"order-refused/{ref}", self._fill("order_check", who, self._product(who)), ev, "Your pilot")
 
     async def _do_followup(self, w, d):
         who, p = w["contact"], self._product(w["contact"])
@@ -656,7 +683,7 @@ class Operator(ClientMarket):
             intent, body, v["wanted_price"], v["claims"] = "discount", self._fill("hold_price", who, p), max(lower), []
         elif intent not in SILENT:
             for n in (1, 2):
-                found = (await self.agents.run("checker", f"check/{mail}/{n}", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body))["unproven"]
+                found = await self._unproven(f"check/{mail}/{n}", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body)
                 if not found:
                     break
                 if n == 1:
@@ -673,7 +700,7 @@ class Operator(ClientMarket):
         answer = ""
         if intent == "accept" and self.world.on and body and "?" in new_part(me["body"]) and not text_problems(body, p) and not [c for c in known if re.search(rf"\b{c}\b", body)]:
             # they order and ask something in one mail: the answer goes out with the order, if every word of it is supported
-            if not (await self.agents.run("checker", f"check/{mail}/answer", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body))["unproven"]:
+            if not await self._unproven(f"check/{mail}/answer", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body):
                 said = " ".join(x for x in re.split(r"(?<=[.!?])\s+", body) if not re.search(r"\bstart", x, re.I))  # the start week stands in the mail already
                 answer = said and "\n\n" + said
         c = s.contact(r, who)
@@ -772,10 +799,9 @@ class Operator(ClientMarket):
         state = await self._act("submit_order", who, d["mail_id"], {"product": p.id, "price": p.price, "brief": text, "client_mail": d.get("client_mail", "")} | more, ev)
         if self.world.on and state == "waiting":
             await self._mail("reply", who, f"order-check/{d['mail_id']}", self._fill("order_check", who, p), ev, "Your pilot")
-        if self.world.on and state == "refused":
-            why = f"The market refused the order: {self.actions.get(f'{r}/{who}/submit_order/' + d['mail_id'])['why']}"
-            self._stage(who, "with_owner", ev, why)
-            s.add_work(r, f"tell/order/{d['mail_id']}", "tell", who, ev, {"text": why}, 4)
+        why = str(self.actions.get(f"{r}/{who}/submit_order/{d['mail_id']}")["why"])
+        if state == "refused" and why.startswith("market"):
+            return await self._order_refused(who, d["mail_id"], ev, why)
         return state not in OPEN
 
     async def _do_decided(self, w, d):
@@ -810,6 +836,8 @@ class Operator(ClientMarket):
             if state == "refused" and a["kind"] == "offer" and self.world.on:  # the chat said yes, the client's records did not: then there is no discount
                 self.note(ev, "discount_not_on_record", a["contact"], str(self.actions.get(key)["why"]))
                 return await self._mail("reply", a["contact"], f"no-discount/{ap['approval_id']}", self._fill("no_discount", a["contact"], self._product(a["contact"])), ev, "Your pilot price")
+            if state == "refused" and a["kind"] == "submit_order" and str(self.actions.get(key)["why"]).startswith("market"):
+                return await self._order_refused(a["contact"], ap["approval_id"], ev, self.actions.get(key)["why"])
             if state == "refused" and a["kind"] in OUT:
                 self._stage(a["contact"], "with_owner", ev, f"approved, but the rules refuse it: {self.actions.get(key)['why']}")
             if state == "unsettled" and a["kind"] == "submit_order":  # nobody can say whether the order went in: a person checks, and the client hears so

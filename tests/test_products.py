@@ -125,3 +125,24 @@ def test_we_never_claim_they_told_us_what_we_read(rig, go):
         await r.deliver(tick(1))
         assert really_sent(r, "p01") and not any("told us" in m for p in r.market.state for m in really_sent(r, p))
     go(f())
+
+
+@pytest.mark.parametrize("price", [{"value": 1350, "currency": "USD"}, "1,350 USD", "$1,350", 1350, {"amount": 1350}, {"cents": 135000}])
+def test_a_new_price_in_any_form(rig, go, price):
+    r = rig()
+
+    async def f():
+        await r.open()
+        await r.deliver({"event_id": "o1", "kind": "owner.changed", "virtual_now": "2027-01-05T08:00:00+00:00", "payload": {"product": "backlog-sprint", "price": price}})
+        assert r.front.registry.products("r1")["backlog-sprint"].price == 1350
+    go(f())
+
+
+def test_a_refused_order_is_told_to_client_and_owner(rig, go):
+    r = rig(faults=[{"tool": "delivery_submit_order", "mode": "refused", "times": 9}])
+
+    async def f():
+        await r.week(12)
+        assert r.market.state["p01"]["stage"] == "with_owner" and "confirming your order" in really_sent(r, "p01")[-1]
+        assert not any("order-" in m for m in really_sent(r, "p01"))
+    go(f())

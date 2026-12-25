@@ -53,10 +53,12 @@ class Context:
     def __init__(self, store, registry, run_id):
         self.store, self.registry, self.run_id = store, registry, run_id
 
-    def build(self, agent, contact=None, product=None, **given) -> tuple[str, dict]:
-        spec, blocks, sizes = self.registry.agents[agent], [], {}
-        for part in spec.context:
+    def build(self, agent, contact=None, product=None, spec=None, **given) -> tuple[str, dict]:
+        blocks, sizes = [], {}
+        for part in spec or self.registry.agents[agent].context:
             name, limit = part["part"], part["max_tokens"]
+            if name not in given and (not hasattr(self, "_" + name) or contact is None and name in ("company", "thread", "memory", "promises")):
+                continue
             text = given[name] if name in given else getattr(self, "_" + name)(contact, product, limit)
             text = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
             if not text:
