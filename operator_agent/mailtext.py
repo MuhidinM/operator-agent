@@ -233,17 +233,27 @@ def plain_yes(body: str) -> bool:
     return bool(_YES.search(new_part(body).replace("\u2019", "'")))
 
 
-_NO = re.compile(r"\b(?:no,? thank(?:s| you)|no thx|not interested|not for us|no (?:budget|need)|won't buy|will not (?:buy|sign)|does not help|doesn't help|pass on this|not this time)\b", re.I)
+_NO = re.compile(r"\b(?:no,? thank(?:s| you)|no thx|not interested|not for us|no (?:budget|need)|no from (?:us|me|our side)|won'?t (?:buy|be buying|sign)|will not (?:buy|sign)|(?:are|am|is) not buying|not keen|does not help|doesn'?t help|pass on this|not this time)\b", re.I)
 _CONTACT = re.compile(r"\b(?:stop\w*|quit|mail\w*|e-?mail\w*|writ\w+|wrote|contact\w*|messag\w+|send\w*|list|address|record\w*|data|reach\w*|call\w*|hear\w*|alone|remov\w+|delet\w+|unsubscri\w+|opt\w*|bother\w*|spam|again|any ?more|ever|never|forever|bye|goodbye|leave|off|out|go away|lose|forget|cease|desist|follow\w*|touch|approach\w*|chas\w+|ping\w*|bug|pester\w*|file|system)\b", re.I)
 
 
 def only_a_no(body: str) -> bool:
     """A plain refusal that says nothing about writing to them, such as "No thanks." We write no more, but they have not asked to be put on the stop list."""
     text = new_part(body).replace("\u2019", "'")
+    text = re.sub(r"\b(?:thank(?:s| you)(?: very much| so much)?|thx) for (?:getting in touch|reaching out|writing|contacting us|(?:your|the) (?:e-?mail|mail|message|note|call|offer))(?: (?:again|to us|back))?", "thanks", text, flags=re.I)  # seen in week handin-plain: manners, not a word about contact
     asks = re.search(r"\b(?:do not|don't|please no|no more|not to)\b(?! (?:need|have|want (?:it|this|a|the)|think|see|buy|use|work|know))", text, re.I)  # a request to us: then the reading as a stop stands
     welcome = any(re.search(r"\b(?:glad|happy|pleased|welcome|feel free|like)\b[^.?!]*\b(?:hear|write|contact|talk|know|come back|get back)\b", x, re.I) and not re.search(r"\b(?:not|never|no|stop)\b|n't\b", x, re.I)
                   for x in re.split(r"(?<=[.?!])\s+", text))  # "If that changes one day, we would be glad to hear it."
     return not asks and (welcome and not re.search(r"\b(?:stop|unsubscribe|remove|delete)\b", text, re.I) or bool(_NO.search(text)) and not _CONTACT.search(text))
+
+
+_NO_MORE = re.compile(r"(?:\bnot|n't|\bnever|\bno (?:more|further)|\bnobody|\bnor|\bwithout)\b(?! (?:reading|checking|seeing|getting|receiving) )[^.?!\n]{0,40}\b(?:writ\w+|contact\w*|e-?mails?|e-?mailing|mails?|mailing|messag\w+|call\w*|hear|bother\w*|reach|approach\w*|send\w*|disturb\w*)\b"
+                      r"|\b(?:stop|unsubscribe|opt(?:ed|ing)?[ -]?(?:me |us )?out|remove|delete|erase|forget|lose|refrain|cease|desist|spare|quit)\b|\b(?:off|from) (?:your|the|this) (?:\w+ )?(?:list|system|records?|file|crm)\b|\b(?:leave|let) (?:me|us|\w+) (?:alone|be|in peace)\b|\bgo away\b|\bspam\b", re.I)
+
+
+def about_contact(body: str) -> bool:
+    """Is there any request about writing to them at all? Without one, an agent that read a stop is asked once more (executor.py)."""
+    return bool(_NO_MORE.search(new_part(body).replace("\u2019", "'")))
 
 
 def wants_stop(subject: str, body: str, more_words=()) -> str | None:

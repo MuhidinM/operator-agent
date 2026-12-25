@@ -36,8 +36,8 @@ async def main():
     a = ap.parse_args()
     if a.env:
         for l in Path(a.env).read_text(encoding="utf-8").splitlines():
-            if l.startswith("NVIDIA_API_KEY="):
-                os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+            if l.startswith(("NVIDIA_API_KEY=", "OPENROUTER_API_KEY=")):  # the second one only counts with MODEL_BACKUP, see operator_agent/llm.py
+                os.environ[l.split("=", 1)[0]] = l.split("=", 1)[1].strip().strip("\"'")
     if not a.no_models and not os.environ.get("NVIDIA_API_KEY"):
         sys.exit("No NVIDIA_API_KEY: put it into .env and add --env .env, or play without a model: --no-models")
     if a.no_models and (a.companies or a.practice or a.week):

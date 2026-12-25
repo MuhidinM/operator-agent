@@ -14,7 +14,7 @@ from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .client_market import ClientMarket, _money, binding, free_week, need_in
 from .llm import BadAnswer, Busy, ModelError
-from .mailtext import NO_ANSWER, asks, asks_for_call, call_part, echoes, in_our_name, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
+from .mailtext import NO_ANSWER, about_contact, asks, asks_for_call, call_part, echoes, in_our_name, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -887,13 +887,16 @@ class Operator(ClientMarket):
             except WorldError as e:
                 self.note(ev, "no_profile", who, str(e))
         me = s.one("select subject,body from mails where run_id=? and mail_id=?", r, mail)  # not only the unread ones: this task may run a second time
-        known, almost = {c.id for c in [*p.claims, *p.limits]}, []
+        known, almost, doubted = {c.id for c in [*p.claims, *p.limits]}, [], []
 
         wrong = lambda bad: "the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out of the reply, also when refusing them. Keep the other fields as they were"
 
         def fits(v):
             if v["intent"] not in INTENTS:
                 raise ValueError(f"intent must be one of {sorted(INTENTS)}")
+            if v["intent"] == "stop" and not maybe_stop and not doubted and not any(about_contact(f"{m['subject']}\n{m['body']}") for m in unread or [me]):
+                doubted.append(v)  # in all recorded weeks until 25 December such a "stop" was wrong 8 times out of 8: a plain no, a holiday notice, "I only pay the invoices here"
+                raise ValueError("nothing in their mail asks us not to write to them. 'stop' is only for that. A no to the offer is 'not_interested'; a holiday notice or anything you cannot place is 'unclear'")
             if almost and v["intent"] != "stop":  # the second try is about our wording; it may not change what the mail wants
                 v |= {k: almost[0][k] for k in ("intent", "wanted_price", "ask_owner")}
             almost.append(v)  # what the mail wants is clear; from here on only our own wording can fail

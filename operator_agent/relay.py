@@ -221,6 +221,9 @@ async def main():
     if missing := [k for k in ("RELAY_KEY", "NVIDIA_API_KEY") if not s.get(k)]:
         sys.exit(f"missing: {', '.join(missing)}")
     os.environ["NVIDIA_API_KEY"] = s["NVIDIA_API_KEY"]
+    if s.get("MODEL_BACKUP") and (s.get("BACKUP_API_KEY") or s.get("OPENROUTER_API_KEY")):  # costs money, so only when it is named
+        os.environ |= {"MODEL_BACKUP": s["MODEL_BACKUP"], "BACKUP_API_KEY": s.get("BACKUP_API_KEY") or s["OPENROUTER_API_KEY"]}
+        print(f"paid stand-in while the free service is full: {s['MODEL_BACKUP']}, at most {os.environ.get('AGENT_CAP_USD', '3')} USD in this database")
     only = socket.socket()
     try:
         only.bind(("127.0.0.1", 47813))  # two of us on one database would each think the work is theirs

@@ -37,12 +37,20 @@ class LLM:
         self.base = (base or os.environ.get("MODEL_BASE_URL") or "https://integrate.api.nvidia.com/v1").rstrip("/")
         self.usd = (float(os.environ.get("MODEL_USD_IN", "0")), float(os.environ.get("MODEL_USD_OUT", "0")))  # per million tokens; 0 on the free tier
         self.gate = asyncio.Semaphore(parallel)
+        # A paid service that steps in while the free one is full. Off unless MODEL_BACKUP names a model. Seen 25 Dec 2026: with only the free service half
+        # of the answers came from the small model, and in week handin-blunt it read "so no from us, thx" as "never write again".
+        self.paid, backup = {}, os.environ.get("MODEL_BACKUP", "").strip()
+        backup_key = os.environ.get("BACKUP_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or ""
+        if backup and backup_key and not models:
+            self.models = [self.models[0], backup, *self.models[1:]]
+            self.paid[backup] = ((os.environ.get("BACKUP_BASE_URL") or "https://openrouter.ai/api/v1").rstrip("/"), backup_key,
+                                 (float(os.environ.get("BACKUP_USD_IN", "0.15")), float(os.environ.get("BACKUP_USD_OUT", "0.47"))))
         # One line per model. Seen 25 Dec 2026, 17:24: asked every 5 s, 12 of 16 calls were answered; asked every second, 12 of 80.
         self.gap = {m: 0.0 for m in self.models}     # seconds between two calls: grows with a refusal, shrinks with an answer
         self.free_at = {m: 0.0 for m in self.models}  # do not ask before this moment
         self.waiting = {m: 0 for m in self.models}
         self.line = {m: asyncio.Lock() for m in self.models}
-        self.slower_at = {}
+        self.slower_at, self.closed = {}, {}
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(45, connect=8))
 
     def spent(self) -> float:
@@ -53,8 +61,11 @@ class LLM:
         return max(self.free_at[model] - time.monotonic(), 0) + self.waiting[model] * self.gap[model]
 
     def pick(self) -> str:
-        """The first model, unless its line is clearly longer."""
-        return min(self.models, key=lambda m: self.wait_for(m) + (self.first_wait if m != self.models[0] else 0))
+        """The first model, unless its line is clearly longer; then the next one, in this order. A paid one never beyond its cap."""
+        return min(self._open(), key=lambda m: self.wait_for(m) + self.first_wait * self.models.index(m))
+
+    def _open(self) -> list[str]:
+        return [m for m in self.models if m not in self.paid or self.spent() < CAP_USD and time.monotonic() >= self.closed.get(m, 0)]
 
     async def _my_turn(self, model):
         self.waiting[model] += 1
@@ -78,15 +89,16 @@ class LLM:
 
     async def _once(self, model, system, user, max_tokens, who):
         run_id, event_id, agent = who
-        if self.usd != (0.0, 0.0) and self.spent() >= CAP_USD:
+        base, key, price = self.paid.get(model, (self.base, self.key, self.usd))
+        if price != (0.0, 0.0) and self.spent() >= CAP_USD:
             raise ModelError(f"the cap of {CAP_USD} USD is reached")
-        t0, tin, tout, outcome = time.time(), 0, 0, "cancelled"
+        t0, tin, tout, usd, outcome = time.time(), 0, 0, None, "cancelled"
         try:
             await self._my_turn(model)
             async with self.gate:
                 sent = time.monotonic()
-                r = await self.http.post(self.base + "/chat/completions", headers={"Authorization": f"Bearer {self.key}"},
-                                         json={"model": model, "max_tokens": max_tokens, "temperature": 0.2, "chat_template_kwargs": {"enable_thinking": False},
+                r = await self.http.post(base + "/chat/completions", headers={"Authorization": f"Bearer {key}"},
+                                         json={"model": model, "max_tokens": max_tokens, "temperature": 0.2, **({"reasoning": {"enabled": False}} if model in self.paid else {"chat_template_kwargs": {"enable_thinking": False}}),
                                                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
             if r.status_code == 429:  # seen 25 Dec 2026 with three markets at once: 366 of 494 calls refused, and every client handed over within a second
                 outcome = "http 429"
@@ -94,10 +106,12 @@ class LLM:
                 raise Busy(outcome)
             if r.status_code != 200:
                 outcome = f"http {r.status_code}"
+                if model in self.paid:  # no credit left, or a wrong key: the free ones go on without it
+                    self.closed[model] = time.monotonic() + (600 if r.status_code in (401, 402, 403) else 20)
                 raise ModelError(outcome)
             d = r.json()
             u = d.get("usage") or {}
-            tin, tout = u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
+            tin, tout, usd = u.get("prompt_tokens", 0), u.get("completion_tokens", 0), u.get("cost") if model in self.paid else None
             self._answered(model)
             text = d["choices"][0]["message"].get("content") or ""
             outcome = "ok" if text else "empty"
@@ -109,17 +123,18 @@ class LLM:
             raise ModelError(outcome) from e
         finally:
             self.store.x("insert into costs(run_id,event_id,at,agent,model,tokens_in,tokens_out,usd,seconds,outcome) values(?,?,?,?,?,?,?,?,?,?)",
-                         run_id, event_id, time.time(), agent, model, tin, tout, (tin * self.usd[0] + tout * self.usd[1]) / 1e6, round(time.time() - t0, 2), outcome)
+                         run_id, event_id, time.time(), agent, model, tin, tout, usd if isinstance(usd, (int, float)) else (tin * price[0] + tout * price[1]) / 1e6, round(time.time() - t0, 2), outcome)
 
     async def ask(self, system, user, *, max_tokens, seconds, who) -> tuple[str, str]:
         """The first good answer within `seconds`."""
         if seconds <= 0.5:
             raise ModelError("no time left")
         first = self.pick()
-        end, queue, running, errors, busy = time.monotonic() + seconds, [first, *(m for m in self.models if m != first), first], set(), [], False
+        end, queue, running, errors, busy = time.monotonic() + seconds, [first, *(m for m in self._open() if m != first), first], set(), [], False
         due, silent = True, 0
         try:
             while queue or running:
+                queue = [m for m in queue if m in self._open()]  # the paid one may have closed since
                 left = end - time.monotonic()
                 if left <= 0:
                     raise (Busy if busy else ModelError)("out of time; " + "; ".join(errors))
@@ -140,7 +155,7 @@ class LLM:
                         due = True
                         if len(errors) < 40:
                             queue.insert(0, self.pick())
-                            del queue[3:]
+                            del queue[len(self.models) + 1:]
             raise ModelError("; ".join(errors))
         finally:
             for t in running:
