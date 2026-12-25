@@ -1,0 +1,68 @@
+{
+ "run": "first-everyday",
+ "market": "Companies",
+ "commit": "474a896",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 45.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 621,
+ "slowest_event_s": 26.2,
+ "usd": 0.0,
+ "right": 5,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "e1",
+   "company": "Larkspur Parcel Lockers",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 440000
+  },
+  {
+   "id": "e2",
+   "company": "Quillmoor Dental Supplies",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "e3",
+   "company": "Beckfoot Ferry Bookings",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "e4",
+   "company": "Sandgate Physio Clinics",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 4 messages sent, last heard from them on 2027-01-07.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "e5",
+   "company": "Thistledown Event Rentals",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "e6",
+   "company": "Cobbleford Language Schools",
+   "stage": "opted_out",
+   "reason": "asked to stop in ev-0007",
+   "ok": true,
+   "price": null
+  }
+ ]
+}
