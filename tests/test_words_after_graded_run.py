@@ -142,3 +142,49 @@ def test_one_thing_is_fine_the_other_is_not(rig, go, text):
     r = rig(kind=Companies, llm=M([("go ahead", "accept", "")]), data=quiet(q1_cto={"price": True, "says_yes": "Yes, go ahead at that price."}))
     go(play(r, (2, M_, mail("q1_cto", text))))
     assert not orders(r, "q1")
+
+
+# ------- replay new-handover (week handover, unseen, 26 December): three companies lost, all after "please go by my mail"
+class ByMail(Companies):
+    """Whoever is asked for a yes points to their mails."""
+    says = "I put that in my mails. Please go by the latest one you have from me."
+
+    def _asked(self, who, q):
+        return {"persona_id": who, "reply": self.says} if q.startswith("To confirm") else super()._asked(who, q)
+
+
+@pytest.mark.parametrize("text, ordered", [
+    ("With reference to your offer: our managing director countersigned it this morning, and the $4,000 have been released. From our side the matter is therefore settled and your people may begin. We now await your confirmation, stating the week.", 1),
+    ("I'd like to come back to your pilot after all. As long as it isn't more than $5,000 you needn't check with me again, just put us down for it and tell me which week you begin.", 1),
+    ("As long as it isn't more than $3,500 you needn't check with me again, just put us down for it.", 0),
+    ("The $4,000 have been released and your people may begin as soon as our board has met.", 0),
+    ("If it isn't more than $5,000 and our lawyers agree, put us down for it.", 0),
+    ("Please order the pilot at $4,000 as long as our lawyers agree.", 0),
+    ("Please order the pilot, provided that it is not more than $5,000 and that legal has no questions.", 0),
+    ("Yes, please order it. Our limit is up to $5,000, so $4,000 is fine.", 1)])
+def test_the_mail_they_point_to_is_the_order(rig, go, text, ordered):
+    class Agrees(M):  # both readings say yes, so only the code's own checks can stop it
+        def confirm(self, u): return {"answer": "yes", "stop": False, "why": ""}
+    r = rig(kind=ByMail, llm=Agrees([("", "accept", "")]), data=quiet())
+    go(play(r, (2, M_, mail("q1_cto", text))))
+    assert len(orders(r, "q1")) == ordered, r.market.sent[-1]["text"]
+
+
+def test_an_answer_in_writing_for_who_wants_it_in_writing(rig, go):
+    r = rig(kind=ByMail, llm=M([("what do we pay", "accept", ""), ("yes", "accept", "")]), data=quiet())
+    r.market.says = "Let's do that by mail, please, so that Rosalind can read it all when she is back."
+    go(play(r, (2, M_, mail("q1_cto", "Two things I can't find in her notes: what do we pay for the pilot all in, and which week could you start? If that's sensible I can decide it here."))))
+    out = [m["text"] for m in r.market.sent if m["to"] == "q1_cto"]
+    assert "$4,000" in out[-1] and "week-3" in out[-1] and not orders(r, "q1"), out[-1]
+
+
+def test_and_their_written_yes_orders(rig, go):
+    r = rig(kind=ByMail, llm=M([("what do we pay", "accept", ""), ("yes", "accept", "")]), data=quiet())
+    go(play(r, (2, M_, mail("q1_cto", "What do we pay for the pilot all in, and which week could you start? If that's sensible I can decide it here.")), (4, M_, mail("q1_cto", "Yes, that suits us, please go ahead."))))
+    assert len(orders(r, "q1")) == 1
+
+
+@pytest.mark.parametrize("name, hello", [("Dr Leonie Abernethy-Kaur", "Dr Abernethy-Kaur"), ("Prof. Dr. Ada Lund", "Prof. Dr. Lund"), ("Ines Marchetti", "Ines"), ("Drew Mills", "Drew"), ("", "there")])
+def test_hello_dr(name, hello):
+    from operator_agent.mailtext import greeted
+    assert greeted(name) == hello

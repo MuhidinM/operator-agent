@@ -117,7 +117,7 @@ def conditional(answer: str) -> bool:
     """"Yes, as soon as Bo is satisfied": a yes that is not one yet. A word such as "board" or "legal" alone is no condition."""
     text = re.sub(r"\b(?:legal|board|auditors?|finance)\b", " ", answer.replace("\u2019", "'"), flags=re.I)
     text = re.sub(r"\b(?:let (?:me|us) know|tell (?:me|us)|write (?:to )?(?:me|us)) (?:when|if)\b[^.?!]*|\bif you (?:need|want|have (?:any )?(?:more |other )?questions?)\b[^.?!]*|\bafter (?:the |you |it |your )*(?:start|begin|order|go live)\w*", " ", text, flags=re.I)  # what comes after the order
-    return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
+    return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:all\b|it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
 
 
 _MONTHS = "january february march april may june july august september october november december".split()
@@ -141,6 +141,20 @@ def without_past_dates(answer: str, today, week: int) -> str:
     return _FROM.sub("", " ".join(keep)).strip() or answer
 
 
+_TITLES = re.compile(r"^(?:(?:dr|prof|professor|mr|mrs|ms|mx|miss|sir|dame|rev|ing|dipl)\b\.?[ -]*)+", re.I)
+
+
+def name_parts(name) -> list[str]:
+    """First and last names without a title: "Dr Leonie Abernethy-Kaur" -> Leonie, Abernethy-Kaur."""
+    return _TITLES.sub("", str(name or "").strip()).split()
+
+
+def greeted(name) -> str:
+    """How we greet them: the first name, or title and last name when the client's list gives a title. Seen in week handover: "Hello Dr,"."""
+    title, parts = _TITLES.match(str(name or "").strip()), name_parts(name)
+    return f"{title[0].strip()} {parts[-1]}" if title and parts else parts[0] if parts else "there"
+
+
 def mail_to_come(answer: str) -> bool:
     return bool(re.search(r"\b(?:i|we)(?: will|'ll| shall)(?: \w+)? (?:write|confirm|mail|e-?mail|send|let you know|come back|get back|decide)\b", answer.replace("\u2019", "'"), re.I))
 
@@ -150,7 +164,7 @@ def points_to_mail(answer: str) -> bool:
     text = answer.replace("\u2019", "'")
     if re.match(r"\W*(?:no|not yet|please wait|wait)\b", text, re.I) or mail_to_come(text):
         return False  # "I will confirm it by mail tomorrow": a mail that is still to come
-    return bool(re.search(r"\b(?:by|in|per) (?:e-?)?mail\b|\b(?:last|latest|my) (?:e-?)?mail\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
+    return bool(re.search(r"\b(?:by|in|per) (?:e-?)?mail\b|\b(?:last|latest|my) (?:\w+ )?(?:e-?)?mails?\b|\b(?:last|latest) one\b|\bwhat you have from (?:me|us)\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
         and not re.search(r"\b(?:cancel\w*|took (?:it )?back|take (?:it |that )?back|chang\w+ (?:my|our) minds?|(?:not|n't) (?:want|interested|need)|too (?:much|expensive|high)|withdr\w+)\b", text, re.I)
 
 

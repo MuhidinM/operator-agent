@@ -14,7 +14,7 @@ from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .client_market import ClientMarket, _money, binding, free_week, need_in, we_have
 from .llm import BadAnswer, Busy, ModelError
-from .mailtext import NO_ANSWER, about_contact, asks, asks_for_call, call_part, echoes, in_our_name, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
+from .mailtext import NO_ANSWER, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -293,7 +293,7 @@ class Operator(ClientMarket):
         Only a few exact phrases are taken out. In doubt the whole mail counts, and nobody is written to."""
         text = str(body or "").replace("\u2019", "'")
         rows = self.store.q("select name,body from contacts where run_id=? and stopped=1 and contact<>? and lead=(select lead from contacts where run_id=? and contact=?)", self.run_id, who, self.run_id, who)
-        ways = [re.escape(n) for c in rows for n in [str(c["name"] or ""), *str(c["name"] or "").split()[:1]] if len(n) > 1]
+        ways = [re.escape(n) for c in rows for n in [str(c["name"] or ""), *name_parts(c["name"])[:1]] if len(n) > 1]
         ways += [rf"(?:our|the) {re.escape(t)}" for c in rows if (t := str(json.loads(c["body"] or "{}").get("title") or "").strip())]
         if not ways:
             return body
@@ -467,7 +467,7 @@ class Operator(ClientMarket):
     def _fill(self, name, contact, product, **more) -> str:
         """An approved template with the values as they are now."""
         c, o = self.store.contact(self.run_id, contact), self.registry.owner(self.run_id)
-        v = {"name": (c["name"] or "there").split(" ")[0], "company": c["company"] or "your company", "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency, "terms": product.terms,
+        v = {"name": greeted(c["name"]), "company": c["company"] or "your company", "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency, "terms": product.terms,
              "days": product.delivery_days, "owner": o.person or o.name, "sender": o.sender or f"The sales team of {o.name}",
              "reminder": self.registry.client_reminders[(c["sent"] or 0) % len(self.registry.client_reminders)], "sender_name": o.name, "product": product.name, "money": _money(product), "proof": product.claims[(c["sent"] or 0) % len(product.claims)].text if product.claims else ""} | more
         return product.templates[name].format(**{"extra": ""} | v)
@@ -489,7 +489,7 @@ class Operator(ClientMarket):
 
     def _dressed(self, body, who) -> str:
         """Greeting and signature, the same way on every reply."""
-        name, sender = (self.store.contact(self.run_id, who)["name"] or "there").split(" ")[0], self.registry.owner(self.run_id).sender or f"The sales team of {self.registry.owner(self.run_id).name}"
+        name, sender = greeted(self.store.contact(self.run_id, who)["name"]), self.registry.owner(self.run_id).sender or f"The sales team of {self.registry.owner(self.run_id).name}"
         body = body.strip().removesuffix(sender).strip()
         body = body if re.match(r"(hello|hi|dear)\b", body, re.I) else f"Hello {name},\n\n{body}"
         return f"{body}\n\n{sender}"
@@ -672,7 +672,7 @@ class Operator(ClientMarket):
     def _condition_met(self, who, mail, event_id) -> bool:
         """A colleague said yes "as soon as Ambrus is satisfied", and this is Ambrus, who is: the colleague is asked once more, and that condition no longer counts."""
         s, r, c = self.store, self.run_id, self.store.contact(self.run_id, who)
-        names = [n for n in str(c["name"] or "").split() if len(n) > 1]
+        names = [n for n in name_parts(c["name"]) if len(n) > 1]
         found = False
         for m in s.q("select m.subject,m.text from memory m join contacts x on x.run_id=m.run_id and x.contact=m.subject where m.run_id=? and m.scope='system' and m.key='order waits' and m.replaced_by is null and x.lead=? and x.contact<>? and x.stopped=0",
                      r, c["lead"], who) if c["lead"] and names else []:
@@ -976,7 +976,7 @@ class Operator(ClientMarket):
                 raise ValueError(f"'{back[:150]}' is their own sentence; answer it, do not repeat it")
             if self.world.on and (back := next((x for t in heard if (x := echoes(text, t))), None)):  # graded run 1: "Kwame and I own vendor evaluation" went back to the person who had told us so
                 raise ValueError(f"'{back[:150]}' was said to us, by them or by the client's own team; do not send it back. Answer their newest mail in your own words")
-            name = str(s.contact(r, who)["name"] or "").split()
+            name = name_parts(s.contact(r, who)["name"])
             if self.world.on and name and re.search(rf"\b{re.escape(name[0])}\b", re.sub(rf",\s*{re.escape(name[0])}\b(?=\s*(?:[,.!?\n]|$))|\b(?:hello|hi|hey|dear|good (?:morning|day|afternoon|evening)|thank you|thanks|yes|no|sorry),? {re.escape(name[0])}\b", "", text, flags=re.I)):
                 raise ValueError(f"the mail goes to {name[0]}: write 'you', and no notes for ourselves")
             if ids := [c for c in known if re.search(rf"\b{c}\b", text)]:
@@ -1210,7 +1210,7 @@ class Operator(ClientMarket):
         titles = [str(json.loads(m["body"] or "{}").get("title") or "").strip() for m in rows]
         out = []
         for m, title in zip(rows, titles):
-            full = str(m["name"] or "").split()
+            full = name_parts(m["name"])
             ways = [rf"{re.escape(n)}\b(?: [A-Z][\w-]+)?" for n in full[:1] if len(n) > 1] + [rf"{re.escape(n)}\b" for n in full[-1:] if len(full) > 1 and len(n) > 2]  # also "Mr Fennimore"
             ways += [rf"(?i:our|the) (?i:{re.escape(title)})\b"] if title and titles.count(title) == 1 else []
             if ways:
@@ -1244,7 +1244,7 @@ class Operator(ClientMarket):
         s, r = self.store, self.run_id
         me, them = s.contact(r, who), s.contact(r, mate)
         title = str(json.loads(me["body"] or "{}").get("title") or "")
-        names = [*(n for n in str(me["name"] or "").split() if len(n) > 1), *([title] if title else [])]
+        names = [*(n for n in name_parts(me["name"]) if len(n) > 1), *([title] if title else [])]
         if me["agreed_price"] and not them["agreed_price"] and (me["product"] or them["product"]) == (them["product"] or me["product"]):  # the owner approved this price for the company's pilot, not for one person
             s.x("update contacts set agreed_price=? where run_id=? and contact=?", me["agreed_price"], r, mate)
         s.add_work(r, f"order/{mate}/{d['mail_id']}/via", "order", mate, ev, {"mail_id": f"{d['mail_id']}-met", "client_mail": d.get("client_mail"), "ask_first": True, "via": True, "back": who if back else None} | ({"met": names} if met else {"doubt": "open"}), 3)
@@ -1262,7 +1262,7 @@ class Operator(ClientMarket):
             return None  # this company is settled, or somebody there wants no mail
         text = " ".join(x for x in re.split(r"(?<=[.?!])\s+", text or "") if not re.search(r"\b(?:write|mail|e-?mail|contact|talk|speak|reach out)\b", x, re.I) or not re.search(r"\b(?:not|don'?t|don\u2019t|no|never|myself)\b", x, re.I))  # "Please do not write to Bo yourself."
         for m in self.store.q("select contact,name from contacts where run_id=? and lead=? and contact<>? and stopped=0 and stage='new' and last_heard is null and coalesce(rank,0)<90", self.run_id, c["lead"], who) if c["lead"] else []:
-            if any(len(x) > 1 and re.search(rf"\b{re.escape(x)}\b", text) for x in str(m["name"] or "").split()):
+            if any(len(x) > 1 and re.search(rf"\b{re.escape(x)}\b", text) for x in name_parts(m["name"])):
                 return m["contact"]
         return None
 
@@ -1378,6 +1378,9 @@ class Operator(ClientMarket):
                     s.remember(r, "person", who, "may not buy alone", str(d.get("said") or d.get("client_mail"))[:300], d["mail_id"], self._now())
                     if mate := self._named(who, f"{d.get('client_mail', '')} {d.get('said', '')}"):
                         s.add_work(r, f"first/{mate}", "first", mate, ev, {}, 6)
+                if d.get("by_mail") and why != "else" and who_decides(str(d.get("client_mail") or "")) not in ("wait", "else", "open"):  # seen in week handover: "What do we pay, and which week could you start?", then "Let's do that by mail, please", and he read "I will wait"
+                    start = f" and we can start in {weeks}{self._next_month(d.get('client_mail'))[1]}" if weeks else ""
+                    return await self._mail("reply", who, f"by-mail/{d['mail_id']}", self._fill("by_mail", who, p, start=start, extra="\n\n" + str(d["booked"]).strip() if str(d.get("booked") or "").strip() else ""), ev, "Your pilot")
                 text = self._fill("needs_buyer" if why == "else" else "waits", who, p, extra="\n\n" + str(d["booked"]).strip() if str(d.get("booked") or "").strip() else "")
                 if s.one("select 1 from mails where run_id=? and contact=? and direction='out' and body=?", r, who, text):
                     text = self._fill("noted", who, p)  # the same letter twice helps nobody
