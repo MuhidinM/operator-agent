@@ -119,6 +119,12 @@ class Store:
             gone["actions"] = self.x("update actions set payload='{}',result=null,why='forgotten' where run_id=? and contact=?", run_id, contact)
             gone["work"] = self.x("update work set data='{}',note=null where run_id=? and contact=? and state<>'open'", run_id, contact)
             gone["events"] = self.x(f"update events set payload='{{}}' where run_id=? and {about('payload')}", run_id, *marks)
+            hit = lambda v: any(m in json.dumps(v, ensure_ascii=False) for m in marks)
+            for t in self.q("select id,data from traces where run_id=? and kind in ('week_over','owner_report')", run_id):  # only their lines go, not the whole week
+                d = json.loads(t["data"])
+                d |= {"entries": [e for e in d["entries"] if not hit(e)]} if "entries" in d else {}
+                d |= {"text": "\n".join(l for l in d["text"].split("\n") if not hit(l))} if "text" in d else {}
+                self.x("update traces set data=? where id=?", json.dumps(d, ensure_ascii=False), t["id"])
             gone["traces"] = self.x(f"update traces set data='{{\"forgotten\": true}}' where run_id=? and {about('data')}", run_id, *marks)
         return gone
 

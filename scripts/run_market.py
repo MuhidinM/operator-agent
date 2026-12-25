@@ -66,6 +66,7 @@ async def main():
                                        "world": {"mcp_url": "http://market/mcp", "operator_token": "t"}, "virtual_now": "2027-01-04T08:00:00+00:00"} | getattr(market, "session", {}))
     try:
         await play(market, deliver, a.days)
+        front.operator(a.name)._week_over("end-of-run", __import__("datetime").datetime(2027, 1, 4, 8, tzinfo=__import__("datetime").timezone.utc).timestamp() + a.days * 86400)
     finally:
         export(store, market, folder, {"run": a.name, "market": type(market).__name__, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "models": llm.models,
                                        "seconds": round(time.time() - t0), "slowest_event_s": round(slowest, 1), "usd": llm.spent()})

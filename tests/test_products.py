@@ -146,3 +146,15 @@ def test_a_refused_order_is_told_to_client_and_owner(rig, go):
         assert r.market.state["p01"]["stage"] == "with_owner" and "confirming your order" in really_sent(r, "p01")[-1]
         assert not any("order-" in m for m in really_sent(r, "p01"))
     go(f())
+
+
+def test_no_reminder_twice_when_the_agent_writes_nothing_usable(rig, go):
+    from tests.conftest import Stub
+    import yaml
+    silent = [p for p in yaml.safe_load(open("market/prospects.yaml", encoding="utf-8")) if p["id"] in ("p18", "p29")]
+    r = rig(llm=Stub({"outreach": {"slots": {"opening": "", "line": ""}}}), prospects=silent)
+    go(r.week(28))
+    for p in r.market.state:
+        mails = really_sent(r, p)
+        assert 3 <= len(mails) == len(set(mails)), p
+    assert r.store.q("select 1 from traces where data like '%nothing_new_to_say%'")

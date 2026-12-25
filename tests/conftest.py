@@ -39,7 +39,7 @@ class Stub:
         return json.dumps(v if v is not None else getattr(self, agent)(user)), "stub"
 
     def lead(self, u):
-        return {"chosen": re.findall(r"^- (\w+):", u, re.M), "why": "list order", "forecast": 4}
+        return {"chosen": re.findall(r"^- (\w+):", u, re.M), "why": "list order"}
 
     def research(self, u):
         c = u.split("## company")[1]

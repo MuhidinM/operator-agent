@@ -1,0 +1,10 @@
+# Which result files RESULTS.md, memory/ and traces/ are made from. Every run named here is committed; none was left out because it was bad.
+version: [final-1, final-2, final-3]        # the version we hand in: 32 companies, 28 days, scripted owner
+one_agent: [solo-1, solo-2, solo-3]      # same commit, same market, one agent with every part and every instruction, no second reader
+companies: [companies-real-1, companies-real-2, companies-real-3, companies-real-4, companies-real-5]
+stories: final
+rules: final
+snapshot: final-1                        # memory/ and traces/ come from this run
+compare:                                 # what a fix changed, on repeated runs
+  - {what: "Research names the words it relies on, and code checks them", unit: "right product, 32 companies x 5", before: evals/fit/32-before.json, after: evals/fit/32-quotes-2.json}
+  - {what: "Waiting when the model service says it is full (three markets at once before, one at a time after)", unit: "right end", before: [full32-5, full32-6, full32-7], after: [final-1, final-2, final-3]}

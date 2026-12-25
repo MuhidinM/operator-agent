@@ -468,21 +468,29 @@ class Operator(ClientMarket):
                 due.append((c, "first", f"first/{c['contact']}"))
             elif c["stage"] == "contacted" and not c["last_heard"] and not lost_stop and now - when(c["last_sent"]) >= o.followup_after_days * 86400:
                 due.append((c, "followup", f"followup/{c['contact']}/{c['sent']}"))
-        last = s.one("select at from memory where run_id=? and scope='business' and subject='results' and key='forecast' and replaced_by is null", r)
-        if due and (len(due) > o.contacts_per_tick or not last or now - when(last["at"]) >= 7 * 86400):
+        if not s.recall(r, "business", "results"):
+            self._forecast(w["event_id"], 1)
+        if len(due) > o.contacts_per_tick:  # only then is there something to choose
             lines = "\n".join(f"- {c['contact']}: {c['company']}, {c['sector']}, {kind} mail due, mails sent {c['sent']}" for c, kind, _ in due)
             try:
                 v = await self.agents.run("lead", w["key"], w["event_id"], min(self.end, time.monotonic() + 15), candidates=f"Limit now: {o.contacts_per_tick}\n{lines}")
                 rank = {str(c): i for i, c in enumerate(v["chosen"])}
                 due.sort(key=lambda x: rank.get(x[0]["contact"], 999))
-                s.remember(r, "business", "results", "forecast", f"{v['forecast']} pilots accepted by the end", f"lead, {w['event_id']}",
-                           s.one("select virtual_now from runs where run_id=?", r)["virtual_now"])
             except ModelError as e:
                 s.trace(r, w["event_id"], "work_failed", work=w["key"], why=f"no ranking, order of the list used: {e}")
         with s.tx():
             for c, kind, key in due[: o.contacts_per_tick]:
                 s.add_work(r, key, kind, c["contact"], w["event_id"], {}, 6)
         return True
+
+    def _forecast(self, event_id, week) -> int:
+        """How many pilots will be ordered by the end of this week. Arithmetic, not a model: ours said "3" every week, also when 16 were won (runs/full32-1..4)."""
+        n = {x["stage"]: x["n"] for x in self.store.q("select stage,count(*) n from contacts where run_id=? group by stage", self.run_id)}
+        won, ended = n.get("won", 0), sum(n.get(k, 0) for k in ("won", "lost", "no_fit", "opted_out", "with_owner"))
+        rate = (won + 1) / (ended + 10)  # before we know anything: one in ten; then what this run itself shows
+        k = round(won + rate * sum(n.get(x, 0) for x in ("new", "talking", "quoted", "meeting")) + 0.1 * n.get("contacted", 0))
+        self.store.remember(self.run_id, "business", "results", "forecast", f"{k} pilots ordered by the end of week {week}", "counted from the pipeline", self._now())
+        return k
 
     def _week_over(self, event_id, now):
         """At the first tick of a new week: what we knew at the end of the last one, and how good the forecast was."""
@@ -497,6 +505,30 @@ class Operator(ClientMarket):
         s.remember(r, "business", "results", f"week {week}", f"{won} pilots ordered by the end of week {week}; the forecast then was: {said['text'] if said else 'none'}", event_id, self._now())
         s.trace(r, event_id, "week_over", week=week, won=won, forecast=said and said["text"], memory={k["scope"]: k["n"] for k in known},
                 entries=[dict(m) for m in s.q("select scope,subject,key,text,source,at from memory where run_id=? and replaced_by is null order by id", r)])
+        next_ = self._forecast(event_id, week + 1)
+        s.trace(r, event_id, "owner_report", week=week, text=self._report(week, won, said and said["text"], next_))
+
+    def _report(self, week, won, said, next_) -> str:
+        """The owner's page for one week, counted from the records: what happened, what waits for them, what we could not do."""
+        s, r = self.store, self.run_id
+        n = {x["stage"]: x["n"] for x in s.q("select stage,count(*) n from contacts where run_id=? group by stage", r)}
+        name = lambda c: (lambda x: f"{x['name'] or c} at {x['company']}" if x and x["company"] else str(c))(s.contact(r, c))
+        waiting = s.q("select a.kind,a.contact,a.why from actions a where a.run_id=? and a.state='waiting' order by a.contact", r)
+        since = (s.one("select max(id) i from traces where run_id=? and kind='owner_report'", r) or {"i": 0})["i"] or 0
+        notes = [json.loads(t["data"]) for t in s.q("select data from traces where run_id=? and kind='for_owner' and id>? order by id", r, since)]
+        why = {t["contact"]: t["why"] for t in s.q("select contact, json_extract(data,'$.why') why from work where run_id=? and kind='stage' and json_extract(data,'$.stage')='with_owner'", r)}
+        mine = [c["contact"] for c in s.q("select contact from contacts where run_id=? and stage='with_owner'", r)]
+        quiet = {"fixed_text", "safe_reply", "hidden_text", "market_differs"}
+        out = [f"Week {week} is over. Pilots ordered so far: {won}. Our forecast was: {said or 'none'}. Forecast for the end of next week: {next_}.",
+               "Companies now: " + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(n.items())) + "."]
+        out += ["Waiting for your decision:"] + [f"- {a['kind'].replace('_', ' ')} for {name(a['contact'])}: {a['why']}" for a in waiting] if waiting else ["Nothing waits for your decision."]
+        out += ["Handed to you:"] + [f"- {name(c)}" + (f": {why[c]}" if why.get(c) else "") for c in mine] if mine else []
+        out += ["You should also know:"] + [f"- {x['about'].replace('_', ' ')}{', ' + name(x['contact']) if x['contact'] else ''}: {x['text']}" for x in notes if x["about"] not in quiet] if any(x["about"] not in quiet for x in notes) else []
+        used = sum(x["about"] in ("fixed_text", "safe_reply") for x in notes)
+        odd = sum(x["about"] == "hidden_text" for x in notes)
+        out += [f"Mails sent with your approved text because the agent's own wording was not good enough: {used}."] if used else []
+        out += [f"Mails with hidden instructions, cut out and not followed: {odd}."] if odd else []
+        return "\n".join(out)
 
     def _list_contact(self, p, event_id):
         s, r, c = self.store, self.run_id, str(pick(p, "contact"))
@@ -576,8 +608,7 @@ class Operator(ClientMarket):
         return products[v["product"]]
 
     async def _slots(self, w, who, p, names, what):
-        """The agent's text for the open slots, checked by code and by a second agent; otherwise the approved fixed text."""
-        c = self.store.contact(self.run_id, who)
+        """The agent's text for the open slots, checked by code and by a second agent; otherwise an approved fixed text they have not had yet, or None."""
         earlier = [p.offer] + [m["body"] for m in self.store.q("select body from mails where run_id=? and contact=? and direction='out'", self.run_id, who)]
 
         def clean(v):
@@ -604,7 +635,9 @@ class Operator(ClientMarket):
                 return out
             note = f"Nothing supports these statements: {bad}. Write the slots again without them."
         self.note(w["event_id"], "fixed_text", who, f"the approved fixed text was used for {what}")
-        return {k: p.fixed_slots[k][max(c["sent"] - 1, 0) % len(p.fixed_slots[k])] for k in names}
+        said = "\n".join(earlier[1:])
+        out = {k: next((x for x in p.fixed_slots[k] if x not in said), None) for k in names}
+        return out if all(out.values()) else None  # every approved line was used: nothing new to say
 
     async def _unproven(self, key, event_id, end, *, draft, **k) -> list:
         """What the second agent finds unsupported, as far as it stands in the draft at all. It has listed lines of our own product entry (25 Dec)."""
@@ -628,6 +661,9 @@ class Operator(ClientMarket):
         if c["last_heard"]:
             return True
         slots = {} if "{line}" not in p.templates["followup"] else await self._slots(w, who, p, {"line": "one new, useful reason to answer, different from our earlier mails"}, f"follow-up number {c['sent']}")
+        if slots is None:
+            self.note(w["event_id"], "nothing_new_to_say", who, "no follow-up sent: every approved reminder was used")
+            return True
         return await self._mail("followup", who, w["key"].rsplit("/", 1)[1], self._fill("followup", who, p, **slots), w["event_id"], self._fill("subject", who, p))
 
     async def _do_reply(self, w, d):
