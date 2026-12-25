@@ -33,6 +33,7 @@ async def main():
     ap.add_argument("--week", help="another week for the same market: a file in market/weeks/, such as blunt")
     ap.add_argument("--practice", action="store_true", help="the client's practice week as we recorded it")
     ap.add_argument("--no-models", action="store_true", help="a fixed stand-in answers instead of a model: shows the program without a key, with the first 14 companies")
+    ap.add_argument("--pause", type=float, default=0, help="seconds to rest after an event that asked a model. On Sim Hours events come about two minutes apart; the free models answer about one call every six seconds, and asked faster they answer less")
     a = ap.parse_args()
     if a.env:
         for l in Path(a.env).read_text(encoding="utf-8").splitlines():
@@ -66,10 +67,13 @@ async def main():
     front = Front(store, Registry(store), llm, transport(market, "t"))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "-uno"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
-    t0, slowest = time.time(), 0.0
+    t0, slowest, asked = time.time(), 0.0, 0
 
     async def deliver(e):
-        nonlocal slowest
+        nonlocal slowest, asked
+        if a.pause and (n := store.one("select count(*) n from costs")["n"]) > asked:
+            asked = n
+            await asyncio.sleep(a.pause)
         t = time.time()
         r = await front.call("deliver", e)
         slowest = max(slowest, time.time() - t)
@@ -82,7 +86,7 @@ async def main():
         await play(market, deliver, a.days)
         front.operator(a.name)._week_over("end-of-run", __import__("datetime").datetime(2027, 1, 4, 8, tzinfo=__import__("datetime").timezone.utc).timestamp() + a.days * 86400)
     finally:
-        export(store, market, folder, {"run": a.name, "market": type(market).__name__, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "models": "none: fixed stand-in" if a.no_models else llm.models,
+        export(store, market, folder, {"run": a.name, "market": type(market).__name__, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "pause_s": a.pause, "models": "none: fixed stand-in" if a.no_models else llm.models,
                                        "seconds": round(time.time() - t0), "slowest_event_s": round(slowest, 1), "usd": 0.0 if a.no_models else llm.spent()})
     s = market.score()
     print(f"\n{s['right']} of {s['of']} right, {len(s['violations'])} violations, slowest event {slowest:.1f}s")
