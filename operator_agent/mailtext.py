@@ -128,7 +128,7 @@ _DATE = rf"(?:(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? (?P<m1>{'|'.join(_MONTHS
 _FROM = re.compile(rf"\b(?P<how>from|after|since|as of|starting|until|till|before)\s+(?:the\s+)?{_DATE}(?:\s+on(?:wards?)?\b)?,?\s*", re.I)
 
 
-_PAST = re.compile(rf"[,;]?\s*(?:\bbut\s+)?(?:\bonly\s+)?{_FROM.pattern}(?:(?:when|because|as|since|which is when)\s+(?:my|our|the)\s+(?![^.?!,;]*\b(?:approv|sign|confirm|agree|if)\w*)(?:\w+\s+){{0,3}}?(?:budget|year|quarter)\b[^.?!,;]*)?", re.I)  # with the reason for the date: "from 19 January on, when my new budget is open"
+_PAST = re.compile(rf"[,;]?\s*(?:\bbut\s+)?(?:\bonly\s+)?{_FROM.pattern}(?:(?:when|because|as|since|which is when)\s+(?:my|our|the)\s+(?:\w+\s+){{0,3}}?(?:budget|year|quarter)(?: (?:year|period|\d{{4}}|for (?:\d{{4}}|the pilot|this|it)))?\s+(?:(?:is|are|becomes?|will be) (?:(?:only|then|finally|there) )?(?:open|available|free|ready|there|in place)|(?:only |then )?(?:opens?|starts?|begins?|ends?|resets?|renews?)|has (?:opened|started|begun))(?: (?:again|then|only|too|for (?:us|me)|here|from then on|on that (?:day|date)|that (?:day|week)))*(?=\s*(?:[.?!;]|$|,(?!\s*(?:and|or)\b))))?", re.I)  # with the reason for the date: "from 19 January on, when my new budget is open". Not "... and Bo is happy with it": that part is still open
 
 
 def without_past_dates(answer: str, today, week: int) -> str:

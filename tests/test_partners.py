@@ -78,3 +78,13 @@ def test_a_company_the_owner_has_taken_over(rig, go, last, stage):
     r = rig(kind=Companies, llm=M([("HIPAA", "impossible", "We do not offer a HIPAA BAA."), ("agreement", "not_interested", ""), ("not interested", "not_interested", "")]), data=quiet())
     go(play(r, (2, M_, mail("q1_cto", "We need a signed HIPAA BAA before a pilot. Can you give us that?")), (3, M_, mail("q1_cto", last))))
     assert r.market.leads["q1"]["stage"] == stage
+
+
+@pytest.mark.parametrize("cond, n", [("as soon as {n} and our lawyer have agreed", 0), ("once the board and {n} have agreed", 0), ("as soon as {n} has agreed", 1), ("provided that you have {n}'s okay for the security side of the pilot", 1)])
+def test_one_of_two_okays_is_not_enough(rig, go, cond, n):
+    data = quiet(q1_cto={"says_yes": "?"})
+    r = rig(kind=Companies, llm=M([("I release the money", "accept", ""), ("okay", "unclear", "")]), data=data)
+    name = r.market.people["q1_em"]["name"]
+    r.market.people["q1_cto"]["says_yes"] = f"Yes, go ahead at that price, {cond.format(n=name)}."
+    go(play(r, (2, M_, mail("q1_cto", MONEY.format(n=name))), (3, M_, mail("q1_em", "I have looked at everything and give my okay."))))
+    assert len(orders(r, "q1")) == n, [m["text"] for m in r.market.sent if m["to"] == "q1_cto"]

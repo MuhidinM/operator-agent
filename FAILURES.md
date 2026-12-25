@@ -390,3 +390,5 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 - A company that the owner took over because of something we do not offer stays with the owner, unless they plainly refuse.
 - We also no longer promise to write on a certain day: he had written "I'll write to you that morning", and we answered the same.
 **Tests:** `tests/test_partners.py`. Among them is the whole story of the two halves of one decision, with the two mails in either order.
+
+**The review of this change** found 8 more faults, and the reviewer's fixes brought up a ninth. Four were wrong orders. Two of the four were new: a condition was dropped together with the past date ("when our budget is open and Bo is happy with it"), and a real no that named a colleague became a referral. The other two were older: a colleague's okay still counted after she had taken it back, and "you have my okay for Friday's meeting" counted as the okay for the pilot. All nine are fixed: `tests/test_after_partners.py`.
