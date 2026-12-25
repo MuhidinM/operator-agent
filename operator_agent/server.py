@@ -34,7 +34,7 @@ class Front:
 
             def log(**k):
                 self.store.trace(run_id, None, "market_call", **k)
-            self.operators[run_id] = Operator(self.store, self.registry, self.llm, run_id, World(w["mcp_url"], w["operator_token"], self.transport, on_call=log),
+            self.operators[run_id] = Operator(self.store, self.registry, self.llm, run_id, World(w.get("mcp_url") or "", w.get("operator_token") or "", self.transport, on_call=log),
                                               self.hook, self.seconds)
         return self.operators[run_id]
 
@@ -48,7 +48,8 @@ class Front:
         if old:
             return json.loads(old["answer"])
         w = a.get("world") or {}
-        answer = {"accepted": bool(w.get("mcp_url") and w.get("operator_token")), "message": "ready" if w.get("mcp_url") else "no market address given"}
+        lacks = [n for n, k in (("address", "mcp_url"), ("key", "operator_token")) if not w.get(k)]
+        answer = {"accepted": not lacks, "message": f"no market {' or '.join(lacks)} given" if lacks else "ready"}
         body = {k: v for k, v in a.items() if k != "world"} | {"expires_at": w.get("expires_at")}  # the token stays out of everything that is exported
         with self.store.tx():
             self.store.x("insert into runs(run_id,body,answer,virtual_now,created) values(?,?,?,?,?)", rid, json.dumps(body, ensure_ascii=False), json.dumps(answer),

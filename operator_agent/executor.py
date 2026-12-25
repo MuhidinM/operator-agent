@@ -222,6 +222,8 @@ class Operator:
                 self.store.trace(self.run_id, event_id, "market_tools", tools=list(self.world.tools.values()), missing=self.world.missing(), gaps=self.world.gaps())
                 for what in [f"no tool for {m}" for m in self.world.missing()] + [f"{k} also needs {v}" for k, v in self.world.gaps().items()]:
                     self.note(event_id, "market_differs", None, what)
+                if not self.store.one("select 1 from traces where run_id=? and kind='first_look'", self.run_id):
+                    self.store.trace(self.run_id, event_id, "first_look", found=await self.world.look(min(15, max(self.end - time.monotonic() - 5, 1))))
         except WorldError as e:
             self.store.trace(self.run_id, event_id, "market_down", why=str(e))
             return

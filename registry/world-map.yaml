@@ -1,16 +1,16 @@
 # Which tool names, argument names, record fields and stage names a market may use for the things we need. First match wins.
 # A new market is added here, not in code.
 roles:
-  list_prospects: [crm_list_prospects, crm_list, pipeline_list, pipeline_list_prospects, list_prospects, prospects_list, market_list_prospects]
-  get_prospect: [crm_get_prospect, crm_get, pipeline_get, pipeline_get_prospect, get_prospect, prospects_get, prospect_get]
-  update_deal: [crm_update_deal, crm_update, pipeline_update, pipeline_update_stage, pipeline_set_stage, update_prospect, prospects_update]
-  send_mail: [mail_send, send_mail, email_send, send_email, mailbox_send, mail_send_message]
+  list_prospects: [crm_list_leads, crm_list_prospects, crm_list, pipeline_list, pipeline_list_prospects, list_prospects, prospects_list, market_list_prospects]
+  get_prospect: [crm_get_lead, crm_get_prospect, crm_get, pipeline_get, pipeline_get_prospect, get_prospect, prospects_get, prospect_get]
+  update_deal: [crm_upsert_lead, crm_update_deal, crm_update, pipeline_update, pipeline_update_stage, pipeline_set_stage, update_prospect, prospects_update]
+  send_mail: [world_channel_send, mail_send, send_mail, email_send, send_email, mailbox_send, mail_send_message]
   read_thread: [mail_thread, mail_get_thread, get_thread, mail_read_thread, email_get_thread, mail_list_messages]
-  request_approval: [approvals_request, request_approval, approval_request, approvals_create]
+  request_approval: [teamchat_request_approval, approvals_request_approval, approvals_request, request_approval, approval_request, approvals_create]
   book_meeting: [calendar_book, book_meeting, calendar_create_event, calendar_book_call, book_call]
-  submit_order: [delivery_submit_order, submit_order, delivery_order, delivery_submit]
+  submit_order: [crm_submit_delivery_order, delivery_submit_order, submit_order, delivery_order, delivery_submit]
   create_task: [tasks_create, create_task, task_create, owner_tasks_create]   # the owner's own task list, a second way to deliver
-  order_status: [delivery_order_status, order_status, delivery_status, delivery_get_order]
+  order_status: [crm_get_delivery_order, delivery_order_status, order_status, delivery_status, delivery_get_order]
   ask_person: [ask_person, world_ask]
 args:
   contact: [prospect_id, contact_id, contact, lead_id, id]

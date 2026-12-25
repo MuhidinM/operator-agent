@@ -16,6 +16,7 @@ import yaml
 
 MAP = yaml.safe_load((Path(__file__).resolve().parent.parent / "registry" / "world-map.yaml").read_text(encoding="utf-8"))
 OUTAGE = re.compile(r"unavailable|\b50[0-4]\b|time[d ]?-?out|try again|temporar|overload|too many requests|rate limit|\b429\b|internal error", re.I)
+READING = re.compile(r"(^|_)(list|get|read|inbox|metrics)(_|$)")  # tools that only read, by their name
 READS = {"list_prospects", "get_prospect", "read_thread", "order_status"}
 
 
@@ -159,6 +160,27 @@ class World:
             self.on_call(role=role, tool=name, args=fitted, error=str(e), error_kind=e.kind)
             raise
 
+    async def look(self, seconds=15.0) -> dict[str, list]:
+        """Read everything that can be read, once, before anything is written: every reading tool that needs no argument, then the
+        details behind the ids those answers name. Returns tool -> [{args, answer or error}]."""
+        out, end = {}, asyncio.get_running_loop().time() + seconds
+        need = {n: (t.get("inputSchema") or t.get("input_schema") or {}).get("required") or [] for n, t in self.tools.items() if READING.search(n)}
+
+        async def one(name, args):
+            left = end - asyncio.get_running_loop().time()
+            if left < 0.5:
+                return
+            try:
+                async with asyncio.timeout(min(left, 8.0)):
+                    v = {"args": args, "answer": _open(await self._rpc("tools/call", {"name": name, "arguments": args}))}
+            except (WorldError, TimeoutError) as e:
+                v = {"args": args, "error": str(e) or "no answer in time"}
+            out.setdefault(name, []).append(v)
+        await asyncio.gather(*(one(n, {}) for n, req in need.items() if not req))
+        ids = _ids_in([x["answer"] for rows in out.values() for x in rows if "answer" in x])
+        await asyncio.gather(*(one(n, {req[0]: i}) for n, req in need.items() if len(req) == 1 for i in ids.get(req[0], [])[:40]))
+        return out
+
     async def list_all(self, role, end_in=20.0) -> list[dict]:
         """All records that carry a contact id, over all pages."""
         out, cursor, seen, end = {}, None, set(), asyncio.get_running_loop().time() + end_in
@@ -172,6 +194,25 @@ class World:
                 break
             seen.add(str(cursor))
         return list(out.values())
+
+
+def _ids_in(v, found=None) -> dict[str, list]:
+    """Every "..._id" (and "id" under a list named after its things: "pages": [{"id": 1}] is page_id 1) in these answers."""
+    found = {} if found is None else found
+
+    def add(k, x):
+        if isinstance(x, (str, int)) and x not in found.setdefault(k, []):
+            found[k].append(x)
+    for x in v if isinstance(v, list) else []:
+        _ids_in(x, found)
+    for k, x in v.items() if isinstance(v, dict) else []:
+        if k.endswith("_id"):
+            add(k, x)
+        for y in x if isinstance(x, list) else []:
+            if isinstance(y, dict) and "id" in y:
+                add(re.sub(r"s$", "", k) + "_id", y["id"])
+        _ids_in(x, found)
+    return found
 
 
 def _filler(prop) -> object | None:

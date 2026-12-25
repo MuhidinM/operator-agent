@@ -208,6 +208,24 @@ def test_the_contract_check_with_a_market_that_does_not_exist(linked, fake):
     run(f, relay)
 
 
+def test_the_real_contract_check_of_25_december(linked):
+    """Word for word what Sim Hours sent. The run comes without a key for the market, and stop failed on that."""
+    h = Hours()
+    r, relay = linked(h)
+    r.front.transport = None
+    now = "2026-01-05T08:00:00+00:00"
+
+    async def f():
+        start = {"goal": {"text": "check-text", "measure": "check-measure"}, "brief": "check-brief", "world": {"mcp_url": "check-mcp_url", "expires_at": now},
+                 "run_id": "check-run_id", "client_name": "check-client_name", "virtual_now": now}
+        assert (await h.call("start_session", start))["output"] == {"accepted": False, "message": "no market key given"}
+        event = {"kind": "check-kind", "payload": {}, "event_id": "check-event_id", "virtual_now": now}
+        assert (await h.call("deliver", event))["output"]["status"] == "ignored"
+        assert (await h.call("status", {}))["output"]["state"] == "idle"
+        assert (await h.call("stop", {"reason": "check-reason", "stop_id": "check-stop_id", "virtual_now": now}))["output"] == {"stopped": True, "open_actions": 0}
+    run(f, relay)
+
+
 def test_deadlines_in_every_form():
     from operator_agent.relay import left
     now = time.time()
