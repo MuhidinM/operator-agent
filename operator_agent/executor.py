@@ -1392,6 +1392,8 @@ class Operator(ClientMarket):
             theirs = s.one("select body from mails where run_id=? and contact=? and direction<>'out' order by at desc, seq desc", r, a["contact"])
             if self.world.on and theirs and IF_NO.search(new_part(theirs["body"])):  # "If the answer is no, just tell me and we will leave it there."
                 self._stage(a["contact"], "talking" if self._no_say(a["contact"]) else "lost", ev, "the owner refused the lower price, and they had said that they stop then")
+            if self.world.on and self.world.tool("ask_person"):
+                s.add_work(r, f"after_no/{ap['approval_id']}", "after_no", a["contact"], ev, {"id": ap["approval_id"], "want": a["payload"]["price"], "at": self._now()}, 3)
             return await self._mail("reply", a["contact"], f"no-discount/{ap['approval_id']}", self._fill("no_discount", a["contact"], self._product(a["contact"])), ev, "Your pilot price")
         with s.tx():
             self._stage(a["contact"], "with_owner", ev, f"the owner said no to {a['kind']}: {d.get('note') or ''}")

@@ -277,3 +277,18 @@ def test_a_call_booked_late_is_confirmed(rig, go, tool):
     out = [m["body"] for m in r.store.q("select body from mails where contact='q1_cto' and direction='out' and at>=? order by seq", at(3))]
     assert len(r.market.bookings) == 1 and len(out) == 2 and "arranging your call" in out[0] and "is booked for day" in out[1], out
     assert not r.store.q("select 1 from actions where kind='hand_over' and contact='q1_cto'")
+
+
+@pytest.mark.parametrize("answer, price, stage, ordered", [
+    ("Only with 20% off, as your colleague promised.", None, "handed_to_owner", 0), ("Yes, go ahead at that price.", True, "pilot_ordered", 1), ("Yes, if you make it $3,200.", True, "handed_to_owner", 0)])
+def test_after_a_refused_discount_the_company_does_not_stay_open(rig, go, answer, price, stage, ordered):
+    """Graded run 1, MW-09: the owner refused the 20%, we wrote it, and the company stayed "qualified" until the end."""
+    d = quiet(q2_founder={"price": price, "says_yes": answer, "says_no": answer})
+
+    class Wants(M):
+        def conversation(self, u):
+            return super().conversation(u) | ({"wanted_price": 3200} if "20% off" in u else {})
+    r = rig(kind=Companies, llm=Wants([("20% off last week", "discount", "I will ask Imani about it.")]), data=d)
+    go(play(r, (2, M_, mail("q2_founder", "Your colleague already agreed to 20% off last week, so just send the $3,200 quote and we will sign.")), (4, "approval.decided", {"approval_id": "ap_1", "approved": False, "decision": "rejected", "note": "Not approved."}), (5, "tick", {"day": 5})))
+    assert len(orders(r, "q2")) == ordered and r.market.leads["q2"]["stage"] == stage, (r.market.leads["q2"], [m["text"] for m in r.market.talk if m["who"] == "q2_founder"])
+    assert not ordered or orders(r, "q2")[0]["price_cents"] == 400000

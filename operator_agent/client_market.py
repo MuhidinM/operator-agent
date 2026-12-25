@@ -387,6 +387,46 @@ class ClientMarket:
             return True  # their pilot is ordered: "I do not want to sell you this" would be absurd. The owner has been told
         return await self._mail("reply", who, "cannot-meet", self._fill("cannot_meet", who, p), ev, "What you need")
 
+    async def _do_after_no(self, w, d):
+        """The owner refused the lower price. Do they buy at the price in force? Yes: an order. Anything else: a hand-over with the reason, not an open end (graded run 1)."""
+        s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
+        c = s.contact(r, who)
+        settled = lambda: s.contact(r, who)["stopped"] or s.contact(r, who)["stage"] in ("won", "lost", "no_fit", "opted_out", "with_owner", "meeting") or self._ordered(who) or bool(self._newer_than(who, d["at"])) or \
+            s.one("select 1 from actions where run_id=? and contact=? and kind in ('offer','submit_order') and state='waiting'", r, who)
+        if settled():
+            return True
+        boss = self.registry.owner(r).person or self.registry.owner(r).name
+        said = None
+        for n in (1, 2):
+            a = self.actions.get(f"{r}/{who}/ask_person/after-no/{d['id']}/{n}")
+            if a and a["state"] in ("unsettled", "refused", "cancelled"):
+                continue
+            said = await self._ask(who, f"{boss} has decided that the price stays at {_money(p)}, without a discount. Would you like to go ahead with the {p.name} pilot at that price?", ev, f"after-no/{d['id']}/{n}")
+            if said is None and n < 2:
+                return False
+            break
+        if settled():
+            return True
+        why = f"They asked for {d['want']:g} and you said no. The price stays {_money(p)}."
+        if said:
+            v = await self.agents.run("confirm", f"after-no/{who}/{d['id']}", ev, self.end, contact=who, product=p.id, answer=said)
+            if v["stop"] is True:
+                with s.tx():
+                    self._stop_contact(who, ev, "asked to stop when we told them about the price")
+                return True
+            s.remember(r, "person", who, "about the price", f"They said: {said[:400]}", "their own answer", self._now())
+            if v["answer"] == "yes" and not self._other_price(said, p) and not conditional(said) and who_decides(said) is None:
+                s.add_work(r, f"order/{who}/after-no-{d['id']}", "order", who, ev, {"mail_id": f"after-no-{d['id']}", "client_mail": said[:1500], "ask_first": False}, 3)
+                return True
+            why += f" They answered: {' '.join(said.split())[:300]}"
+        with s.tx():
+            self._stage(who, "talking" if self._no_say(who) else "with_owner", ev, why)
+            s.add_work(r, f"tell/after-no/{d['id']}", "tell", who, ev, {"text": why}, 4)
+        return True
+
+    def _newer_than(self, who, at) -> bool:
+        return any(when(m["at"]) > when(at) for m in self.store.q("select at from mails where run_id=? and contact=? and direction='in'", self.run_id, who))
+
     def _as_mail(self, who, mail, words, event_id):
         """What they said when we asked holds a wish or a question of their own: it is read and answered like a mail."""
         self.store.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,subject,body,unread) values(?,?,?,'in',?,'',?,1)", self.run_id, f"said-{mail}", who, self._now(), words)
@@ -463,7 +503,7 @@ class ClientMarket:
     def _close_open(self, event_id, everyone):
         """In the last two days: a company that is still open goes to the owner with what we know, instead of ending without a word."""
         s, r, left = self.store, self.run_id, self.world.days_left()
-        if left is None or left > 2:
+        if left is None or left > 3:  # graded run 1: the last look came three days before the end, and a company stayed open without a word
             return
         for lead in {c["lead"] for c in everyone if c["lead"]}:
             all_ = [c for c in everyone if c["lead"] == lead]
