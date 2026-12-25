@@ -46,7 +46,18 @@ CLEAR = re.compile("|".join([
     r"\bunsubscribe (?:me|us)\b|\bplease unsubscribe\b",
     r"\b(?:i|we) (?:do not|don't|no longer) (?:want|wish) to (?:be contacted|hear from you|receive)\b",
 ]), re.I)
+_GONE = r"\b(?:delete|erase|remove|destroy|wipe)\b"
+FORGET = re.compile("|".join([
+    rf"{_GONE}(?:(?!\b(?:old|test|duplicate|expired|from our)\b)[^.?!\n]){{0,40}}\b(?:my|our)\b (?:(?:personal|contact|company) )?(?:data|details|information|records?|history|notes)\b",
+    rf"{_GONE}[^.?!\n]{{0,60}}\b(?:you|your (?:team|company)) (?:have|hold|know|keep|kept|stored?|collected)\b",
+    rf"{_GONE}[^.?!\n]{{0,40}}\b(?:data|everything|information|records?|anything)\b[^.?!\n]{{0,15}}\babout (?:me|us)\b",
+    r"\bforget (?:me|us)\b|\bforget (?:everything|all|anything)\b[^.?!\n]{0,40}\b(?:me|us)\b|\bright to (?:be forgotten|erasure)\b"]), re.I)
 FIRST_LINE = re.compile(r"^(?:please )?(?:stop|unsubscribe|opt[ -]?out|remove)(?: please)?[\s.!]*$", re.I)
+
+
+def wants_forgetting(subject: str, body: str) -> bool:
+    """They want what we keep about them gone. That is also a stop: we cannot write to someone we may not remember."""
+    return bool(FORGET.search(" ".join(f"{subject}. {new_part(body)}".split())))
 
 
 def wants_stop(subject: str, body: str, more_words=()) -> str | None:

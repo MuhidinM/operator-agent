@@ -13,7 +13,7 @@ from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .client_market import ClientMarket, _money
 from .llm import BadAnswer, ModelError
-from .mailtext import new_part, split_hidden, wanted_price, wants_stop
+from .mailtext import new_part, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -188,7 +188,10 @@ class Operator(ClientMarket):
         if hidden:
             self.note(event_id, "hidden_text", who, f"left out of what the agents read: {hidden[:300]}")
         stop = wants_stop(subject, f"{body}\n{hidden}", self.registry.owner(r).stop_words)
-        if stop == "clear":
+        if wants_forgetting(subject, body):
+            self._stop_contact(who, event_id, f"asked to stop and to be forgotten in {mail_id}")
+            s.add_work(r, f"forget/{who}", "forget", who, event_id, {}, 9)
+        elif stop == "clear":
             self._stop_contact(who, event_id, f"asked to stop in {mail_id}")
         else:
             s.add_work(r, f"reply/{mail_id}", "reply", who, event_id, {"mail_id": mail_id, "maybe_stop": stop == "maybe"}, 1)
@@ -197,7 +200,7 @@ class Operator(ClientMarket):
         s, r = self.store, self.run_id
         s.x("update contacts set stopped=1, stage='opted_out' where run_id=? and contact=?", r, who)
         s.x("update mails set unread=0 where run_id=? and contact=?", r, who)
-        s.x("update work set state='dropped', note=? where run_id=? and contact=? and state='open' and kind<>'stage'", why, r, who)
+        s.x("update work set state='dropped', note=? where run_id=? and contact=? and state='open' and kind not in ('stage','forget')", why, r, who)
         self.actions.cancel(who, why)
         s.trace(r, event_id, "stopped_contact", contact=who, why=why)
         s.add_work(r, f"record/{who}", "record", who, event_id, {"why": why}, 0)
@@ -399,6 +402,17 @@ class Operator(ClientMarket):
             s.remember(r, "system", "unmatched_stop", w["key"], "someone we could not identify asked us to stop; follow-ups to people who never answered are on hold", w["event_id"], d["at"])
         return True
 
+    async def _do_forget(self, w, d):
+        """After the stop is on the market's own record: what we keep about this person goes."""
+        s, r, who = self.store, self.run_id, w["contact"]
+        if s.one("select 1 from work where run_id=? and contact=? and state='open' and kind in ('record','stage')", r, who) or \
+                s.one("select 1 from actions where run_id=? and contact=? and state in ('new','sending','unknown')", r, who):
+            return False
+        gone = s.forget(r, who)
+        s.trace(r, w["event_id"], "forgot", who=who, rows=gone)
+        self.note(w["event_id"], "forgot", None, f"{who} asked to be forgotten: done in our files. Their mail is still in the market's own mailbox and records.")
+        return True
+
     async def _do_intake(self, w, d):
         v = await self.agents.run("intake", w["key"], w["event_id"], self.end, message=d["message"])
         for i, c in enumerate(x for x in v["changes"] if isinstance(x, dict)):
@@ -410,6 +424,7 @@ class Operator(ClientMarket):
     async def _do_plan(self, w, d):
         s, r, o = self.store, self.run_id, self.registry.owner(self.run_id)
         now = when(s.one("select virtual_now from runs where run_id=?", r)["virtual_now"])
+        self._week_over(w["event_id"], now)
         found = await self.world.list_all("list_prospects", max(self.end - time.monotonic(), 1))
         if not found:
             self.note(w["event_id"], "no_prospects", None, "the market's list holds no record with a contact id")
@@ -454,11 +469,27 @@ class Operator(ClientMarket):
                 s.add_work(r, key, kind, c["contact"], w["event_id"], {}, 6)
         return True
 
+    def _week_over(self, event_id, now):
+        """At the first tick of a new week: what we knew at the end of the last one, and how good the forecast was."""
+        s, r = self.store, self.run_id
+        first = when(json.loads(s.one("select body from runs where run_id=?", r)["body"]).get("virtual_now"))
+        week = int((now - first) // (7 * 86400))
+        if week < 1 or s.one("select 1 from traces where run_id=? and kind='week_over' and json_extract(data,'$.week')>=?", r, week):
+            return
+        won = s.one("select count(*) n from contacts where run_id=? and stage='won'", r)["n"]
+        said = s.one("select text from memory where run_id=? and scope='business' and subject='results' and key='forecast' and replaced_by is null", r)
+        known = s.q("select scope,count(*) n from memory where run_id=? and replaced_by is null group by scope", r)
+        s.remember(r, "business", "results", f"week {week}", f"{won} pilots ordered by the end of week {week}; the forecast then was: {said['text'] if said else 'none'}", event_id, self._now())
+        s.trace(r, event_id, "week_over", week=week, won=won, forecast=said and said["text"], memory={k["scope"]: k["n"] for k in known},
+                entries=[dict(m) for m in s.q("select scope,subject,key,text,source,at from memory where run_id=? and replaced_by is null order by id", r)])
+
     def _list_contact(self, p, event_id):
         s, r, c = self.store, self.run_id, str(pick(p, "contact"))
         email = words(pick(p, "email")) or next((words(pick(v, "email")) for v in p.values() if isinstance(v, dict) and pick(v, "email")), None)
         with s.tx():
             new = s.x("insert or ignore into contacts(run_id,contact,body) values(?,?,'{}')", r, c)
+            if s.contact(r, c)["forgotten"]:
+                return  # the market still lists them; we may not take their details in again
             if p.get("lead"):
                 s.x("update contacts set lead=?, size=?, rank=?, body=? where run_id=? and contact=?", p["lead"], p.get("size"), p.get("rank", 0), json.dumps(p, ensure_ascii=False), r, c)
                 if new and stage_in(p.get("lead_stage")) not in (None, "new"):

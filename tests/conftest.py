@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest
+import yaml
 
 from market.market import Market
 from market.server import play, transport
@@ -79,10 +80,15 @@ class Stub:
         return base | {"intent": "question", "reply": f"One item, for example the size filter, for {price} USD in {days} working days. {' '.join(re.findall(r"- (?:C1|L1): (.*)", u))}"}
 
 
+FIRST = yaml.safe_load((Path(__file__).resolve().parent.parent / "market/prospects.yaml").read_text(encoding="utf-8"))[:14]
+
+
 class Rig:
     """Our market and our agent, wired together in one process. restart() throws the agent away and builds it again from its file."""
 
     def __init__(self, path, llm=None, kind=Market, **market):
+        if issubclass(kind, Market) and "prospects" not in market:
+            market["prospects"] = FIRST  # the stand-in model knows the first 14; all 32 are for real models (scripts/run_market.py)
         self.path, self.market, self.llm = path, kind(**market), llm or Stub()
         self.kill_at = None
         self.restarts = 0

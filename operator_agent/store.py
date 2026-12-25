@@ -16,7 +16,7 @@ create table if not exists events(run_id text, event_id text, kind text, virtual
 create table if not exists work(run_id text, key text, kind text, contact text, event_id text, data text, priority integer default 5,
   state text default 'open', tries integer default 0, note text, created real, primary key(run_id, key));
 create table if not exists contacts(run_id text, contact text, name text, company text, email text, sector text, stage text default 'new',
-  stopped integer default 0, unanswered integer default 0, sent integer default 0, last_sent text, last_heard text, product text, body text, agreed_price real, told text, thread text, lead text, size integer, rank integer default 0,
+  stopped integer default 0, unanswered integer default 0, sent integer default 0, last_sent text, last_heard text, product text, body text, agreed_price real, told text, thread text, lead text, size integer, rank integer default 0, forgotten integer default 0,
   primary key(run_id, contact));
 create table if not exists mails(run_id text, mail_id text, contact text, direction text, at text, subject text, body text, unread integer default 0,
   seq integer primary key autoincrement, unique(run_id, mail_id));
@@ -46,7 +46,7 @@ class Store:
         self.db.execute("pragma journal_mode=wal")
         self.db.execute(f"pragma synchronous={'full' if safe else 'off'}")
         self.db.executescript(SCHEMA)
-        for table, cols in {"runs": ["owner text"], "contacts": ["lead text", "size integer", "rank integer default 0"]}.items():  # files made before these existed
+        for table, cols in {"runs": ["owner text"], "contacts": ["lead text", "size integer", "rank integer default 0", "forgotten integer default 0"]}.items():  # files made before these existed
             have = {r["name"] for r in self.db.execute(f"pragma table_info({table})")}
             for c in cols:
                 if c.split()[0] not in have:
@@ -102,6 +102,36 @@ class Store:
         if old:
             self.x("update memory set replaced_by=? where id=?", new, old["id"])
         return new
+
+    def forget(self, run_id, contact) -> dict:
+        """Everything we keep about one person goes, in every table. What stays: their id in the market and "stopped", so that nobody writes to them again."""
+        c, gone = self.contact(run_id, contact), {}
+        if not c:
+            return gone
+        ids = [m["mail_id"] for m in self.q("select mail_id from mails where run_id=? and contact=?", run_id, contact)]
+        marks = [contact, *ids, *(v for v in (c["name"], c["email"]) if v and len(v) > 3)]
+        about = lambda col: "(" + " or ".join(f"instr({col},?)>0" for _ in marks) + ")"
+        with self.tx():
+            self.x("update contacts set name=null,email=null,sector=null,body='{}',told=null,thread=null,product=null,stopped=1,forgotten=1,stage='opted_out' where run_id=? and contact=?", run_id, contact)
+            gone["memory"] = self.x(f"delete from memory where run_id=? and (subject=? or {about('text')})", run_id, contact, *marks)
+            gone["mails"] = self.x("update mails set subject='',body='' where run_id=? and contact=?", run_id, contact)
+            gone["proposals"] = self.x(f"delete from proposals where run_id=? and ({about('key')} or {about('body')})", run_id, *marks, *marks)
+            gone["actions"] = self.x("update actions set payload='{}',result=null,why='forgotten' where run_id=? and contact=?", run_id, contact)
+            gone["work"] = self.x("update work set data='{}',note=null where run_id=? and contact=? and state<>'open'", run_id, contact)
+            gone["events"] = self.x(f"update events set payload='{{}}' where run_id=? and {about('payload')}", run_id, *marks)
+            gone["traces"] = self.x(f"update traces set data='{{\"forgotten\": true}}' where run_id=? and {about('data')}", run_id, *marks)
+        return gone
+
+    def without_forgotten(self, run_id, v):
+        """What the market shows us, without the records of people who asked to be forgotten: its lists still hold them, our log may not."""
+        ids = {r["contact"] for r in self.q("select contact from contacts where run_id=? and forgotten=1", run_id)}
+        about = lambda x: isinstance(x, dict) and any(isinstance(y, (str, int)) and str(y).removeprefix("person:") in ids for y in x.values())
+
+        def clean(x):
+            if isinstance(x, list):
+                return [clean(y) for y in x if not about(y)]
+            return {"forgotten": True} if about(x) else {k: clean(y) for k, y in x.items()} if isinstance(x, dict) else x
+        return clean(v) if ids else v
 
     def recall(self, run_id, scope, subject) -> list[dict]:
         return self.q("select key,text,source,at from memory where run_id=? and scope=? and subject=? and replaced_by is null order by id",

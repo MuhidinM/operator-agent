@@ -33,7 +33,7 @@ class Front:
             w = json.loads(self.store.one("select world from secrets where run_id=?", run_id)["world"])
 
             def log(**k):
-                self.store.trace(run_id, None, "market_call", **k)
+                self.store.trace(run_id, None, "market_call", **self.store.without_forgotten(run_id, k))
             self.operators[run_id] = Operator(self.store, self.registry, self.llm, run_id, Desk(w.get("mcp_url") or "", w.get("operator_token") or "", self.transport, on_call=log),
                                               self.hook, self.seconds)
         return self.operators[run_id]
