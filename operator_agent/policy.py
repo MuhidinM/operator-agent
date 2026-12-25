@@ -143,7 +143,7 @@ def text_problems(text: str, product, extra_amounts=()) -> list[str]:
 
 # ---- the checks that rules can name. Each returns a reason when the rule applies to this action, else None.
 def _stopped(a, f, p):
-    if a["kind"] in OUTBOUND | {"book_meeting", "submit_order"} and f.contact and f.contact["stopped"]:
+    if a["kind"] in OUTBOUND | {"book_meeting", "submit_order", "ask_person"} and f.contact and f.contact["stopped"]:
         return "this contact asked us to stop"
 
 

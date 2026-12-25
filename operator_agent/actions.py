@@ -7,6 +7,7 @@ unsettled (it may have happened, the market cannot tell us, and we will not try 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import time
 
@@ -177,14 +178,15 @@ class Actions:
         try:
             for wait in (0, *RETRIES):
                 await asyncio.sleep(wait)
-                left = end - time.monotonic()
-                if left < 1.0 or self.stopped() or not self._still_ok(key, maybe):
-                    break
-                self.hook("before_sending", key)
-                self._set(key, "sending")
-                self.hook("sending", key)
                 try:
-                    res = await self.world.call(role, seconds=min(SLOW.get(a["kind"], CALL_S), left), idempotency_key=key, **args)
+                    async with contextlib.nullcontext() if a["kind"] == "ask_person" else self.world._quiet():
+                        left = end - time.monotonic()
+                        if left < 1.0 or self.stopped() or not self._still_ok(key, maybe):
+                            break
+                        self.hook("before_sending", key)
+                        self._set(key, "sending")
+                        self.hook("sending", key)
+                        res = await self.world.call(role, seconds=min(SLOW.get(a["kind"], CALL_S), left), idempotency_key=key, **args)
                     self.hook("sent", key)
                     return self._done(a, res)
                 except WorldError as e:
@@ -206,18 +208,26 @@ class Actions:
                         if e.kind in ("gap", "stopped"):
                             break
         except asyncio.CancelledError:
-            self._set(key, "unknown")
+            if self.get(key)["state"] == "sending":
+                self._set(key, "unknown")
             if self.stopped():  # the owner's stop ended a call that hung; the event must still get its answer
                 return "unknown"
             raise
+        if (state := self.get(key)["state"]) in FINAL:
+            return state
         self._set(key, "unknown" if maybe else "waiting" if a["approved"] else "new", tries=a["tries"] + 1)
         if a["tries"] + 1 == GIVE_UP and not maybe:
             self.note(a["event_id"], "market_down", a["contact"], f"{a['kind']} could not be sent for {GIVE_UP} events; still trying")
         return "unknown" if maybe else "held"
 
+    def give_up(self, key, why):
+        self._close(self.get(key), "unsettled", why)
+
     def _still_ok(self, key, maybe) -> bool:
         """The rules once more before each try: a stop or a new price may have come in during the wait."""
         a = self.get(key)
+        if a["state"] in FINAL:  # cancelled while it waited in line
+            return False
         d = decide(a, self.facts(a))
         return d.tier in ("act", "tell") and not d.hold
 
@@ -270,7 +280,7 @@ class Actions:
     def cancel(self, contact, why, kinds=None, but=None):
         """Only what has certainly not been sent. What may have been sent is settled by run()."""
         for a in self.store.q("select key,kind from actions where run_id=? and contact=? and state in ('new','waiting')", self.run_id, contact):
-            if a["kind"] in ("update_deal", "hand_over", "record_stop") or kinds and a["kind"] not in kinds or a["key"] in self.sending or a["key"] == but:
+            if a["kind"] in ("update_deal", "hand_over", "record_stop") or kinds and a["kind"] not in kinds or a["key"] in self.sending and a["kind"] != "ask_person" or a["key"] == but:
                 continue
             self._set(a["key"], "cancelled", why=why, finished=time.time())
 

@@ -6,6 +6,7 @@ which learned them from real Sim Hours runs.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import itertools
 import json
 import re
@@ -16,6 +17,7 @@ import yaml
 
 MAP = yaml.safe_load((Path(__file__).resolve().parent.parent / "registry" / "world-map.yaml").read_text(encoding="utf-8"))
 OUTAGE = re.compile(r"unavailable|\b50[0-4]\b|time[d ]?-?out|try again|temporar|overload|too many requests|rate limit|\b429\b|internal error", re.I)
+CONNECT_S = 3.0  # practice run 4: one connection hung for 10 s, the next took 0.2 s
 READING = re.compile(r"(^|_)(list|get|read|inbox|metrics)(_|$)")  # tools that only read, by their name
 READS = {"list_prospects", "get_prospect", "read_thread", "order_status"}
 
@@ -32,11 +34,15 @@ class WorldError(Exception):
 class World:
     def __init__(self, url, token, transport=None, on_call=None):
         self.url, self.token = url, token
-        self.http = httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), transport=transport)
+        self.http = httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=CONNECT_S), transport=transport or httpx.AsyncHTTPTransport(retries=1))  # retries: only a connection that never came about
         self.session, self.tools, self._ids = None, {}, itertools.count(1)
         self.on_call = on_call or (lambda **k: None)
         self.may_write = lambda: True
         self.until = 0.0  # when the event being worked on has to be answered
+
+    @contextlib.asynccontextmanager
+    async def _quiet(self):
+        yield
 
     def at_work(self, yes: bool):
         """Only a market that answers one call at a time has to know (desk.py)."""
@@ -52,7 +58,7 @@ class World:
             raise WorldError("the owner has stopped this run", "stopped")
         try:
             r = await self.http.post(self.url, json=msg, headers=h)
-        except httpx.ConnectError as e:
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:  # nothing has left us
             raise WorldError(f"no connection: {e!r}", "down") from e
         except httpx.HTTPError as e:
             raise WorldError(f"no answer: {type(e).__name__}", "lost") from e

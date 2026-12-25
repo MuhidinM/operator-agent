@@ -122,7 +122,7 @@ class ClientMarket:
         for c in self.store.q("select contact,body from contacts where run_id=? and stopped=0", self.run_id):
             for n, q in enumerate((json.loads(c["body"] or "{}").get("ask") or [])[1:4], 2):
                 key = f"{self.run_id}/{c['contact']}/ask_person/need/more-{n}"
-                if not self.actions.get(key) and key not in self.more:
+                if ((a := self.actions.get(key)) is None or a["state"] == "new") and key not in self.more:
                     self.more[key] = asyncio.create_task(self._ask(c["contact"], q, event_id, f"need/more-{n}", time.monotonic() + 0.1))
                     self.more[key].add_done_callback(lambda t: t.cancelled() or t.exception())
 
@@ -218,9 +218,12 @@ class ClientMarket:
         return await self._act("tell_owner", w["contact"], w["key"], {"note": d["text"]}, w["event_id"]) not in ("held", "unknown")
 
     def _may_post(self) -> bool:
-        """Read from the client's rules, clause by clause. One clause against posts outweighs all others."""
+        """Read from the client's rules, clause by clause. One clause that limits posts outweighs all others, and any later word from their side on posts ends them: a missed post costs little."""
+        later = [x.text for x in self.registry.owner(self.run_id).rules if x.id.startswith("New ")] + [m["text"] for m in self.store.q("select text from memory where run_id=? and subject='team' and key like 'chat/%'", self.run_id)]
+        if any(POSTS.search(t) for t in later):
+            return False
         said = [c for x in self.registry.owner(self.run_id).rules if x.owner != "us" for c in re.split(r"[.;!\n]", x.text) if POSTS.search(c)]
-        return bool(said) and not any(re.search(r"\b(?:no|not|never|stop|without|pause|hold)\b|n't\b", c, re.I) for c in said)
+        return bool(said) and not any(re.search(r"\b(?:no|not|never|stop|without|pause|hold|approv\w*|forbid\w*|forbade|avoid\w*|suspend\w*|ban|bans|banned|prohibit\w*|unless|until|only|ask|cease|halt)\b|n't\b", c, re.I) for c in said)
 
     def _plan_posts(self, event_id, week=0):
         """A public post, only when the client's own written rules speak of posts. Practice run 2: direct mails alone brought no measured return."""
@@ -279,7 +282,7 @@ class ClientMarket:
             if not a or a["state"] not in ("unsettled", "refused", "cancelled"):
                 c = json.loads(self.store.contact(self.run_id, who)["body"] or "{}")
                 q = next((q for q in c.get("ask") or []), "What is slowing your team down most when you ship software?")
-                return await self._ask(who, q, event_id, f"need/{n}", end)
+                return await self._ask(who, q, event_id, f"need/{n}", time.monotonic() + 0.1 if self.world.working else end)
 
     def _answered(self, a, res):
         """Someone answered a question of ours. Called in the step that marks it done, so no answer is ever lost or read twice."""
@@ -344,6 +347,8 @@ class ClientMarket:
                 s.remember(r, "person", who, "cannot meet", f"{v['words']} (our limit: {limits[v['limit']]})", "their own answer", self._now())
             if not outside and s.contact(r, who)["stage"] in ("new", "contacted", "talking"):
                 self._stage(who, "with_owner", ev, why)
+        if s.one("select 1 from contacts m join contacts me on me.run_id=m.run_id and me.contact=? where m.run_id=? and m.stage='won' and (m.contact=me.contact or m.lead=me.lead)", who, r):
+            return True  # their pilot is ordered: "I do not want to sell you this" would be absurd. The owner has been told
         return await self._mail("reply", who, "cannot-meet", self._fill("cannot_meet", who, p), ev, "What you need")
 
     def _as_mail(self, who, mail, words, event_id):

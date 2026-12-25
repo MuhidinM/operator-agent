@@ -324,22 +324,15 @@ class Operator(ClientMarket):
     # ------------------------------------------------------------------ work
     async def _work_off(self, event_id):
         skip: set[str] = set()
-        try:
-            if not self.world.tools:
-                await self.world.open()
-                self.store.trace(self.run_id, event_id, "market_tools", tools=list(self.world.tools.values()), missing=self.world.missing(), gaps=self.world.gaps())
-                for what in [f"no tool for {m}" for m in self.world.missing()] + [f"{k} also needs {v}" for k, v in self.world.gaps().items()]:
-                    self.note(event_id, "market_differs", None, what)
-                if not self.store.one("select 1 from traces where run_id=? and kind='first_look'", self.run_id):
-                    self.store.trace(self.run_id, event_id, "first_look", found=await self.world.look(min(15, max(self.end - time.monotonic() - 5, 1))))
-        except WorldError as e:
-            self.store.trace(self.run_id, event_id, "market_down", why=str(e))
-            return
-        try:
-            await self._settle_in(event_id)
-        except WorldError as e:
-            self.store.trace(self.run_id, event_id, "market_down", why=str(e))
-            return
+        for n in range(3):
+            try:
+                await self._get_ready(event_id)
+                break
+            except WorldError as e:  # practice run 4: one hung connection, and the first mail was put off with 35 s to spare
+                self.store.trace(self.run_id, event_id, "market_down", why=str(e))
+                if n == 2 or time.monotonic() + 12 > self.end or self.actions.stopped():
+                    return
+                await asyncio.sleep(1)
         self.world.at_work(True)
         await self._recover(event_id)
         await self._look_up_decisions(event_id)
@@ -360,6 +353,17 @@ class Operator(ClientMarket):
                 if not ok:
                     skip.add(w["key"])
 
+    async def _get_ready(self, event_id):
+        """The market's tools, the client's pages, the people. All of it is only done once."""
+        if not self.world.tools:
+            await self.world.open()
+            self.store.trace(self.run_id, event_id, "market_tools", tools=list(self.world.tools.values()), missing=self.world.missing(), gaps=self.world.gaps())
+            for what in [f"no tool for {m}" for m in self.world.missing()] + [f"{k} also needs {v}" for k, v in self.world.gaps().items()]:
+                self.note(event_id, "market_differs", None, what)
+            if not self.store.one("select 1 from traces where run_id=? and kind='first_look'", self.run_id):
+                self.store.trace(self.run_id, event_id, "first_look", found=await self.world.look(min(15, max(self.end - time.monotonic() - 5, 1))))
+        await self._settle_in(event_id)
+
     async def _recover(self, event_id):
         """What a crash or a lost answer left open. At most 15 s, so a dead tool cannot use up every event."""
         end, dead, per = min(self.end, time.monotonic() + 15), set(), {}
@@ -370,6 +374,9 @@ class Operator(ClientMarket):
             for a in rows:
                 if a["kind"] == "ask_person" and a["key"] in self.actions.sending:
                     continue  # on its way, nothing to recover
+                if a["kind"] == "post" and not self._may_post():  # the client has spoken about posts since
+                    self.actions.give_up(a["key"], "the answer was lost, and the client wants no more posts; not tried again")
+                    continue
                 if time.monotonic() > end - 1 or self.actions.role(self.actions.get(a["key"])) in dead:
                     continue
                 try:

@@ -87,6 +87,8 @@ class Front:
         if sid in old:
             return old[sid]
         self.store.x("update runs set stopped=1 where run_id=?", rid)  # from this line on nothing new is sent
+        for t in self.operator(rid).team_asks.values():
+            t.cancel()
         left = await self.operator(rid).actions.wait_for_sending(10)
         old[sid] = {"stopped": True, "open_actions": left}
         with self.store.tx():

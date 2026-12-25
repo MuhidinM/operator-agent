@@ -12,7 +12,9 @@ import heapq
 import itertools
 import re
 
-from .world import World, WorldError, items, pick
+import httpx
+
+from .world import CONNECT_S, World, WorldError, items, pick
 
 NEEDED = {"crm_list_leads", "crm_upsert_lead", "world_channel_send"}
 STAGE = {"new": "new", "contacted": "contacted", "talking": "qualified", "meeting": "call_booked", "quoted": "proposal_sent", "won": "pilot_ordered",
@@ -30,7 +32,7 @@ def slot_day(slot) -> tuple:
 class Desk(World):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.http.timeout = 60  # a simulated person may take 20 s to answer; each call below has its own shorter limit
+        self.http.timeout = httpx.Timeout(60, connect=CONNECT_S)  # a simulated person may take 20 s to answer; each call below has its own shorter limit
         # Sim Hours works through the calls of a run one after another. While a person thinks (about 20 s, practice run 2), everything else waits there,
         # so we do the waiting here: one question at a time, the urgent one first, and none while other calls want to go out.
         self.asking, self.others, self.working, self.until = False, 0, False, 0.0

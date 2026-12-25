@@ -187,3 +187,34 @@ def test_two_stops_still_reach_the_clients_list(rig, go, answers):
         await event(r, 4, "tick", {"day": 2}, "2027-01-06T09:00:00+00:00")
     go(f())
     assert "q1_cto" in r.market.recorded
+
+
+def test_one_hung_connection_does_not_put_the_event_off(rig, go, monkeypatch):
+    """Practice run 4: the first connection hung, and the first mail was answered "deferred" with 35 s to spare."""
+    opened, tries = Desk.open, []
+
+    async def once_dead(self, *a, **k):
+        tries.append(1)
+        if len(tries) == 1:
+            raise WorldError("no answer to tools/list", "down")
+        return await opened(self, *a, **k)
+    monkeypatch.setattr(Desk, "open", once_dead)
+    r = rig(kind=Companies, llm=Model())
+
+    async def f():
+        await r.open()
+        return await event(r, 1, "mail.received", mail("q1_cto", "How do you test a change?"), "2027-01-05T09:00:00+00:00")
+    assert go(f())["status"] == "handled" and len(tries) == 2
+
+
+def test_a_connection_that_never_came_about_is_no_maybe():
+    async def f():
+        def never(request):
+            raise httpx.ConnectTimeout("hung")
+        d = Desk("http://m", "t", httpx.MockTransport(never))
+        d.tools = {"x": {}}
+        with pytest.raises(WorldError) as e:
+            await d.raw("x", {})
+        assert e.value.kind == "down"
+        assert Desk("http://m", "t").http.timeout.connect == 3.0
+    asyncio.run(f())
