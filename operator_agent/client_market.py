@@ -621,6 +621,11 @@ class ClientMarket:
         week, says = self._named_week(text)
         return says if week and weeks == f"week-{week}" else ""
 
+    def _with_room(self, week: int) -> int:
+        """This week, or the next one that the team's chat has not called full. Seen in new-committee: "week-4 is now full as well" stood in the chat, and we ordered for week-4."""
+        full = full_weeks(m["text"] for m in self.store.recall(self.run_id, "business", "team") if m["key"].startswith("chat/"))
+        return next((w for w in range(week, week + 12) if w not in full), week)
+
     async def _start_week(self, text, event_id) -> str:
         """The week they asked for, else next week; and what the client's operations lead says about it."""
         m = WEEK.search(text or "")
@@ -639,6 +644,7 @@ class ClientMarket:
             if later and any(re.search(rf"\b(?:next|coming|following) month\b|\b{self._month_after()}\b", x) and not _TAKEN.search(x) for x in re.split(r"[.;,!\n]|\bbut\b", a or "")):
                 return f"week-{later}"  # "Week-2 is full. From week-3 on we have room, and also in February."
             week = free_week(a or ("" if later else before), week, now)  # no answer now: what they told us on the first day
+        week = week if later else self._with_room(week)
         return f"week-{week}"
 
 
@@ -655,6 +661,23 @@ def _each_week(text: str) -> str:
 
 
 _TAKEN = re.compile(r"\b(full|booked|not|no|none|nothing|never|nobody|neither|nor|cannot|unavailable|closed|committed|taken|gone|reserved|busy|blocked|impossible|unable|fully|sold out|over|past)\b|n['\u2019]t\b", re.I)
+
+
+def full_weeks(news) -> set[int]:
+    """The weeks that the team's chat lines, oldest first, leave full: "week-4 is now full as well", later "week-4 is free again"."""
+    full = set()
+    for text in news:
+        for part in re.split(r"[.;,!\n]|\bbut\b|\bwhile\b|\bhowever\b|(?<=full) and\b|(?<=booked) and\b|(?<=room) and\b|(?<=free) and\b", _each_week(str(text or ""))):
+            weeks = {int(x) for x in WEEK.findall(part)}
+            if not weeks or not re.search(r"\b(?:starts?|started|pilots?|room|full|booked|capacity|free|slots?|taken|closed|sold out|available|open(?:ed)?)\b", part, re.I) or "?" in part:
+                continue
+            if re.search(r"\b(?:no longer|not|never) (?:\w+ )?(?:full|booked|taken|closed)\b|\b(?:free|open|room|available) again\b|\bopened up\b", part, re.I) or not _TAKEN.search(part):
+                full -= weeks
+            elif re.search(r"\b(?:through|up to|until|till|including)\b", part, re.I):
+                full |= set(range(1, max(weeks) + 1))
+            else:
+                full |= weeks
+    return full
 
 
 def free_week(answer: str, asked: int, now: int) -> int:

@@ -96,3 +96,18 @@ def test_words_that_order_or_wait():
     barrie = "$4,400 all in, that'll do. This is the order then, one pilot. When do you start?"
     assert plain_yes(barrie) and not conditional(barrie)
     assert not plain_yes("Is this the order of things with you?") and conditional("When our board has met, we order.") and who_decides("Go ahead, once Bo has agreed.") and not who_decides("The pilot, once, and no report.")
+
+
+@pytest.mark.parametrize("news, full", [
+    (["Small update on start weeks: week-4 is now full as well. Week-3 still has room, and after that the next free one is week-5."], {4}), (["Week-3 is full.", "Good news, week-3 is free again."], set()),
+    (["Everything up to week-4 is booked."], {1, 2, 3, 4}), (["I am on holiday in week-3."], set()), (["Can we still take a pilot in week-3?"], set()), (["Week-3 is no longer full."], set()), (["Week-3 and week-4 are full, but week-5 has room."], {3, 4})])
+def test_full_weeks(news, full):
+    from operator_agent.client_market import full_weeks
+    assert full_weeks(news) == full
+
+
+@pytest.mark.parametrize("line, week", [("Week-3 is now full as well. The next free one is week-4.", "week-4"), ("Whoever borrowed my stapler, please bring it back by week-3.", "week-3")])
+def test_a_week_that_fills_up_later(rig, go, line, week):
+    r = rig(kind=Companies, llm=M([("order one pilot", "accept", "")]), data=quiet(q1_cto={"price": True}))
+    go(play(r, (2, "chat.message", {"from_person": "owner_ops", "text": line, "channel": "#owner-approvals"}), (3, M_, mail("q1_cto", "Please order one pilot at $4,000."))))
+    assert [o["start_week"] for o in orders(r, "q1")] == [week]

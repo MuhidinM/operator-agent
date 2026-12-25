@@ -1079,6 +1079,7 @@ class Operator(ClientMarket):
             heard = next((m["text"].partition("Answer:")[2] for m in s.recall(r, "business", "team") if m["key"] == ops), "")
             named, says = self._named_week(me["body"])
             week = free_week(heard, max(named or 0, self._day() // 7 + 2), self._day() // 7 + 1) if heard else None
+            week = week and self._with_room(week)
             if week:
                 body = re.sub(r"[^.?!\n]*\bstart week\b[^.?!\n]*[.?!]", f" As things stand we can start in week-{week}{says if week == named else ''}; I confirm the week with the order.", body, count=1).strip()
         if self.world.on and intent in ("question", "unclear") and NO_ANSWER.search(new_part(me["body"])) and not asks(NO_ANSWER.sub("", new_part(me["body"]))):
