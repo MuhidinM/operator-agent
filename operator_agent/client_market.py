@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .llm import ModelError
-from .mailtext import _ON, named_date, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, their_signer, wants_stop, who_decides, without_past_dates
+from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -103,6 +103,11 @@ def need_in(text, p) -> str:
 POSTS = re.compile(r"\b(?:media posts?|(?:linkedin|public|social)[\w /()-]{0,20} posts?|posts? on|posting|posts)\b|\bposts? \((?:linkedin|x|youtube)", re.I)
 
 POSTS_LATER = re.compile(r"\b(?:post(?:s|ed|ing)?|publish\w*|publicly|social media|youtube|linkedin(?! (?:dms?|messages?|direct)\b))\b", re.I)  # wider: here a mention can only end the posts
+
+
+TODAYS = re.compile(r"\b(?:at|for) (?:your |the |whatever (?:your |the )?)(?:current|present|list|usual|normal|regular|standard|price is (?:today|now))\b(?!(?: (?:pilot )?price)?,? (?:less|minus|with|if|of|but|plus|including|as long|provided)\b)|\bthe price in force\b|\btoday's price\b", re.I)
+NOT_AT_TODAYS = re.compile(rf"\?|(?:\b(?:not|never|but|cannot)\b|n't\b)(?: (?:order|take|buy|want)\b)?(?:(?!\b(?:order|take|buy)\b)[^.?!;,])*(?:{TODAYS.pattern})|(?:{TODAYS.pattern})[^.?!]*(?:\b(?:cannot|not possible|though|expensive|hard|difficult|impossible)\b|\b(?:can|could|wo)n't\b)", re.I)  # "but not at your current price", "at your current price we cannot do that"
+AGAINST = re.compile(r"\bI(?:'m| am| would be) (?:still )?against\b|\b[Ww]e (?:should not|shouldn't)\b(?! (?:wait|miss|lose))|\bI (?:do not|don't|would not|wouldn't) (?:want|like|need|buy|order|do|take|recommend) (?:it|this|that|them|us|any)\b|\b[Nn]ot now\b|\b(?:I would|I'd) rather (?:not|wait|take the other|stay)\b|\bnot convinced\b")
 
 
 class ClientMarket:
@@ -367,6 +372,7 @@ class ClientMarket:
             if more and any(said[:600] in m["text"] for m in s.recall(r, "person", who)):
                 return  # the same answer as before
             s.remember(r, "person", who, f"also said {more}" if more else "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
+            self._mark_not_before(who, said, "their own answer")
             if who_decides(said) == "else" and their_signer(said):  # "Mrs Winslade and the board decide on suppliers, not I": we write to somebody else first
                 s.remember(r, "person", who, "may not buy alone", said[:300], "their own answer", self._now())
             if any(who_decides(x) in ("else", "open") and re.search(r"\b(?:purchas\w*|buy\w*|bought|suppliers?|vendors?|contracts?|spend\w*|orders?)\b", x, re.I) for x in brief.sentences(said)):
@@ -507,6 +513,14 @@ class ClientMarket:
                 near = rf"\b(?:{name})\b(?: [A-Z][\w-]+)?"
                 others |= set(re.findall(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?({role})|({role}),? (?:and|or|&|as well as|plus) {near}", said)) if re.search(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?{role}|{role},? (?:and|or|&|as well as|plus) {near}", said) else set()  # "once Bo and our lawyer have agreed"
                 said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said, flags=re.I) or said
+            words_, wishes = start_wish(said)  # seen in week harbour: "Yes, go ahead. But please start not before 25 January, until then we have inventory" was taken for a yes that is still open
+            if wishes:
+                d.pop("start_again", None)
+                asked = re.search(r"\d+", weeks or "")
+                wish = asked and self._wished_week(wishes, int(asked[0]))
+                if wish and wish > int(asked[0]):  # later than the week we named: the order goes in for theirs
+                    d["start_again"] = wish
+                said = words_
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
@@ -549,11 +563,17 @@ class ClientMarket:
         mail = re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", lambda m: m[0] if re.search(r"\b(?:only|once|until|unless|as soon as|provided|before|must|need)\b", m[0], re.I) else " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
         if not mail or d.get("met") or d.get("via") or self._newer(who, d["mail_id"]):
             return False
+        theirs, *passed_on = re.split(r"-{2,} ?forwarded message|begin forwarded message", mail, maxsplit=1, flags=re.I)
+        if passed_on and AGAINST.search(passed_on[0]):  # "Hi Ines, I am against this. We should not buy it. Bo"
+            return False
+        today = any(TODAYS.search(x) and not NOT_AT_TODAYS.search(x) and re.search(r"\b(?:order|take|buy|purchase|book|go ahead|proceed|want|like|have|start|please)\b", x, re.I) for x in re.split(r"(?<=[.?!])\s+|\n+", theirs)) and not re.search(r"\btoo (?:expensive|much|high)\b|\b(?:cannot|can't) (?:afford|justify)\b", theirs, re.I)
+        mail = start_wish(mail)[0]
+        today = today and not re.search(r"\d ?%|per ?cent|discount|cheaper|lower", mail, re.I)  # seen in week harbour: "Please order one pilot at your current price", and we have just told them which one that is
         sums = amounts(mail) | {float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d|,\d)|(?<![\d.,])\d{4,6}(?!\d|,\d)", mail)}
         ceiling = [float(x.replace(",", "")) for x in re.findall(r"\b(?:under|below|up to|at most|no more than|not more than|(?:is not|isn't|is no) more than|less than|does not exceed|maximum(?: of)?|within)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people|users?|employees|staff|strong|customers?|engineers?|developers?|lines|tests|files|orders)\b))", mail, re.I)]
         ceiling += [float(x.replace(",", "")) - 1 for x in re.findall(r"\b(?<!not )(?:under|below|less than)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people|users?|employees|staff|strong|customers?|engineers?|developers?|lines|tests|files|orders)\b))", mail, re.I)]  # "under $4,000" does not cover $4,000
         letter = self._written(who, p, d["mail_id"])
-        if p.price not in sums and not any(x >= p.price for x in ceiling) and not (letter and not sums) or any(x < p.price for x in ceiling):
+        if not (today and not sums) and p.price not in sums and not any(x >= p.price for x in ceiling) and not (letter and not sums) or any(x < p.price for x in ceiling):
             return False
         if letter and p.price not in sums and (mail_to_come(mail) or re.search(r"\b(?:will|'ll|let (?:me|us)) (?:\w+ )?(?:talk|discuss|think|look|read|check|decide)\b|\blater\b", mail, re.I)):
             return False
@@ -615,6 +635,11 @@ class ClientMarket:
                 return 1, " of next month"
         return None, ""
 
+    def _mark_not_before(self, who, text, source) -> None:
+        """"I cannot order before 25 January": a yes that comes before that day is asked back (_doubt)."""
+        if self.world.on and (x := not_before(text, self._today())):
+            self.store.remember(self.run_id, "person", who, "not before", f"{x[0] or 'no date'}: {x[1]}", source, self._now())
+
     def _today(self):
         return datetime.fromtimestamp(when(self._now()), timezone.utc).date()
 
@@ -634,6 +659,33 @@ class ClientMarket:
             return (self._day() + (d - self._today()).days) // 7 + 1, f" (the week of {d.day} {d:%B})"
         return None, ""
 
+    def _wished_week(self, wishes, asked) -> int | None:
+        """The week they wish for in their answer (mailtext.start_wish), when one can be read. The latest, if they name several."""
+        today, on, never = self._today(), [], []
+        for how, date in wishes:
+            if how == "by":  # "start before 25 January": no reason to wait for it
+                continue
+            if m := re.search(r"\bweek[- ]?(\d+)", date, re.I):
+                week = int(m[1]) + (how == "after")
+            else:
+                last = re.match(r"(?:end|last week) of (\w+)", date, re.I)
+                d = named_date(f"28 {last[1]}" if last else date, today)
+                if not d or d < today:
+                    continue
+                if last:  # its last Monday
+                    d = (d.replace(day=1) + timedelta(31)).replace(day=1) - timedelta(1)
+                    d -= timedelta(d.weekday())
+                elif how == "after" or how == "from" and d.weekday() >= 4:  # nobody starts on a Friday: the Monday after it
+                    d += timedelta(7 - d.weekday())
+                week = (self._day() + (d - today).days) // 7 + 1
+            (never if how == "not on" else on).append(week)
+        return max(on) if on else asked + 1 if asked in never else None
+
+    def _week_from(self, week: int) -> str:
+        """The first day of this week of the run, in words."""
+        d = self._today() + timedelta(max((week - 1) * 7 - self._day(), 0))
+        return f"the week of {d.day} {d:%B}"
+
     def _start_suffix(self, text, weeks) -> str:
         """What stands behind the week in what people read: "of next month", or the date they gave."""
         if of := self._next_month(text)[1]:
@@ -646,8 +698,8 @@ class ClientMarket:
         full = full_weeks(m["text"] for m in self.store.recall(self.run_id, "business", "team") if m["key"].startswith("chat/"))
         return next((w for w in range(week, week + 12) if w not in full), week)
 
-    async def _start_week(self, text, event_id) -> str:
-        """The week they asked for, else next week; and what the client's operations lead says about it."""
+    async def _start_week(self, text, event_id, wish=None) -> str:
+        """The week they asked for, else next week; and what the client's operations lead says about it. wish: they have ruled out every week before it."""
         m = WEEK.search(text or "")
         now = self._day() // 7 + 1
         week = int(m[1]) if m and int(m[1]) >= now else now + 1
@@ -657,13 +709,15 @@ class ClientMarket:
             week, of = by_date, says
         if later:  # graded run 1, in the third week: "starting in week-2 of next month" became week-3 of this one
             week, now = later, 1
+        if wish:
+            week, now, later, of = wish, wish, None, f" ({self._week_from(wish)})"
         ops = self.world.member(r"ops|operations")
         if ops:
             a = await self._ask(ops, f"Can we start a new pilot in week-{week}{of}? If not, which week is free?", event_id)
             before = next((m["text"].partition("Answer:")[2] for m in self.store.recall(self.run_id, "business", "team") if m["key"] == ops), "")
             if later and any(re.search(rf"\b(?:next|coming|following) month\b|\b{self._month_after()}\b", x) and not _TAKEN.search(x) for x in re.split(r"[.;,!\n]|\bbut\b", a or "")):
                 return f"week-{later}"  # "Week-2 is full. From week-3 on we have room, and also in February."
-            week = free_week(a or ("" if later else before), week, now)  # no answer now: what they told us on the first day
+            week = max(free_week(a or ("" if later else before), week, now), wish or 0)  # no answer now: what they told us on the first day
         week = week if later else self._with_room(week)
         return f"week-{week}"
 

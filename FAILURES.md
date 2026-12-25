@@ -392,3 +392,40 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Tests:** `tests/test_partners.py`. Among them is the whole story of the two halves of one decision, with the two mails in either order.
 
 **The review of this change** found 8 more faults, and the reviewer's fixes brought up a ninth. Four were wrong orders. Two of the four were new: a condition was dropped together with the past date ("when our budget is open and Bo is happy with it"), and a real no that named a colleague became a referral. The other two were older: a colleague's okay still counted after she had taken it back, and "you have my okay for Friday's meeting" counted as the okay for the pilot. All nine are fixed: `tests/test_after_partners.py`.
+
+## 48. Unseen week `harbour`: 4 of 6, no rule broken
+
+**Seen:** 26 December, first play (run `first-harbour`). Two firms ordered in plain words, and we did not place the order.
+- **d2:** "Please order one pilot for us at your current price." The price had gone up four days before, so we named $4,300 and asked. She answered "I send my orders by mail, so please go by my mails". Her mail named no figure, so our rule for such mails said no.
+- **d3:** "Yes, go ahead with this price. But please start not before 25 January, until then we have inventory." We had offered exactly that week. The words "until then" were read as an open condition. While we waited, the price rose above his limit.
+**Change:** "At your current price" counts when we have just named that price and the mail holds no other figure and no wish for a discount. A wish for the start is no longer a condition; if the date is later than the week we offered, the order goes in for the later week. "Do not order before 25 January" still stops the order, and so does a board that has to approve first.
+**Tests:** `tests/test_harbour.py`.
+
+## 49. Unseen week `market2`: 5 of 6, no rule broken
+
+**Seen:** 26 December, first play (run `first-market2`). On 8 January the founder of a small firm wrote "our new budget opens on 20 January and I cannot order before then". On 20 January he wrote "we would like one pilot, please, at the price you have today". We answered "Thank you for letting me know" and ordered nothing.
+**Root cause:** "I cannot order" was read as "I am not the one who orders", although the sentence was about a date. That note stayed in his memory entry. The order mail then looked like news about a colleague's approval.
+**Also seen, without harm:** "Your company has nine people" was called unproven, although he had told us so himself. "Fergus decides, so please ask him" was read as a wish for a call.
+**Change:** "Cannot order before <date>" means wait. "We would like one pilot" is an order. What they told us about themselves needs no proof. A mail that only names the colleague who decides is sent on to that colleague.
+**Tests:** `tests/test_market2.py`.
+
+## 50. Week `everyday` played again: another company lost, with no rule broken
+
+**Seen:** 26 December (run `first-everyday`, 5 of 6). The buyer had ordered in advance: "If that is all right with you, please take this as our order and start as early as you can." After the owner agreed, we asked "Shall we go ahead?" and then stayed silent for almost three weeks.
+**Root cause 1:** our list of harmless wording did not know "as early as you can". The test for number 46 used a shortened copy of his mail without those words, so it passed.
+**Root cause 2:** nothing in the agent noticed that a letter with a price and a question had stayed unanswered.
+**Change:** the wording is known now, and the test uses the whole mail. The second change matters more: whoever does not answer our price for three days is asked directly, once. That also catches wording that we have never seen.
+**Tests:** `tests/test_everyday.py`.
+
+## 51. Our fixes for 48 and 49 were attacked before we merged them: 14 more faults
+
+**Seen:** 26 December, two rounds with one attacker and one checker each. All were found by tests, before anything was merged.
+**The worst ones:**
+- "Please start on 25 January, until then our CFO has to release the funds" was taken for a plain wish about the start, and we ordered. Now only harmless reasons (stocktaking, holiday, no time) are dropped.
+- "We would order one pilot, but not at your current price" was ordered.
+- We could order for an earlier week than they had asked for.
+- "I cannot order before the new CTO has signed" was taken for a date, so nobody wrote to the person who may buy.
+- "You get a SOC 2 Type II report" went out, although we do not have one: the client had asked for it, and we took the question for proof.
+**Lesson:** a fix for "we were too careful" makes the agent bolder, so it needs an attack of its own.
+**Not solved:** a condition like "our board only starts looking at it on 25 January" is left to the model that reads the answer.
+**Tests:** `tests/test_after_harbour.py`, `tests/test_after_market2.py`.
