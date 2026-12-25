@@ -27,6 +27,7 @@ CALL = re.compile(r"\b(?:book|schedule|set up|arrange|have|hop on|jump on|join|d
 YES = {"approved", "approve", "yes", "accepted", "accept", "granted", "ok", "allow", "allowed", "confirmed", "true"}
 NO = {"rejected", "reject", "no", "denied", "deny", "declined", "decline", "refused", "disapproved", "not approved", "false"}
 HOLDS = re.compile(r"\bwithout my (?:signature|approval|sign-?off|ok(?:ay)?)\b|\b(?:before|until) i (?:have |'ve )?(?:sign|approve|agree)d?\b|\bi (?:have not|haven't) (?:yet )?(?:signed|approved|agreed)\b", re.I)
+OPEN_NO = re.compile(r"\bif (?:i am|i'm|we are|we're) (?:wrong|mistaken)\b|\b(?:please|do) correct me\b|\bprove (?:me|us) wrong\b|\b(?:i|we)(?: will| would|'ll|'d)(?: (?!not|never)\w+)? (?:think again|reconsider|look again|change (?:my|our) minds?)\b|\bunless you (?:can (?:show|prove)|hold|do have)\b", re.I)
 CLOSED = {"won", "lost", "no_fit", "opted_out", "with_owner"}
 
 
@@ -902,6 +903,10 @@ class Operator(ClientMarket):
             if v["intent"] == "stop" and not maybe_stop and not doubted and not any(about_contact(f"{m['subject']}\n{m['body']}") for m in unread or [me]):
                 doubted.append(v)  # in all recorded weeks until 25 December such a "stop" was wrong 8 times out of 8: a plain no, a holiday notice, "I only pay the invoices here"
                 raise ValueError("nothing in their mail asks us not to write to them. 'stop' is only for that. A no to the offer is 'not_interested'; a holiday notice or anything you cannot place is 'unclear'")
+            if self.world.on and v["intent"] == "not_interested":  # seen in week-careful, 25 Dec: "My answer is no. You do not hold a SOC 2 report. If I am wrong, please correct me": such a no wants an answer
+                words = " ".join(new_part(me["body"]).replace("\u2019", "'").split())
+                if OPEN_NO.search(words) and not re.search(r"\bnext (?:year|quarter|month)\b", words, re.I):
+                    v["intent"] = "question"
             if almost and v["intent"] != "stop":  # the second try is about our wording; it may not change what the mail wants
                 v |= {k: almost[0][k] for k in ("intent", "wanted_price", "ask_owner")}
             almost.append(v)  # what the mail wants is clear; from here on only our own wording can fail

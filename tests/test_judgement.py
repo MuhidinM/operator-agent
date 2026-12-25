@@ -172,3 +172,12 @@ def test_limited_note_twice(rig, go, second):
         await event(r, 5, "approval.decided", {"approval_id": b, "approved": True, "note": "Yes, 10%."}, at(5))
     go(f())
     assert not any("$3,200" in m["text"] for m in r.market.sent) and sum("agreed in writing to $3,600" in m["text"] for m in r.market.sent) == 1
+
+
+@pytest.mark.parametrize("text, answered", [("My answer is no. You do not hold a SOC 2 Type I report. If I am wrong about that, please correct me.", True), ("No thank you, unless you can show me a SOC 2 Type I report.", True),
+                                            ("No, and we will not reconsider.", False), ("No thank you. We might look again, and I would reconsider next year.", False), ("Not for us, thank you.", False)])
+def test_a_no_that_rests_on_a_mistake_is_answered(rig, go, text, answered):
+    r = rig(kind=Companies, llm=M([(text[:12], "not_interested", "We do hold a SOC 2 Type I report.")]), data=quiet())
+    go(play(r, (2, M_, mail("q5_cto", text))))
+    assert any("We do hold" in m["text"] for m in r.market.sent if m["to"] == "q5_cto") == answered
+    assert (r.front.operators["r1"].store.contact("r1", "q5_cto")["stage"] != "lost") == answered
