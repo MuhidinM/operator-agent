@@ -197,3 +197,25 @@ def test_an_order_taken_back_reaches_the_owner_and_gets_an_answer(rig, go):
     assert len(r.market.orders) == 1 and stage(r, "q1") == "pilot_ordered"
     assert "already ordered" in texts(r, "q1_cto")[-1] and "cannot take an order back" in texts(r, "q1_cto")[-1]
     assert [d for d in r.front.store.q("select 1 from work where key like 'tell/back/%' and state='done'")]
+
+
+CONNIE = "Just so there's no misunderstanding: with the 15% we'd do it, without it we won't. If it stays at the full price then that's a no from us."
+
+
+@pytest.mark.parametrize("second, agent, granted, end", [(CONNIE, "not_interested", False, "declined"), (CONNIE, "discount", False, "declined"), (CONNIE, "not_interested", True, None), ("No thanks, we have decided against it.", "not_interested", True, "declined")])
+def test_a_no_that_hangs_on_the_discount_waits_for_the_owner(rig, go, second, agent, granted, end):
+    d = data()
+    d["decisions"]["q1"] = {"approved": granted, "hours": 5000}
+    r = rig(kind=Companies, llm=reads(less=("discount", "I will ask the owner."), misunderstanding=(agent, ""), against=("not_interested", "")), data=d)
+    if granted:  # the client's own records say yes as soon as the owner's message comes
+        def record(approval_id):
+            if r.store.one("select 1 from events where kind='approval.decided'"):
+                r.market.approvals[approval_id]["status"] = "approved"
+            return {"approval": r.market.approvals[approval_id]}
+        r.market.t_teamchat_get_approval = record
+    run(go, r, ("mail.received", mail("q1_cto", "Could you do it for 15% less?"), day(0)), ("mail.received", mail("q1_cto", second), day(1)),
+        ("approval.decided", {"approval_id": "ap_1", "approved": granted, "subject": "q1"}, day(2)))
+    offered = any("$3,400" in t for t in texts(r, "q1_cto"))
+    assert offered == (granted and second == CONNIE), texts(r, "q1_cto")
+    if end:
+        assert stage(r, "q1") == end, (stage(r, "q1"), texts(r, "q1_cto"))

@@ -94,7 +94,7 @@ _OPEN = re.compile(r"\b(?:needs?|get|getting|pending|subject to|await\w*|waiting
                    r"|\brun (?:it|this|that) (?:past|by)\b|\bask my (?:boss|director|manager|cfo|ceo)\b|\bstill (?:has|have) to\b", re.I)
 _YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us (?:do|start|go|begin|order)|proceed|sign us up|we are in|we're in|count me in|put us down|count us in|(?:we'?ll|we will|i'?ll|i will) (?:take|buy|order)|ready to (?:start|order|go|buy)"
                   r"|(?:want|like|wish|decided|agreed|resolved) to (?:\w+ )?(?:start|order|buy|take|try|proceed|purchase|get|have|do)|want (?:the|this|a|your) pilot|(?:place|enter|arrange|make) (?:the|an|our|one) order|order (?:it|the|a|one|your)"
-                  r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|works for (?:us|me)|happy with that|yes)\b", re.I)
+                  r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|(?:this|that|it) is (?:the|an|our|my) (?:firm |formal )?order(?! (?:of|in which))|works for (?:us|me)|happy with that|yes)\b", re.I)
 
 
 _HEDGE = re.compile(r"\bbefore (?:i|we) (?:can )?(?:give|say|confirm|commit|sign|order|agree)\b|\bfinal (?:yes|ok|okay|go|word|approval|confirmation|decision)\b|\bconditions?\b|\bprovided\b|\bsatisfied first\b"
@@ -106,6 +106,7 @@ def who_decides(body: str) -> str | None:
     """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come.
     "hedge": words that often stand next to a condition; good for asking, never for refusing. None: no sign."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())
+    text = re.sub(r",? \b(?:just )?once(?=\s*(?:[,.;!?]|$|and (?:no|not|without|that)\b))", "", text, flags=re.I)  # "$4,000 then, once, and no report": one time, no condition
     text = re.sub(r"\b(?:do not|don't|does not|doesn't|no longer|not) (?:need|require|have to (?:get|ask))\b[^.?!]*|\bwithout (?:any|anyone's|further)\b[^.?!]*|\bno (?:further |other |more )?(?:approval|sign-?off|signature)\b[^.?!]*", " ", text, flags=re.I)  # "I do not need anyone's approval"
     return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else "hedge" if _HEDGE.search(text) else None
 
@@ -116,6 +117,7 @@ _LATER = re.compile(r"\b(?:will|'ll|shall|have to|need to|wants? to|check|talk|f
 def conditional(answer: str) -> bool:
     """"Yes, as soon as Bo is satisfied": a yes that is not one yet. A word such as "board" or "legal" alone is no condition."""
     text = re.sub(r"\b(?:legal|board|auditors?|finance)\b", " ", answer.replace("\u2019", "'"), flags=re.I)
+    text = re.sub(r"(?:(?<=[.!?])|^|\n)\s*(?:and |so )?when (?:do|does|can|could|will|would|are|is|may|shall|should)\b[^.?!]*\?", " ", text, flags=re.I)  # "When do you start?" asks, it sets no condition
     text = re.sub(r"\b(?:let (?:me|us) know|tell (?:me|us)|write (?:to )?(?:me|us)) (?:when|if)\b[^.?!]*|\bif you (?:need|want|have (?:any )?(?:more |other )?questions?)\b[^.?!]*|\bafter (?:the |you |it |your )*(?:start|begin|order|go live)\w*", " ", text, flags=re.I)  # what comes after the order
     return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:all\b|it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
 
@@ -139,6 +141,70 @@ def without_past_dates(answer: str, today, week: int) -> str:
         return answer
     keep = [x for x in re.split(r"(?<=[.!?])\s+", answer) if not re.search(rf"\b(?:until|till|before)\s+(?:the\s+)?{_DATE}|\b(?:before (?:that|this|the) (?:date|day)|before then|until then)\b", x, re.I)]
     return _FROM.sub("", " ".join(keep)).strip() or answer
+
+
+_DAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+_ON = re.compile(rf"\b(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? (?P<m1>{'|'.join(_MONTHS)})\b|\b(?P<m2>{'|'.join(_MONTHS)}) (?P<d2>\d{{1,2}})(?:st|nd|rd|th)?\b(?!:)", re.I)
+_AWAY = re.compile(r"\b(?:until|till|before|after|holiday|vacation|travel\w*|away|closed|busy|not (?:on|free|available|possible|in)|cannot|can't|difficult|over)\b", re.I)
+
+
+def named_date(text, today):
+    """A calendar date in this text: "Monday 8 February", "the 21st of January". A month that is long past means next year."""
+    from datetime import date
+    m = next((x for x in _ON.finditer(str(text or "")) if (x["m1"] or x["m2"]) not in ("may", "march")), None)  # "march 2 of them to the call"
+    if not m:
+        return None
+    month = _MONTHS.index((m["m1"] or m["m2"]).lower()) + 1
+    try:
+        return date(today.year + (month < today.month - 6) - (month > today.month + 6), month, int(m["d1"] or m["d2"]))
+    except ValueError:
+        return None
+
+
+def wished_day(text, today):
+    """The day they name for a call: a date, "tomorrow", "Thursday next week", "on Thursday". Not a day on which they are away."""
+    from datetime import timedelta
+    for x in re.split(r"(?<=[.!?;])\s+|\n+", new_part(str(text or ""))):
+        x = re.split(r"\b(?:before|after) that\b", x, flags=re.I)[0]
+        if not x or _AWAY.search(x):
+            continue
+        if d := named_date(x, today):
+            return d if d >= today else None
+        if re.search(r"\btomorrow\b", x, re.I):
+            return today + timedelta(1)
+        if m := re.search(rf"\b(?P<next>next )?(?P<day>{'|'.join(_DAYS)})\b(?P<later>[^.?!]{{0,12}}\bnext week\b)?", x, re.I):
+            n = _DAYS.index(m["day"].lower())
+            if m["next"] or m["later"] or re.search(r"\bnext week\b", x, re.I):
+                return today + timedelta(7 - today.weekday() + n)
+            return today + timedelta((n - today.weekday()) % 7 or 7)
+    return None
+
+
+def wished_time(text) -> int | None:
+    """"half past two in the afternoon", "2:30 pm", "14.30", "at 10 o'clock" -> 1430, 1430, 1430, 1000."""
+    t = str(text or "").lower()
+    hours = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+    num = r"(\d{1,2}|" + "|".join(hours) + r")"
+    val = lambda x: hours.get(x) or int(x)
+    if m := re.search(rf"\b(half past|quarter past|quarter to) {num}\b", t):
+        h, q = val(m[2]), {"half past": 30, "quarter past": 15, "quarter to": -15}[m[1]]
+    elif m := re.search(r"(?<![\d.,$])\b(\d{1,2})[:.]([0-5]\d)(?=\b|[ap]\.?m\b)(?![\d%.]\d?)(?! ?(?:usd|dollars|percent))", t):
+        h, q = int(m[1]), int(m[2])
+    elif m := re.search(rf"\b{num} ?(?:o'clock|(?:a|p)\.?m\b)", t):
+        h, q = val(m[1]), 0
+    elif m := re.search(rf"\b(?:today|tomorrow|{'|'.join(_DAYS)}|{'|'.join(_MONTHS)}|\d(?:st|nd|rd|th)?),? at {num}\b(?! ?(?:%|usd|dollars|percent|people|of))", t):
+        h, q = val(m[1]), 0
+    else:
+        return None
+    pm, am = re.search(r"\d ?p\.?m\b|\bafternoon\b|\bevening\b", t), re.search(r"\d ?a\.?m\b|\bmorning\b", t[m.start():])
+    h += 12 if h < 12 and (pm and not (am and h > 6) or not am and h < 7) else 0
+    total = h * 60 + q
+    return total // 60 * 100 + total % 60 if 0 <= total < 1440 else None
+
+
+def time_to_come(text) -> bool:
+    """"The time that suits me is in my mail", "I will write you when I can": nothing is booked before we have it."""
+    return bool(re.search(r"\b(?:time|date|day|slot|when)\b[^.?!]{0,40}\b(?:in my (?:next )?(?:e-?)?mail|i(?:'ll| will) (?:write|mail|send|tell|let you know))\b|\bi(?:'ll| will) (?:write|mail|send|tell|let)(?: to)?(?: you)?[^.?!]{0,20}\b(?:time|date|day|when)\b", str(text or "").replace("\u2019", "'"), re.I))
 
 
 _TITLES = re.compile(r"^(?:(?:dr|prof|professor|mr|mrs|ms|mx|miss|sir|dame|rev|ing|dipl)\b\.?[ -]*)+", re.I)

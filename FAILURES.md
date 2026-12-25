@@ -335,3 +335,14 @@ Three reviewers attacked the version, and three others tried to refute what they
 - Hollowell Grain Scales: "the $4,000 have been released [...] your people may begin". Our check did not know these words as an order.
 **Change:** A price limit that is met is no condition, unless something else hangs on it ("and our lawyers agree"). "Your people may begin" orders when the price stands beside it. Who wants it in writing gets price and week by mail, and their written yes orders.
 **Also seen:** "Hello Dr," to Dr Abernethy-Kaur. She is now greeted with title and last name.
+
+## 43. Unseen week `numbers`: dates, and "I order by mail"
+
+**Seen:** run `new-numbers`, 3 of 6 companies right by the scorer, no violations. One of the three, Kestrel Row, counted as right although its call was booked for a day the buyer never named, so in truth it was 2 of 6. The run started before the fixes of number 42.
+- Dunwharf Scaffold Hire: he asked by mail for the total and wanted to order by mail. He got "I will wait". Number 42 covers this.
+- Larkrise Seed Merchants: "The pilot for $4,000 then, once, and no report. Yes please, that is an order." We read "once" as a condition. He also wanted the week of Monday 8 February, and we knew no dates.
+- Kestrel Row Lift Servicing: he said when asked that his day is in his mail, and we booked day 1 at 10:00 at once. His mail named Thursday 21 January at half past two. Our answer said that this works, and in the next line that the call is on day 1.
+- Two people who wrote "Understood" got the whole answer a second time.
+- Saltmere Pottery Supplies: she wanted 15% off or nothing. "With the 15% we'd do it, without it we won't." We read a refusal, withdrew the question to the owner while he was still deciding, and handed the company over at the end instead of closing it as declined.
+**Change:** Dates, weekdays and clock times are read in code. A call goes to the named day and hour, or to the nearest free time, and then the mail says so. A start date becomes the week of the run. A booking waits when the person says that their time is still to come. An answer is not repeated to somebody who asked nothing new. "Once" at the end of a phrase means one time.
+A "no" that hangs on the owner's decision waits for that decision. **Tests:** `tests/test_dates.py`, `tests/test_fifth_review.py`, each reading with its opposite.

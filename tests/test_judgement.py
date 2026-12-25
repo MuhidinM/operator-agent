@@ -275,7 +275,7 @@ def test_a_call_booked_late_is_confirmed(rig, go, tool):
             await event(r, i, "tick", {"day": i}, at(i))
     go(story())
     out = [m["body"] for m in r.store.q("select body from mails where contact='q1_cto' and direction='out' and at>=? order by seq", at(3))]
-    assert len(r.market.bookings) == 1 and len(out) == 2 and "arranging your call" in out[0] and "is booked for day" in out[1], out
+    assert len(r.market.bookings) == 1 and len(out) == 2 and "arranging your call" in out[0] and "is booked for" in out[1], out
     assert not r.store.q("select 1 from actions where kind='hand_over' and contact='q1_cto'")
 
 

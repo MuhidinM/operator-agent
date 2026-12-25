@@ -9,11 +9,11 @@ import asyncio
 import json
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .llm import ModelError
-from .mailtext import asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, their_signer, wants_stop, who_decides, without_past_dates
+from .mailtext import _ON, named_date, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -485,7 +485,7 @@ class ClientMarket:
 
     async def _agrees(self, who, p, d, event_id, weeks) -> str:
         """The price said plainly, and what they answer: yes, no, unclear, or later when nobody has answered yet. A model that is busy raises, and the order waits."""
-        week = f", starting in {weeks}{self._next_month(d.get('client_mail'))[1]}" if weeks else ""
+        week = f", starting in {weeks}{self._start_suffix(d.get('client_mail'), weeks)}" if weeks else ""
         met = f"{d['met'][0]} has written to us, and nothing is open on that side any more. " if d.get("met") else ""
         q = met + f"To confirm before I order: the {p.name} pilot costs {_money(p)}{week}. Shall I go ahead?" + (" Can you approve this yourself, or does someone else have to agree first?" if d.get("doubt") else "")
         for n in (1, 2, 3):
@@ -550,6 +550,11 @@ class ClientMarket:
         v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}/mail", event_id, self.end, contact=who, product=p.id, answer=mail)
         return v["answer"] == "yes" and v["stop"] is not True
 
+    def _hangs_on_a_no(self, who) -> bool:
+        """"Connie has to say yes, it is her money", and Connie has said no."""
+        m = self.store.one("select text from memory where run_id=? and scope='system' and subject=? and key='order waits' and replaced_by is null", self.run_id, who)
+        return bool(m) and any(re.search(rx, m["text"]) and self.store.contact(self.run_id, mate)["stage"] == "lost" for mate, rx in self._mates(who))
+
     def _close_open(self, event_id, everyone):
         """In the last two days: a company that is still open goes to the owner with what we know, instead of ending without a word."""
         s, r, left = self.store, self.run_id, self.world.days_left()
@@ -559,7 +564,7 @@ class ClientMarket:
             all_ = [c for c in everyone if c["lead"] == lead]
             mates = [c for c in all_ if not c["stopped"]]
             ended = any(c["stage"] in ("lost", "no_fit", "opted_out") and not self._no_say(c["contact"]) for c in all_)
-            if not mates or any(c["stage"] in ("won", "meeting", "with_owner") for c in mates) or ended and not any(c["stage"] in ("talking", "quoted") and not self._no_say(c["contact"]) and not s.one("select 1 from memory where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, c["contact"]) for c in mates) or \
+            if not mates or any(c["stage"] in ("won", "meeting", "with_owner") for c in mates) or ended and not any(c["stage"] in ("talking", "quoted") and not self._hangs_on_a_no(c["contact"]) and not self._no_say(c["contact"]) and not s.one("select 1 from memory where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, c["contact"]) for c in mates) or \
                     s.one("select 1 from work w join contacts c on c.run_id=w.run_id and c.contact=w.contact where w.run_id=? and c.lead=? and w.state='open'", r, lead):
                 continue
             best = max(mates, key=lambda c: (c["last_heard"] or "", -(c["rank"] or 0)))
@@ -590,12 +595,41 @@ class ClientMarket:
                 return 1, " of next month"
         return None, ""
 
+    def _today(self):
+        return datetime.fromtimestamp(when(self._now()), timezone.utc).date()
+
+    def _named_week(self, text) -> tuple[int | None, str]:
+        """The run's week of a calendar date they give for the start: "please start in the week of Monday 8 February and not before", "nothing before our stock count is over on Friday 5 February"."""
+        for x in brief.sentences(new_part(str(text or ""))):
+            d = named_date(x, self._today())
+            if not d or d < self._today():
+                continue
+            start, free_after = re.search(r"\b(?:start\w*|begin\w*|kick\w*|week of|week from|not before|order (?:it |the pilot |us |one )?for)\b", x, re.I), re.search(r"\b(?:nothing|nobody|not|no|busy|closed|counting)\b[^.?!]*\b(?:before|until|till|up to)\b|\b(?:over|ends?|finished|done)\b", x, re.I)
+            if d.weekday() == 4 and free_after and re.search(r"\b(?:over|ends?|finished|done|before|until|till|up to)\b", x, re.I) and not re.search(r"\bweek (?:of|from)\b", x, re.I):
+                start = None  # "nothing before our stock count is over on Friday 5 February, so start after that"
+            if not start and not free_after or re.search(r"\b(?:by|no later than|at the latest)\b", x, re.I):
+                continue
+            if not start or re.search(rf"\b(?:after|once|until|till|up to)\b[^.?!]{{0,40}}$", x[:_ON.search(x).start()], re.I):
+                d += timedelta(7 - d.weekday())  # free from the Monday after it
+            return (self._day() + (d - self._today()).days) // 7 + 1, f" (the week of {d.day} {d:%B})"
+        return None, ""
+
+    def _start_suffix(self, text, weeks) -> str:
+        """What stands behind the week in what people read: "of next month", or the date they gave."""
+        if of := self._next_month(text)[1]:
+            return of
+        week, says = self._named_week(text)
+        return says if week and weeks == f"week-{week}" else ""
+
     async def _start_week(self, text, event_id) -> str:
         """The week they asked for, else next week; and what the client's operations lead says about it."""
         m = WEEK.search(text or "")
         now = self._day() // 7 + 1
         week = int(m[1]) if m and int(m[1]) >= now else now + 1
         later, of = self._next_month(text)
+        by_date, says = self._named_week(text) if not later else (None, "")
+        if by_date and by_date >= now:
+            week, of = by_date, says
         if later:  # graded run 1, in the third week: "starting in week-2 of next month" became week-3 of this one
             week, now = later, 1
         ops = self.world.member(r"ops|operations")

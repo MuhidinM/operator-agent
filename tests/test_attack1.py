@@ -115,7 +115,7 @@ def test_the_late_call_is_not_in_the_past(rig, go):
         r.market.faults.clear()
         for i in (8, 9): await event(r, i, "tick", {"day": i}, at(i))
     go(f())
-    day = int(re.search(r"is booked for day (\d+)", " ".join(m["text"] for m in r.market.sent))[1])
+    day = int(re.search(r"is booked for [^(]*\(day (\d+)", " ".join(m["text"] for m in r.market.sent))[1])
     assert day >= 8, show(r)
 
 def test_the_writers_call_is_confirmed_too(rig, go):
