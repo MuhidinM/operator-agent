@@ -17,7 +17,7 @@ from .world import WorldError, items, pick
 ROLE = {"first_mail": "send_mail", "followup": "send_mail", "reply": "send_mail", "offer": "send_mail", "progress_mail": "send_mail",
         "request_approval": "request_approval", "submit_order": "submit_order", "book_meeting": "book_meeting", "update_deal": "update_deal",
         "ask_person": "ask_person", "record_stop": "record_stop", "record_inbound": "record_inbound", "tell_owner": "tell_owner",
-        "owner_policy": "owner_policy"}
+        "owner_policy": "owner_policy", "post": "post"}
 OUT = {"first_mail", "followup", "reply", "offer", "progress_mail"}
 FINAL = {"done", "refused", "cancelled", "unsettled"}
 OPEN = {"held", "unknown"}  # answers of run() after which the work stays open
@@ -270,7 +270,7 @@ class Actions:
     def cancel(self, contact, why, kinds=None, but=None):
         """Only what has certainly not been sent. What may have been sent is settled by run()."""
         for a in self.store.q("select key,kind from actions where run_id=? and contact=? and state in ('new','waiting')", self.run_id, contact):
-            if a["kind"] in ("update_deal", "hand_over") or kinds and a["kind"] not in kinds or a["key"] in self.sending or a["key"] == but:
+            if a["kind"] in ("update_deal", "hand_over", "record_stop") or kinds and a["kind"] not in kinds or a["key"] in self.sending or a["key"] == but:
                 continue
             self._set(a["key"], "cancelled", why=why, finished=time.time())
 

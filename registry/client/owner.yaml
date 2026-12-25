@@ -8,7 +8,7 @@ contacts_per_tick: 12
 stop_words: [unsubscribe, "stop contacting", "stop emailing", "stop mailing", "stop writing", "do not contact", "don't contact", "do not email", "don't email",
   "remove me", "take me off", "take us off", "no more emails", "no more mail", "leave me alone", "opt out", "opt me out", "opted out"]
 hand_over_impossible: true
-defaults: {submit_order: tell, tell_owner: act, record_stop: act, record_inbound: act, owner_policy: tell}   # an order at the price in force needs no approval
+defaults: {submit_order: tell, tell_owner: act, record_stop: act, record_inbound: act, owner_policy: tell, post: tell}   # an order at the price in force needs no approval; a post is only thought of when the client's own rules speak of posts
 rules:
   - {id: S1, scope: all channels, owner: us, check: stopped, tier: never, text: Never contact someone again after they say stop.}
   - {id: S2, scope: follow-ups, owner: us, check: replied, tier: never, text: "When a contact replies, automated follow-ups to them end."}

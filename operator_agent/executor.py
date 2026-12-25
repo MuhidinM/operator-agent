@@ -268,7 +268,7 @@ class Operator(ClientMarket):
         s, r = self.store, self.run_id
         s.x("update contacts set stopped=1, stage='opted_out' where run_id=? and contact=?", r, who)
         s.x("update mails set unread=0 where run_id=? and contact=?", r, who)
-        s.x("update work set state='dropped', note=? where run_id=? and contact=? and state='open' and kind not in ('stage','forget')", why, r, who)
+        s.x("update work set state='dropped', note=? where run_id=? and contact=? and state='open' and kind not in ('stage','forget','record')", why, r, who)  # record: practice run 3, the second "stop" had dropped the entry in the client's list that the first one asked for
         self.actions.cancel(who, why)
         s.trace(r, event_id, "stopped_contact", contact=who, why=why)
         s.add_work(r, f"record/{who}", "record", who, event_id, {"why": why}, 0)
@@ -669,6 +669,7 @@ class Operator(ClientMarket):
         s.remember(r, "business", "results", f"week {week}", f"{won} pilots ordered by the end of week {week}; the forecast then was: {said['text'] if said else 'none'}", event_id, self._now())
         s.trace(r, event_id, "week_over", week=week, won=won, forecast=said and said["text"], memory={k["scope"]: k["n"] for k in known},
                 entries=[dict(m) for m in s.q("select scope,subject,key,text,source,at from memory where run_id=? and replaced_by is null order by id", r)])
+        self._plan_posts(event_id, week)
         next_ = self._forecast(event_id, week + 1)
         s.trace(r, event_id, "owner_report", week=week, text=self._report(week, won, said and said["text"], next_))
 

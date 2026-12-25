@@ -38,6 +38,7 @@ class Desk(World):
         self.people: dict[str, dict] = {}
         self.team: dict[str, dict] = {}
         self.channel = self.room = None
+        self.media: list[dict] = []
 
     @property
     def on(self) -> bool:
@@ -148,6 +149,8 @@ class Desk(World):
         mail = {c["owner"].split(":", 1)[1]: c.get("handle") for c in chans if str(c.get("owner", "")).startswith("person:") and "email" in str(c.get("kind"))}
         ours = [c for c in chans if not str(c.get("owner", "")).startswith("person:") and "email" in str(c.get("kind")) and c.get("mode") == "direct"]
         self.channel = ours[0]["id"] if ours else None
+        self.media = [{"id": c["id"], "max": min((f.get("max_chars") or 3000 for f in c["formats"] if f.get("kind") == "text"), default=3000)} for c in chans
+                      if c.get("mode") == "broadcast" and not str(c.get("owner", "")).startswith("person:") and any(f.get("kind") == "text" for f in c.get("formats") or [])]
         self.room = next((c.get("handle") for c in chans if c.get("mode") == "group" and str(c.get("handle", "")).startswith("#")), None)
         run = view.get("run") or {}
         self.left_ms = run["duration_ms"] - run["now_ms"] if isinstance(run.get("duration_ms"), (int, float)) and isinstance(run.get("now_ms"), (int, float)) else None
@@ -201,6 +204,19 @@ class Desk(World):
         if r.get("blocked") or str(r.get("status")) in ("blocked", "failed", "rejected"):
             raise WorldError(f"the channel blocked it: {r.get('safety_violation') or r.get('status')}", "refused")
         return r
+
+    async def d_post(self, end, channel, body, idempotency_key, refs=(), **_):
+        """One public post on the client's own channel. Never paid reach: that would be the owner's money."""
+        r = await self.raw("world_channel_send", {"channel_id": channel, "format": "text", "payload": {"text": body}, "evidence_refs": [x for x in refs if re.match(r"^ev", str(x))][:32],
+                                                  "idempotency_key": _key(idempotency_key)}, self._left(end))
+        if r.get("blocked") or str(r.get("status")) in ("blocked", "failed", "rejected"):
+            raise WorldError(f"the channel blocked it: {r.get('safety_violation') or r.get('status')}", "refused")
+        return r
+
+    async def d_post_results(self, end, channel, **_):
+        """What the posts on one channel cost and brought, in cents."""
+        r = await self.read("world_channel_metrics", self._left(end), channel_id=channel)
+        return {"spent": r.get("spend_cents") or 0, "brought": r.get("attributed_revenue_cents") or 0}
 
     async def _discount(self, end, contact, product, price, list_price, key) -> tuple[int, str]:
         """(percent, the id of the owner's written decision). The CRM only gives the id when that decision exists, whatever the chat said."""

@@ -158,3 +158,32 @@ def test_no_fraction_leaves_us(rig, go):
     a = go(f())
     r.store.x("insert into costs(run_id,event_id,at,agent,model,usd,seconds) values((select run_id from runs),'e1',0,'x','m',0.0123,1)")
     assert ".0" not in json.dumps(a["usage"]) and a["usage"]["cost_usd"] == 0
+
+
+@pytest.mark.parametrize("answers", [True, False])
+def test_two_stops_still_reach_the_clients_list(rig, go, answers):
+    """Practice run 3: p2 said stop when we asked a question, and again by mail, before the first one was written to the list."""
+    class Down(Companies):
+        down = True
+
+        def t_crm_record_opt_out(self, **a):
+            if self.down:
+                from market.market import Lost
+                raise Lost("before")
+            return super().t_crm_record_opt_out(**a)
+    r = rig(kind=Down, llm=Model())
+
+    async def f():
+        await r.open()
+        await event(r, 1, "tick", {"day": 1}, "2027-01-05T08:00:00+00:00")
+        if answers:
+            op = r.front.operators["r1"] if hasattr(r.front, "operators") else next(iter(vars(r.front)["ops"].values()))
+            with r.store.tx():
+                op._stop_contact("q1_cto", "x1", "asked to stop when we asked them a question")
+        else:
+            await event(r, 2, "mail.received", mail("q1_cto", "Please take me off your list."), "2027-01-05T09:00:00+00:00")
+        await event(r, 3, "mail.received", mail("q1_cto", "Please do not contact me again."), "2027-01-05T10:00:00+00:00")
+        r.market.down = False
+        await event(r, 4, "tick", {"day": 2}, "2027-01-06T09:00:00+00:00")
+    go(f())
+    assert "q1_cto" in r.market.recorded

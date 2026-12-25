@@ -78,7 +78,10 @@ def need_in(text, p) -> str:
     """The sentences that name what we do not have, for the owner. Not the beginning of a long letter."""
     found = [x.strip() for x in brief.sentences(" ".join(text.split())) if any(stems(x) & stems(l.text) for l in p.limits)]
     out = " ".join(found[:3]) or " ".join(text.split())
-    return (out[:400].rstrip(" .") + (" ..." if len(out) > 400 else "."))
+    return out if len(out) <= 400 and out.endswith("?") else (out[:400].rstrip(" .") + (" ..." if len(out) > 400 else "."))
+
+
+POSTS = re.compile(r"\b(?:media posts?|(?:linkedin|public|social)[\w /()-]{0,20} posts?|posts? on|posting|posts)\b|\bposts? \((?:linkedin|x|youtube)", re.I)
 
 
 class ClientMarket:
@@ -111,6 +114,7 @@ class ClientMarket:
         boss, row = self.world.member(r"owner$", "owner|ceo"), s.one("select owner from runs where run_id=?", r)["owner"]
         if boss and row:
             s.x("update runs set owner=? where run_id=?", json.dumps(json.loads(row) | {"person": self.world.team[boss]["name"]}), r)
+        self._plan_posts(event_id)
         s.trace(r, event_id, "settled_in", people=list(self.world.people), team=list(self.world.team))
 
     def _ask_more(self, event_id):
@@ -212,6 +216,34 @@ class ClientMarket:
         if not self.world.tool("tell_owner"):
             return True
         return await self._act("tell_owner", w["contact"], w["key"], {"note": d["text"]}, w["event_id"]) not in ("held", "unknown")
+
+    def _may_post(self) -> bool:
+        """Read from the client's rules, clause by clause. One clause against posts outweighs all others."""
+        said = [c for x in self.registry.owner(self.run_id).rules if x.owner != "us" for c in re.split(r"[.;!\n]", x.text) if POSTS.search(c)]
+        return bool(said) and not any(re.search(r"\b(?:no|not|never|stop|without|pause|hold)\b|n't\b", c, re.I) for c in said)
+
+    def _plan_posts(self, event_id, week=0):
+        """A public post, only when the client's own written rules speak of posts. Practice run 2: direct mails alone brought no measured return."""
+        if self.world.on and self._may_post():
+            for m in getattr(self.world, "media", []):
+                self.store.add_work(self.run_id, f"post/{m['id']}/{week}", "post", None, event_id, m | {"week": week}, 6)
+
+    async def _do_post(self, w, d):
+        """The client's proven claims, word for word, three at a time. After the first, only while the channel brings more than it costs."""
+        ps = [p for p in self.registry.products(self.run_id).values() if p.claims]
+        if not ps or not self._may_post():
+            return True
+        if d["week"]:
+            r = await self.world.call("post_results", channel=d["id"])
+            if r["brought"] <= r["spent"]:
+                self.note(w["event_id"], "no_new_post", None, f"{d['id']}: cost {r['spent'] / 100:g}, brought {r['brought'] / 100:g}. We posted nothing more there.")
+                return True
+        p = ps[d["week"] % len(ps)]
+        own = [p.claims[(d["week"] * 3 + i) % len(p.claims)] for i in range(min(3, len(p.claims)))]
+        text = f"{p.offer}\n\nWhat we can show for it:\n" + "\n".join(f"- {c.text}" for c in own) + f"\n\n{self.registry.owner(self.run_id).name}"
+        if len(text) > d["max"]:
+            return True
+        return await self._act("post", None, f"{d['id']}/week-{d['week']}", {"channel": d["id"], "body": text, "claims": [c.id for c in own]}, w["event_id"]) not in ("held", "unknown")
 
     async def _look_up_decisions(self, event_id):
         """A decision may only ever stand in the approvals list, or its message may be late: look."""

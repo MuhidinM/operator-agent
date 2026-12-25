@@ -14,7 +14,7 @@ OUTBOUND = {"first_mail", "followup", "reply", "offer", "progress_mail"}
 # What each kind of action needs when no rule says more. A kind that is missing here waits for the owner.
 DEFAULT = {"first_mail": "act", "followup": "act", "reply": "act", "progress_mail": "act", "offer": "wait", "submit_order": "wait",
            "book_meeting": "tell", "update_deal": "act", "request_approval": "act", "hand_over": "act", "ask_person": "act", "record_stop": "act",
-           "record_inbound": "act", "tell_owner": "act", "owner_policy": "tell"}
+           "record_inbound": "act", "tell_owner": "act", "owner_policy": "tell", "post": "wait"}
 
 
 @dataclass
