@@ -154,7 +154,7 @@ def test_a_silent_person_is_not_asked_again_and_again(rig, go):
         asked = 0
 
         def t_ask_person(self, persona_id, question):
-            if persona_id == "q1_cto":
+            if persona_id == "q1_cto" and "slows" in question:
                 self.asked += 1
                 if self.asked < 3:
                     raise Lost("after")

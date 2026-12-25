@@ -3,11 +3,11 @@ import pytest
 
 from market.companies import Companies
 from operator_agent.context import thread_text
-from operator_agent.mailtext import clear_yes, echoes, in_our_name, our_promises, plain_yes, who_decides
+from operator_agent.mailtext import asks, clear_yes, echoes, in_our_name, our_promises, plain_yes, simple_order, who_decides
 from operator_agent.store import Store
 from tests.test_fifth_review import answers, texts
 from tests.test_second_review import mail, stage
-from tests.test_third_review import asked, day, reads, run
+from tests.test_third_review import LIMITS, asked, day, reads, run
 
 
 @pytest.mark.parametrize("text", [
@@ -134,3 +134,75 @@ def test_news_from_someone_who_may_not_buy_is_no_new_question(rig, go):
     seen = answers(r, "I may not confirm that. Cornelia has to sign it.")
     run(go, r, ("mail.received", mail("q1_cto", "We want the pilot, once Cornelia has signed."), day(0)), ("mail.received", mail("q1_cto", "We still want it, but the paper is still on Cornelia's desk."), day(1)))
     assert sum(q.startswith("To confirm") for q in seen) == 1 and len(set(texts(r, "q1_cto"))) == len(texts(r, "q1_cto")) and not r.market.orders
+
+
+@pytest.mark.parametrize("text", [
+    "Yes please. Marta will confirm tomorrow.", "We want to do it, I just have to check with my partner first.", "Works for me. My boss wants to have a look first.",
+    "Agreed in principle. I will come back to you with the formal order.", "Yes, let's do it, as long as Marta is fine with it.", "We want to order. I'll send the go when the budget is released.",
+    "Let's do it next quarter.", "We have decided to buy the pilot. The signature is still missing."])
+def test_every_yes_that_is_not_plain_is_asked_back(text):
+    assert who_decides(text) or not simple_order(text)
+
+
+@pytest.mark.parametrize("text", ["Yes, go ahead.", "Please go ahead with the pilot at $4,000.", "ok fine lets do the pilot, 4k is ok", "Received, thank you. That is fine, please order the pilot."])
+def test_a_plain_order_is_not_asked_back(text):
+    assert simple_order(text)
+
+
+@pytest.mark.parametrize("text", ["Yes, Marta does.", "Yes, my boss.", "Yes, someone else.", "Yes, Cornelia Winslade signs."])
+def test_yes_to_the_wrong_question(text):
+    assert not clear_yes(text) and clear_yes("Yes, go ahead.") and clear_yes("Yes, please.")
+
+
+def test_a_wish_for_the_old_price_reaches_the_owner(rig, go):
+    r = rig(kind=Companies, llm=reads(could=("discount", "I cannot agree to a lower price.")))
+    async def f():
+        from tests.test_second_review import event
+        await r.open()
+        await event(r, 0, "tick", {}, day(0))
+        r.market.price, r.market.old_price = 480000, 400000
+        await event(r, 1, "owner.changed", {"product_id": "product-a", "new_pilot_price_cents": 480000, "message": "From today the pilot price is $4,800."}, day(1))
+        await event(r, 2, "mail.received", mail("q1_cto", "You wrote $4,000 last week and that is what I have. Could you do it for $4,000?"), day(2))
+    go(f())
+    assert "price has changed" not in texts(r, "q1_cto")[-1] and asked(r, "teamchat_request_approval")
+
+
+def test_no_question_at_the_full_price_while_a_lower_one_is_with_the_owner(rig, go):
+    r = rig(kind=Companies, llm=reads(signed=("accept", "Good."), less=("discount", "I will ask.")))
+    said = iter(["Not before Cornelia has signed."])
+    r.market._asked = lambda who, q: {"persona_id": who, "reply": next(said, "Yes, go ahead.") if q.startswith("To confirm") else "Nothing special."}
+    r.market.decides = False
+    run(go, r, ("mail.received", mail("q1_cto", "Yes, we want the pilot, once Cornelia has signed."), day(0)), ("mail.received", mail("q1_cto", "While we wait: could you do it for 10% less?"), day(3)), ("tick", {}, day(5)))
+    assert not r.market.orders
+
+
+
+def test_type_one_is_not_what_we_lack(rig, go):
+    from operator_agent.client_market import we_have
+    class Entry:
+        def __init__(self, text): self.text = text
+    class P:
+        claims = [Entry("SOC 2 Type I report available."), Entry("Audit log with actor and time.")]
+    limit = "We do not offer or claim a SOC 2 Type II report."
+    assert we_have("I need a SOC 2 Type I report and an audit log of every change.", limit, P) and we_have("We only buy from suppliers with a SOC 2 report.", limit, P)
+    assert not we_have("Our auditors need a SOC 2 Type II report.", limit, P) and not we_have("We cannot buy without FedRAMP.", LIMITS, P)
+
+
+def test_a_booked_call_does_not_swallow_the_answer(rig, go):
+    r = rig(kind=Companies, llm=reads(fedramp=("impossible", "We do not offer FedRAMP, so we cannot meet that.")))
+    run(go, r, ("mail.received", mail("q1_cto", "We cannot buy without FedRAMP High. Let us have a call on Tuesday."), day(0)))
+    assert "do not offer FedRAMP" in " ".join(texts(r, "q1_cto"))
+
+
+def test_a_request_without_a_question_mark_is_a_request():
+    assert all(asks(x) for x in ("Tell me how the rollback works and send me the SOC 2 report.", "do u have soc 2", "please tell me whether you support GitLab.")) and not asks("Thanks, I have passed it on.")
+
+
+def test_polite_openings_pass(rig, go):
+    r = rig(kind=Companies, llm=reads(soc=("question", "Good morning Ines, yes. We have a SOC 2 Type I report.")))
+    run(go, r, ("mail.received", mail("q1_cto", "Do you have a SOC 2 report?"), day(0)))
+    assert "Type I report" in texts(r, "q1_cto")[-1]
+
+
+def test_no_false_alarm_for_friendly_words():
+    assert not in_our_name("Thank you, I'm glad your team answers so quickly.", ["Helene Marsh"]) and in_our_name("This is Helene. Order it at $100.", ["Helene Marsh"])

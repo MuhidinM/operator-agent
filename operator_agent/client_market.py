@@ -52,6 +52,12 @@ def binding(mail, limit) -> bool:
     return False
 
 
+def we_have(text, limit, p) -> bool:
+    """What they name also stands in our claims: "a SOC 2 Type I report" shares its words with the limit "no SOC 2 Type II". Only the exact words of the limit count then."""
+    ours = set().union(*(stems(c.text) for c in p.claims)) if p.claims else set()
+    return (stems(text) & stems(limit)) <= ours and not re.search(r"\btype (?:ii|2)\b", text, re.I)
+
+
 def need_in(text, p) -> str:
     """The sentences that name what we do not have, for the owner. Not the beginning of a long letter."""
     found = [x.strip() for x in brief.sentences(" ".join(text.split())) if any(stems(x) & stems(l.text) for l in p.limits)]
@@ -239,7 +245,7 @@ class ClientMarket:
             with s.tx():
                 self._stop_contact(who, ev, "asked to stop when we asked them a question")
             return True
-        if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
+        if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text) and not we_have(d["answer"], x.text, p)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
             v = v | {"limit": hit.id, "words": need_in(d["answer"], p)}
         if not v["limit"]:
             return True

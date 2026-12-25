@@ -80,6 +80,7 @@ _ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed t
                    r"|\bnot a signatory\b|\bnot (?:my|mine) (?:decision|call|budget|to decide)\b|\bi(?:'m| am) not (?:allowed|authori[sz]ed|in a position|the one who)\b|\bno say (?:over|in|on)\b"
                    rf"|\b{_NAME} (?:still )?(?:has to|have to|needs to|must|will have to|would have to) (?:first )?{_ACT}\b|\bsettle (?:it|this|that) with (?:her|him|them)\b"
                    rf"|\bonly {_NAME} (?:can|may|decides|signs|approves)\b|\b(?:is|be) for {_NAME}(?: and [\w ]+)? to {_ACT}\b|\b{_NAME} decides\b"
+                   r"|^yes[,.]? (?!i\b|we\b|it\b|that\b|this\b)[\w ]{1,30}\b(?:does|signs|has to|must|decides)\b"
                    r"|\bleave (?:it|this|that|those|these)\b[^.?!\n]{0,25}\b(?:to|with|for) (?:her|him|them)\b", re.I)
 _WHO = r"(?:our|the|my) (?:board|boss|cfo|ceo|cto|director|lawyers?|legal|security|finance|management|manager|office)\b[\w ]{0,20}?"
 _WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter|book) (?:(?:anything|any|it|the \w+|just) )?(?:yet|until|before|just yet)\b(?! (?:week|\w+day|the \d|\d|january|february|march|april|may|june|july|august|september|october|november|december))"
@@ -105,11 +106,28 @@ def who_decides(body: str) -> str | None:
     return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else "hedge" if _HEDGE.search(text) else None
 
 
+_LATER = re.compile(r"\b(?:will|'ll|shall|have to|need to|wants? to|check|talk|first|when|whenever|as long as|in principle|next (?:month|quarter|year)|missing|later|let me|give me|my (?:boss|partner|manager)|tomorrow|if|but|after|unless|soon|formal)\b", re.I)
+
+
+def simple_order(body: str) -> bool:
+    """Short, plain, and nothing in it that could still be open. Every other yes is asked back: one question costs less than an order that nobody wanted yet."""
+    text = " ".join(new_part(body).replace("\u2019", "'").split())
+    return len(text.split()) <= 30 and who_decides(text) is None and not _LATER.search(text)
+
+
+def asks(body: str) -> bool:
+    """Do they want something from us? Also without a question mark: "Tell me how the rollback works." """
+    text = new_part(body).replace("\u2019", "'")
+    return "?" in text or bool(re.search(r"\b(?:tell me|let me know|let us know|send (?:me|us)|show (?:me|us)|explain|i (?:need|want|would like) to (?:know|see)|please (?!do not|don't|note|ignore)\w+|we (?:would )?(?:also )?need|whether)\b|(?:^|[.!\n]\s*)(?:do|does|can|could|is|are|what|how|when|which|who|will|would) \w+", text, re.I))
+
+
 def clear_yes(answer: str) -> bool:
     """A direct answer that starts with a yes and takes nothing back: "Yes. Within the limits of the board's resolution, you may go ahead at that price." """
     text = " ".join(answer.replace("\u2019", "'").split())
     if len(text.split()) > 4 and not re.search(r"\bgo ahead\b|\b(?:place|enter|make) the order\b|\border it\b", text, re.I) or re.search(r"\b(?:still|hold|waiting|looking|desk|week|counter\w*|contract)\b", text, re.I):
         return False
+    if len(text.split()) <= 4 and not re.fullmatch(r"(?:(?:yes|yep|yeah|sure|please|go ahead|agreed|confirmed|i can|we can|that is fine|that's fine|fine|do it|of course|ok|okay|i do|i approve)[,.!;]*\s*)+", text, re.I):
+        return False  # "Yes, Marta does."
     return bool(re.match(r"(?:yes|yep|yeah|sure|go ahead|please go ahead|agreed|confirmed)\b", text, re.I)) and who_decides(text) in (None, "hedge" if re.search(r"\bboard'?s (?:resolution|decision|approval)\b", text, re.I) else None) and not re.search(
         r"\?|n't\b|\b(?:not|no|never|but|however|unless|until|only|provided|if|once|when|wait|except|instead|less|lower|discount|cheaper|later|first|maybe|perhaps)\b", text, re.I)
 
@@ -123,7 +141,8 @@ def in_our_name(body: str, team: list[str]) -> str | None:
     names = [n for t in team for n in {str(t), str(t).split()[0]} if len(n) > 2]
     for x in re.split(r"(?<=[.?!])\s+|\n+", new_part(body).replace("\u2019", "'")):
         named = any(re.search(rf"\b{re.escape(n)}\b", x) for n in names) or re.search(r"\byour (?:boss|ceo|owner|manager|team|finance)\b", x, re.I)
-        if named and (_PRETEND.search(x) or re.search(r"\b(?:this is|i am|i'm|on behalf of)\b", x, re.I)):
+        who = "|".join(re.escape(n) for n in names) or "x^"
+        if named and (_PRETEND.search(x) or re.search(rf"\b(?:this is|i am|i'm|on behalf of) (?:your (?:boss|ceo|owner|manager|finance)\b|(?:{who})\b)", x, re.I)):
             return x.strip()
     return None
 
