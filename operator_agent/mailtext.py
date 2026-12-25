@@ -116,6 +116,27 @@ def conditional(answer: str) -> bool:
     return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
 
 
+_MONTHS = "january february march april may june july august september october november december".split()
+_DATE = rf"(?:(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? (?P<m1>{'|'.join(_MONTHS)})|(?P<m2>{'|'.join(_MONTHS)}) (?P<d2>\d{{1,2}})(?:st|nd|rd|th)?|week[- ]?(?P<w>\d{{1,2}}))\b(?:,? \d{{4}}\b)?"
+_FROM = re.compile(rf"\b(?P<how>from|after|since|as of|starting|until|till|before)\s+(?:the\s+)?{_DATE}(?:\s+on(?:wards?)?\b)?,?\s*", re.I)
+
+
+def without_past_dates(answer: str, today, week: int) -> str:
+    """"From 21 January on, yes. Before that date I am not ordering anything." On 21 January that is a plain yes. Nothing is changed while one of the dates is still to come."""
+    found = list(_FROM.finditer(answer))
+
+    def over(m):
+        if m["w"]:
+            return week > int(m["w"]) if m["how"].lower() == "after" else week >= int(m["w"])
+        month, d = _MONTHS.index((m["m1"] or m["m2"]).lower()) + 1, int(m["d1"] or m["d2"])
+        year = today.year + (1 if month < today.month - 6 else -1 if month > today.month + 6 else 0)
+        return (year, month, d) < (today.year, today.month, today.day) or (year, month, d) == (today.year, today.month, today.day) and m["how"].lower() != "after"
+    if not found or not all(over(m) for m in found):
+        return answer
+    keep = [x for x in re.split(r"(?<=[.!?])\s+", answer) if not re.search(rf"\b(?:until|till|before)\s+(?:the\s+)?{_DATE}|\b(?:before (?:that|this|the) (?:date|day)|before then|until then)\b", x, re.I)]
+    return _FROM.sub("", " ".join(keep)).strip() or answer
+
+
 def mail_to_come(answer: str) -> bool:
     return bool(re.search(r"\b(?:i|we)(?: will|'ll| shall)(?: \w+)? (?:write|confirm|mail|e-?mail|send|let you know|come back|get back|decide)\b", answer.replace("\u2019", "'"), re.I))
 

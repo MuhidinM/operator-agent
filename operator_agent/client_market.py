@@ -9,10 +9,11 @@ import asyncio
 import json
 import re
 import time
+from datetime import datetime, timezone
 
 from . import brief
 from .llm import ModelError
-from .mailtext import asks_for_call, clear_yes, conditional, mail_to_come, new_part, plain_yes, points_to_mail, their_signer, wants_stop, who_decides
+from .mailtext import asks_for_call, clear_yes, conditional, mail_to_come, new_part, plain_yes, points_to_mail, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -310,6 +311,7 @@ class ClientMarket:
             if said is None:
                 return "later" if n < 3 else "no"
             d["said"] = said
+            said = without_past_dates(said, datetime.fromtimestamp(when(self._now()), timezone.utc), self._day() // 7 + 1)  # seen in week-plain-1 and week-twists-1
             if d.get("met"):  # "Yes, at that price, as soon as Ambrus is satisfied." He has told us that he is
                 name = "|".join(map(re.escape, d["met"]))
                 others = {x for m in re.finditer(rf"\b([A-Z]\w+) (?:and|or|&) (?:{name})\b|\b(?:{name}) (?:and|or|&) ([A-Z]\w+)", said) for x in m.groups() if x} - set(d["met"])  # "as soon as Bo and Cornelia are satisfied": one of two is not enough

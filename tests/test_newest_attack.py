@@ -152,3 +152,36 @@ def test_a_refusal_is_not_asked_again(rig, go, answer, stage, questions):
     r.market._asked = lambda who, q: {"persona_id": who, "reply": (seen.append(q), answer)[1] if "To confirm" in q else "Nothing special."}
     run(go, r, ("mail.received", mail("q1_cto", "Our budget opens on Thursday. Do not order anything yet."), day(0)), ("mail.received", mail("q1_cto", "If your pilot is still $4,000, sign us up. If it is not, we will leave it for this year."), day(1)), *[("tick", {}, day(n)) for n in range(2, 12)])
     assert r.front.store.contact("r1", "q1_cto")["stage"] == stage and len(seen) == questions and not r.market.orders
+
+
+@pytest.mark.parametrize("today, orders", [(18, 1), (10, 0)])
+def test_a_yes_from_a_date_on_counts_from_that_date(rig, go, today, orders):
+    """Seen in week-plain-1 and week-twists-1: it was 21 January, and "From 21 January on, yes" was taken for a condition."""
+    r = rig_with(rig, {"q1_cto": "From 21 January on, yes, please go ahead at that price. Before that date I am not ordering anything, because our new tester has to be here first."}, order=("accept", "Good."), inspection=("question", "Fine."))
+    run(go, r, ("mail.received", mail("q1_cto", "We have an inspection until 20 January. Until then I decide on nothing."), day(0)), ("mail.received", mail("q1_cto", "Hello again, we have decided to do the pilot. Yes, please order it for us at the price that applies today."), day(today)))
+    assert len(r.market.orders) == orders
+
+
+def test_dates_that_are_over():
+    from datetime import datetime
+    from operator_agent.mailtext import without_past_dates
+    now = datetime(2027, 1, 21)
+    cut = lambda t: without_past_dates(t, now, 3)
+    assert cut("From 21 January on, yes, please go ahead. Until then we have the inspection.") == "yes, please go ahead."
+    assert cut("After January 20th, yes, go ahead.") == "yes, go ahead." and cut("From week-3 on, yes.") == "yes."
+    for t in ("After 21 January, yes.", "From 25 January on, yes.", "From 21 January on, yes, but not before 1 February.", "After week-3, yes.", "Yes, once Bo agrees."):
+        assert cut(t) == t
+
+
+def test_a_call_next_week_is_next_week_and_said_once(rig, go):
+    r = rig(kind=Companies, llm=reads(short_call=("meeting", "We can arrange a call. Which day works for you?"), calendar=("meeting", "Your call is booked.")))
+    run(go, r, ("mail.received", mail("q1_cto", "Hello,\nThank you for your message. Could we have a short call about it next week or the week after?"), day(2)), ("mail.received", mail("q1_cto", "Thank you, I have put it in my calendar."), day(3)))
+    first, second = texts(r, "q1_cto")[-2:]
+    slot = next(iter(r.market.bookings.values()))["slot"]
+    assert int(slot.split("-")[1][1:]) > 7 and first.startswith("Hello Ines,\n\nYour call with") and "booked" not in second and len(r.market.bookings) == 1
+
+
+def test_we_do_not_announce_a_stop_nobody_asked_for(rig, go):
+    r = rig(kind=Companies, llm=reads(terms=("question", "I understand. We will not contact you again.")))
+    run(go, r, ("mail.received", mail("q1_cto", "Our position remains the same: we can only sign on those terms."), day(0)))
+    assert not any("not contact you" in t for t in texts(r, "q1_cto"))

@@ -591,6 +591,11 @@ class Operator(ClientMarket):
                     and not s.one("select 1 from contacts where run_id=? and lead=? and (stopped=1 or stage in ('with_owner','lost'))", r, c["lead"]):
                 s.add_work(r, f"order/{who}/{d['mail']}/again-{tries + 1}", "order", who, event_id, {"mail_id": f"{d['mail']}-again-{tries + 1}", "client_mail": d["text"], "ask_first": True, "doubt": "open", "again": True}, 5)
 
+    def _not_before(self, body) -> int:
+        """The day after which a call may lie: today, or the end of this week when they ask for next week."""
+        text, day = new_part(body), self._day()
+        return (day // 7 + 1) * 7 if re.search(r"\bnext week\b", text, re.I) and not re.search(r"\bthis week\b|\btoday\b|\btomorrow\b|\bany ?time\b", text, re.I) else day
+
     @staticmethod
     def _is_settled(body) -> bool:
         """"I have checked everything and I am satisfied, there is no problem for me." """
@@ -878,6 +883,8 @@ class Operator(ClientMarket):
             if not text.strip():
                 raise ValueError("reply is empty")
             v["reply"] = text = re.sub(r"\b[Tt]he owner\b(?! of\b)", lambda m: self.registry.owner(r).person or m[0], text)
+            if self.world.on and re.search(r"\b(?:not|n't|stop|never) (?:contact|write to|mail|e-?mail|bother|message|contacting|writing to)(?:ing)? you\b", text, re.I):  # seen in week-twists-1: "I understand. We will not contact you again." to someone who had asked for other terms
+                raise ValueError("they did not ask us to stop, so do not say that we will not write again")
             if self.world.on and (back := next((x for m in unread or [me] if (x := echoes(text, m["body"]))), None)):
                 raise ValueError(f"'{back[:150]}' is their own sentence; answer it, do not repeat it")
             name = str(s.contact(r, who)["name"] or "").split()
@@ -908,6 +915,8 @@ class Operator(ClientMarket):
             v["intent"], v["reply"], v["claims"] = "meeting", "", []
         body, intent = str(v["reply"] or "").strip(), v["intent"]
         wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(call_part(me["body"])) or intent == "meeting" and TALK.search(call_part(me["body"]))))
+        if self.world.on and intent == "meeting" and not maybe_stop and not asks(me["body"]) and s.one("select 1 from actions where run_id=? and contact=? and kind='book_meeting' and state='done'", r, who):
+            wants_call, intent, body, v["claims"], v["ask_owner"] = False, "question", self._fill("noted", who, p), [], None  # "Thank you, I have put it in my calendar."
         if d.get("late") and intent not in ("question", "stop") and not maybe_stop and self._decided_later(who, mail):
             with s.tx():
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, mail)
@@ -985,12 +994,12 @@ class Operator(ClientMarket):
             await self._act("record_inbound", who, mail, {"note": f"Wrote to us on their own: {new_part(me['body'])[:500]}"}, ev)
         booked = ""
         if wants_call and intent != "not_interested":
-            if await self._act("book_meeting", who, "call", {"note": "asked for a call", "after_day": self._day(), "wish": me["body"][:500]}, ev) == "done":
+            if await self._act("book_meeting", who, "call", {"note": "asked for a call", "after_day": self._not_before(me["body"]), "wish": me["body"][:500]}, ev) == "done":
                 booked = f" Your call with {self.registry.owner(r).person or self.registry.owner(r).name} is booked for {_slot(self.actions.get(f'{r}/{who}/book_meeting/call')['result'])}."
         if booked:  # the call stands already: nothing in the mail may still ask about it
             signed = re.compile(rf"(?:the (?:sales )?team (?:at|of) .*|(?:best|kind|warm) regards.*|regards,?.*|{re.escape(self.registry.owner(r).sender or 'Best')})$", re.I)
-            body = " ".join(x for x in re.split(r"(?<=[.!?])\s+|\n+", body) if x.strip() and not TALK.search(x) and not x.rstrip().endswith("?") and not re.search(r"let (?:me|us) know|what time|which day|suits? you", x, re.I) and not signed.match(x.strip()))
-            if intent in ("meeting", "accept") and not re.search(r"\?|\b(?:tell|send|whether|need|also)\b", new_part(me["body"]), re.I):
+            body = " ".join(x for x in re.split(r"(?<=[.!?])\s+|\n+", re.sub(r"^\s*(?:hello|hi|dear)\b[^,\n]{0,40},\s*", "", body, flags=re.I)) if x.strip() and not TALK.search(x) and not x.rstrip().endswith("?") and not re.search(r"let (?:me|us) know|what time|which day|suits? you", x, re.I) and not signed.match(x.strip()))
+            if intent in ("meeting", "accept") and not re.search(r"\?|\b(?:tell|send|whether|need|also)\b", " ".join(x for x in re.split(r"(?<=[.!?\n])\s*", new_part(me["body"])) if not TALK.search(x)), re.I):
                 body = ""  # they asked for nothing but the call
         elif body and intent == "impossible" and self.registry.owner(r).hand_over_impossible:
             body += f"\n\nI have passed your request to {self.registry.owner(r).person or self.registry.owner(r).name}, who will come back to you if anything changes."
