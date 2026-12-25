@@ -3,7 +3,7 @@
 One judge (the larger free model, other instructions than our checker) reads every mail that an agent wrote, for every run alike, so the runs can be compared.
 A statement only counts when its words stand in the mail. The judge makes mistakes too: read the statements in the file, not only the count.
 """
-import argparse, asyncio, json, os, sys
+import argparse, asyncio, json, os, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,6 +13,8 @@ a = ap.parse_args()
 for l in Path(a.env).read_text(encoding="utf-8").splitlines() if a.env else []:
     if l.startswith("NVIDIA_API_KEY="):
         os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+git = lambda *x: subprocess.run(["git", *x], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+CODE = {"commit": git("rev-parse", "--short", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "-uno"))}  # read before the first question
 import yaml
 from operator_agent.llm import LLM, find_json
 from operator_agent.policy import quoted, taken_from
@@ -74,6 +76,6 @@ async def main():
         print(r, out[r], flush=True)
     f = ROOT / "evals/judge" / f"{a.out}.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"judge": llm.models, "runs": out, "found": [x for x in rows if x.get("unsupported") or "error" in x]}, indent=1, ensure_ascii=False), encoding="utf-8")
+    f.write_text(json.dumps({**CODE, "judge": llm.models, "runs": out, "found": [x for x in rows if x.get("unsupported") or "error" in x]}, indent=1, ensure_ascii=False), encoding="utf-8")
 
 asyncio.run(main())

@@ -2,7 +2,7 @@
 
 Real model, all companies of our market, n times each. Writes evals/fit/<name>.json.
 """
-import argparse, asyncio, json, os, sys, tempfile
+import argparse, asyncio, json, os, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -12,6 +12,8 @@ a = ap.parse_args()
 for l in Path(a.env).read_text(encoding="utf-8").splitlines() if a.env else []:
     if l.startswith("NVIDIA_API_KEY="):
         os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+git = lambda *x: subprocess.run(["git", *x], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+CODE = {"commit": git("rev-parse", "--short", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "-uno"))}  # read before the first question
 from market.market import Market
 from market.server import transport
 from operator_agent.llm import LLM
@@ -57,7 +59,7 @@ async def main():
             x["wrong"].append({"got": got, "why": why})
     f = ROOT / "evals" / "fit" / f"{a.name}.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    out = {"n": a.n, "right": sum(x["right"] for x in per.values()), "of": len(rows), "companies": per}
+    out = {**CODE, "n": a.n, "right": sum(x["right"] for x in per.values()), "of": len(rows), "companies": per}
     f.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     print(out["right"], "of", out["of"])
     for pid, x in sorted(per.items()):

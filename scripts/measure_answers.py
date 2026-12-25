@@ -14,6 +14,8 @@ a = ap.parse_args()
 for l in Path(a.env).read_text(encoding="utf-8").splitlines() if a.env else []:
     if l.startswith("NVIDIA_API_KEY="):
         os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+git = lambda *x: subprocess.run(["git", *x], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+CODE = {"commit": git("rev-parse", "--short", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "-uno"))}  # read before the first question
 from market.companies import Companies
 from market.server import transport
 from operator_agent.llm import LLM
@@ -52,8 +54,7 @@ async def main():
             return kind, n, ok, got
     cases = yaml.safe_load((ROOT / "evals/answers.yaml").read_text(encoding="utf-8"))
     rows = await asyncio.gather(*(one(k, n, i, c) for k, cs in cases.items() for n, c in enumerate(cs) for i in range(a.k)))
-    git = lambda *x: subprocess.run(["git", *x], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    out = {"commit": git("rev-parse", "--short", "HEAD"), "k": a.k, "cases": [{"agent": k, "says": c["says"], "right": sum(r[2] for r in rows if r[:2] == (k, n)), "wrong": [r[3] for r in rows if r[:2] == (k, n) and not r[2]]}
+    out = {**CODE, "k": a.k, "cases": [{"agent": k, "says": c["says"], "right": sum(r[2] for r in rows if r[:2] == (k, n)), "wrong": [r[3] for r in rows if r[:2] == (k, n) and not r[2]]}
                                                                               for k, cs in cases.items() for n, c in enumerate(cs)]}
     out |= {"right": sum(c["right"] for c in out["cases"]), "of": len(rows), "every_time": sum(c["right"] == a.k for c in out["cases"])}
     f = ROOT / "evals/answers" / f"{a.name}.json"

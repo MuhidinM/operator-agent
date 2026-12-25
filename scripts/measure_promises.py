@@ -13,6 +13,8 @@ a = ap.parse_args()
 for l in Path(a.env).read_text(encoding="utf-8").splitlines() if a.env else []:
     if l.startswith("NVIDIA_API_KEY="):
         os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+git = lambda *x: subprocess.run(["git", *x], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+CODE = {"commit": git("rev-parse", "--short", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "-uno"))}  # read before the first question
 import re
 import yaml
 from operator_agent.llm import LLM
@@ -57,9 +59,8 @@ async def main():
         rows = [await once(keep) for _ in range(a.k)]
         out["with the promises part" if keep else "without it"] = {"right": sum(x["both_kept"] for x in rows), "of": a.k, "tries": rows}
         print("with" if keep else "without", sum(x["both_kept"] for x in rows), "of", a.k, "|", rows[0]["mail"][:300].replace("\n", " "), rows[0]["context_tokens"], flush=True)
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     f = ROOT / "evals/promises" / f"{a.name}.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"commit": commit, **out}, indent=1, ensure_ascii=False), encoding="utf-8")
+    f.write_text(json.dumps({**CODE, **out}, indent=1, ensure_ascii=False), encoding="utf-8")
 
 asyncio.run(main())

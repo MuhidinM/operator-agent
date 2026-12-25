@@ -1,11 +1,14 @@
 # Which result files RESULTS.md, memory/ and traces/ are made from. Every run named here is committed; none was left out because it was bad.
+# Not in runs/, because they never finished and have no score: full32-8 (our own time limit), full32-9 and solo-3 (stopped by us to change the program), and a first start of handin-1 (stopped when graders had found faults, FAILURES.md 16).
 # runs/ also holds older runs, good and bad: final-*, solo-* and no-checker-* are the version before this one (the batch was stopped after seven runs, and the computer slept during no-checker-2), team-1 and team-2 the two before that, full32-* the ones before those.
 version: [handin-1, handin-2, handin-3]  # the version we hand in: 32 companies, 28 days, scripted owner
 team: [handin-1, handin-2, handin-3]     # the team in the comparisons below: the same runs
 one_agent: [handin-solo-1, handin-solo-2, handin-solo-3]  # same commit, same market, one agent with every part and every instruction, no second reader
 companies: [handin-companies-1, handin-companies-2, handin-companies-3]
 practice: [handin-practice-1, handin-practice-2, handin-practice-3]
-weeks:                                   # written by authors who did not see the agent; the first run of each is the first try
+weeks:                                   # written by separate AI agents told not to open our agent; the first run of each is the first try
+  # -1 is a week's first try; after that the number is the batch, not a count. mixed and small were new when batch 2 (commit 1b014af) was played, so that was their -1.
+  # They were not replayed in batch 2, and that is why there is no week-mixed-2 and no week-small-2. teams and odd were new in batch 3 (commit d7aba5a).
   north: [week-north-1, week-north-2, week-north-3, handin-north]
   blunt: [week-blunt-1, week-blunt-2, week-blunt-3, handin-blunt]
   formal: [week-formal-1, week-formal-2, week-formal-3, handin-formal]
