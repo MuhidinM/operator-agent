@@ -1,17 +1,23 @@
 # Which result files RESULTS.md, memory/ and traces/ are made from. Every run named here is committed; none was left out because it was bad.
-# runs/ also holds older runs, good and bad: team-1 and team-2 are the two versions before this one, full32-* the ones before those.
+# runs/ also holds older runs, good and bad: final-*, solo-* and no-checker-* are the version before this one (the batch was stopped after seven runs, and the computer slept during no-checker-2), team-1 and team-2 the two before that, full32-* the ones before those.
 version: [handin-1, handin-2, handin-3]  # the version we hand in: 32 companies, 28 days, scripted owner
-team: [final-1, final-2, final-3]        # one step earlier, the team in the comparisons below
-one_agent: [solo-1, solo-2, solo-3]      # same commit as "team", same market, one agent with every part and every instruction, no second reader
-companies: [companies-real-1, companies-real-2, companies-real-3, companies-real-4, companies-real-5, companies-real-6]
-practice: [practice-copy-1, practice-copy-2, practice-copy-3]
+team: [handin-1, handin-2, handin-3]     # the team in the comparisons below: the same runs
+one_agent: [handin-solo-1, handin-solo-2, handin-solo-3]  # same commit, same market, one agent with every part and every instruction, no second reader
+companies: [handin-companies-1, handin-companies-2, handin-companies-3]
+practice: [handin-practice-1, handin-practice-2, handin-practice-3]
+weeks:                                   # written by authors who did not see the agent; the first run of each is the first try
+  north: [week-north-1, week-north-2]
+  blunt: [week-blunt-1, week-blunt-2]
+  formal: [week-formal-1, week-formal-2]
+  mixed: [week-mixed-1]
+  small: [week-small-1]
 without:                                 # the same team with one agent switched off
-  checker: [no-checker-1, no-checker-2, no-checker-3]
-  lead: [no-lead-1, no-lead-2, no-lead-3]
-judge: final
-promises: final
-stories: final
-rules: final
+  checker: [handin-no-checker-1, handin-no-checker-2, handin-no-checker-3]
+  lead: [handin-no-lead-1, handin-no-lead-2, handin-no-lead-3]
+judge: handin
+promises: handin
+stories: handin
+rules: handin
 answers: handin
 snapshot: handin-1                       # memory/ and traces/ come from this run
 compare:                                 # what a fix changed, on repeated runs

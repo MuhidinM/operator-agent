@@ -23,7 +23,7 @@ TEAM_QUESTIONS = [(r"owner|ceo", "Before I write to anyone: what must I always h
 WEEK = re.compile(r"\bweek[\s-]?(\d{1,2})\b", re.I)
 
 
-MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|policy)\b|\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
+MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|we are out|we're out|blockers?|prerequisites?|non-?starters?|otherwise|policy)\b|\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
 
 
 def stems(t) -> set[str]:
@@ -41,11 +41,14 @@ def binding(mail, limit) -> bool:
     """The same for a whole mail: "Do you have an HSM? We cannot buy without one." is a condition; "Do you have FedRAMP? It is no blocker." is a question."""
     before = ""
     for x in brief.sentences(mail):
-        free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b", x, re.I)
+        free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\bnot (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b", x, re.I)
+        if free and before:
+            before = ""  # "Do you have it? If not, that is fine."
         if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit)
-                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either)\b", x, re.I) and stems(before) & stems(limit)):
+                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either|there|otherwise)\b", x, re.I) and stems(before) & stems(limit)):
             return True
-        before = x
+        if stems(x) & stems(limit) and not free:
+            before = x  # the last sentence that named the thing we do not have
     return False
 
 
@@ -247,7 +250,7 @@ class ClientMarket:
     async def _agrees(self, who, p, d, event_id, weeks) -> str:
         """The price said plainly, and what they answer: yes, no, unclear, or later when nobody has answered yet. A model that is busy raises, and the order waits."""
         week = f", starting in {weeks}" if weeks else ""
-        q = f"To confirm before I order: the {p.name} pilot costs {_money(p)}{week}. Shall I go ahead?"
+        q = f"To confirm before I order: the {p.name} pilot costs {_money(p)}{week}. Shall I go ahead?" + (" Can you approve this yourself, or does someone else have to agree first?" if d.get("doubt") else "")
         for n in (1, 2, 3):
             purpose = f"price/{d['mail_id']}/{p.price:g}/{n}"
             a = self.actions.get(f"{self.run_id}/{who}/ask_person/{purpose}")
@@ -258,6 +261,7 @@ class ClientMarket:
                 return "no"
             if said is None:
                 return "later" if n < 3 else "no"
+            d["said"] = said
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
@@ -325,21 +329,31 @@ _TAKEN = re.compile(r"\b(full|booked|not|no|none|nothing|never|nobody|neither|no
 
 def free_week(answer: str, asked: int, now: int) -> int:
     """The week to order for, from an answer such as "Week-2 is full. The earliest free start is week-3." """
-    full, free, first = set(), [], None
-    for part in re.split(r"[.;,!\n]|\bbut\b|\bwhile\b|\bhowever\b", _each_week(answer)):
+    full, free, first, parts = set(), [], None, []
+    for part in re.split(r"[.;,!\n]|\bbut\b|\bwhile\b|\bhowever\b|(?=\bexcept\b)|(?=\bapart from\b)", _each_week(answer)):
+        two = re.split(r"\band\b(?=\s+(?:\w+\s+)?week-?\s?\d)", part)  # "week-1 is full and week-2 has room" says two things, "week-1 and week-3 are full" one
+        parts += two if len(two) > 1 and re.search(r"\b(?:is|has|can|cannot|works?|looks|starts?)\b", two[0], re.I) else [part]
+    for part in parts:
         weeks = [int(x) for x in WEEK.findall(part)]
-        if weeks and re.search(r"\b(?:not|nothing|never) (?:\w+ ){0,3}(?:before|until)\b", part, re.I):
+        if not weeks:
+            continue
+        taken = _TAKEN.search(part)
+        if re.search(r"\b(?:except|apart from)\b", part, re.I):
+            full |= set(weeks)
+        elif taken and re.search(r"\b(?:through|up to|including)\b", part, re.I) or re.search(r"\bafter\b", part, re.I):
+            first = max(weeks) + 1
+        elif re.search(r"\b(?:until|till|before)\b", part, re.I):
+            first = max(weeks)
+        elif re.search(r"\b(?:earliest|first|next (?:free|open\w*|slot|start|available))\b", part, re.I) or not taken and re.search(r"\b(?:from|onwards?)\b", part, re.I):
             first = min(weeks)
-            continue
-        if weeks and re.search(r"\b(earliest|first|from|after|onwards?)\b", part, re.I):
-            first = min(weeks) + bool(re.search(r"\bafter\b", part, re.I))
-        if re.search(r"\bafter\b", part, re.I):
-            continue
-        if _TAKEN.search(part) and not re.search(r"\b(earliest|instead|not full|no problem)\b", part, re.I):
+            free += weeks
+        elif taken and not re.search(r"\b(?:instead|not full|no problem)\b", part, re.I):
             full |= set(weeks)
         else:
             free += weeks
-    if asked in free and asked not in full or asked not in full and not (first and asked < first):
+            if re.search(r"\bonly\b", part, re.I) and asked not in weeks:
+                full.add(asked)
+    if asked not in full and (asked in free or not (first and asked < first)):
         return asked
     ok = [w for w in sorted({*free, *([first] if first else [])}) if w >= now and w not in full]
     return next((w for w in ok if w >= asked), ok[0] if ok else max([asked, *full]) + 1)

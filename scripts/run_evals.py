@@ -13,6 +13,10 @@ a = ap.parse_args()
 for l in Path(a.env).read_text(encoding="utf-8").splitlines() if a.env else []:
     if l.startswith("NVIDIA_API_KEY="):
         os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+if not os.environ.get("NVIDIA_API_KEY"):
+    sys.exit("No NVIDIA_API_KEY: put it into .env and add --env .env")
+if (ROOT / "evals/stories" / f"{a.name}.json").exists():
+    sys.exit(f"evals/stories/{a.name}.json exists: every run gets its own name")
 import yaml
 from market.market import WRITES
 from operator_agent.llm import LLM

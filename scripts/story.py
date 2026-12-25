@@ -3,13 +3,20 @@ import json, sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
+if len(sys.argv) != 3:
+    sys.exit(__doc__)
 run, who = sys.argv[1], sys.argv[2]
+FILE = Path(__file__).resolve().parent.parent / "runs" / run / "trace.jsonl"
+if not FILE.exists():
+    sys.exit(f"No run called {run} in runs/")
+if f'"{who}"' not in FILE.read_text(encoding="utf-8"):
+    sys.exit(f"Nobody called {who} in this run. Names look like p01 to p32 in our own market, q1_cto in the client's")
 TIER = {"act": "allowed", "tell": "allowed, the owner is told", "wait": "must wait for the owner", "never": "not allowed"}
 JOB = {"first_mail": "send the first mail", "followup": "send a follow-up", "reply": "send this answer", "offer": "offer another price", "submit_order": "order the pilot",
        "progress_mail": "tell them about the pilot", "book_meeting": "book a call"}
 indent = lambda t: "\n".join("      | " + x for x in str(t).strip().splitlines() if x.strip())
 day = None
-for line in (Path(__file__).resolve().parent.parent / "runs" / run / "trace.jsonl").read_text(encoding="utf-8").splitlines():
+for line in FILE.read_text(encoding="utf-8").splitlines():
     t = json.loads(line); k, d = t["kind"], t["data"]
     if d.get("forgotten"):
         continue  # someone asked to be forgotten: this line was blanked

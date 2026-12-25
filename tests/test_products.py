@@ -32,7 +32,7 @@ def test_every_approved_text_keeps_the_rules(p):
     assert p.claims and p.limits and all(c.evidence for c in [*p.claims, *p.limits])
 
 
-ROOT = Path(__file__).resolve().parents[3].parent
+ROOT = ([*Path(__file__).resolve().parents] * 5)[4]  # where the two earlier projects lie on the author's computer; elsewhere those checks are skipped
 REPOS = {"routed-harness": ROOT / "routed-harness", "verified-delivery-harness": ROOT / "week-02" / "verified-delivery-harness"}
 
 

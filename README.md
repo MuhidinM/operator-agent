@@ -12,13 +12,13 @@ You need Python 3.13.
 
 ```
 python -m venv .venv
-.venv\Scripts\activate          (Linux, Mac: source .venv/bin/activate)
+.venv\Scripts\activate     # Linux, Mac: source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/run_market.py demo --no-models
 python scripts/story.py demo p03
 ```
 
-The third step plays four weeks with 14 invented companies in under a minute. It needs no key: a fixed stand-in answers instead of a model. The last one shows one company's story: what they wrote, what each agent proposed, what the rules said, what was sent.
+The third step plays four weeks with 14 invented companies in under a minute. It needs no key: a fixed stand-in answers instead of a model. The last one shows one company's story (p01 to p14 in this demo): what they wrote, what each agent proposed, what the rules said, what was sent.
 
 With real models (free): copy `.env.example` to `.env`, add a key from build.nvidia.com, and run
 
@@ -56,12 +56,19 @@ Three uses we built for: a studio selling fixed-price software work, the same st
 ## Check it
 
 ```
-python -m pytest                              all tests, no key needed, about four minutes
-python scripts/run_rules.py my-check          the tests behind each owner rule
-python scripts/run_evals.py my-evals --env .env   the seven failure stories, with real models
-python scripts/results.py --check             does RESULTS.md match the files?
-python scripts/docs.py --check                do OFFER, RULES and AUTONOMY match the registry and traces?
+python -m pytest                                  # all tests, no key needed, about four minutes
+python scripts/run_rules.py my-check              # the tests behind each owner rule
+python scripts/run_evals.py my-evals --env .env   # the seven failure stories, with real models
+python scripts/run_market.py my-week --week blunt --env .env   # a week written by somebody who did not see the agent
+python scripts/results.py --check                 # does RESULTS.md match the files?
+python scripts/docs.py --check                    # do OFFER, RULES and AUTONOMY match the registry and traces?
 ```
+
+A few cases are skipped on other computers: they compare our product claims with the two earlier repositories below.
+
+## Connect it to a market
+
+The agent answers five calls (describe, start_session, deliver, status, stop). `python -m operator_agent.relay --env .env` connects it to Sim Hours without a public address; it needs `RELAY_KEY` from the endpoint's page there. Nothing else in this README needs that key.
 
 ## Not ready for production
 

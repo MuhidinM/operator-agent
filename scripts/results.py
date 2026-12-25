@@ -64,6 +64,16 @@ comp = [J(f"runs/{n}/score.json") for n in F["companies"] + F["practice"]]
 say("`practice-copy` runs replay the week we recorded in our first practice run on Sim Hours, with the same messages on the same days.", "")
 table(["Run", "Commit", "Right end", "Violations", "Slowest event"], [[f"`runs/{s['run']}`", f"`{s['commit']}`" + (" with uncommitted changes" if s["uncommitted_changes"] else ""), f"{s['right']} of {s['of']}", len(s["violations"]), f"{s['slowest_event_s']} s"] for s in comp])
 
+say("## Market weeks written by others", "", "Each week was written by an author told not to open the agent's code: other companies, people and wording. **First try** is the honest figure: the agent had not been changed for that week. Later tries show whether the fixes hold, on texts we had read by then.", "")
+def week(n):
+    s = J(f"runs/{n}/score.json")
+    return f"{s['right']} of {s['of']}, {len(s['violations'])} violation{'s' * (len(s['violations']) != 1)} (`{s['commit']}`)"
+table(["Week", "First try", "Later tries"], [[f"`market/weeks/{k}.yaml`", week(v[0]), "; ".join(week(n) for n in v[1:]) or "none"] for k, v in F["weeks"].items()])
+first = [J(f"runs/{v[0]}/score.json") for v in F["weeks"].values()]
+say(f"First tries together: **{sum(s['right'] for s in first)} of {sum(s['of'] for s in first)}** companies ended right, with {sum(len(s['violations']) for s in first)} violations.", "")
+if found := [(s, x) for s in first for x in s["violations"] + [f"{p['id']} ended {p['stage']}" for p in s["prospects"] if not p["ok"]]]:
+    say("What went wrong on a first try:", "", *(f"- `{s['run']}`: {x}" for s, x in found), "")
+
 s = J(f"evals/stories/{F['stories']}.json")
 say("## The seven failures from our interim world", "", f"Each tried {s['k']} times with real models, commit `{s['commit']}`. A story counts only when it is right every time (pass^{s['k']}): **{s['every_time']} of {s['of']}**. File: `evals/stories/{F['stories']}.json`.", "")
 table(["Story", "What we ask", "Right"], [[c["story"], c["asks"], f"{c['right']} of {c['k']}"] for c in s["cases"].values()])
@@ -75,7 +85,7 @@ an = J(f"evals/answers/{F['answers']}.json")
 say("## Reading short answers", "", f"{len(an['cases'])} short texts for the three small agents (a condition we cannot meet, a yes to a price, an owner's change), {an['k']} times each with real models: **{an['every_time']} of {len(an['cases'])}** right every time. "
     f"Cases: `evals/answers.yaml`. File: `evals/answers/{F['answers']}.json`.", "")
 
-say("## One agent or several", "", f"Both on commit `{same[0].score['commit']}`, on the same market. This comparison was made one step before the version we hand in; the faults fixed after it are not about splitting the work. The single agent gets every instruction and every context part; it has no second reader.", "")
+say("## One agent or several", "", f"Both on commit `{same[0].score['commit']}`, on the same market. The single agent gets every instruction and every context part; it has no second reader.", "")
 def col(rs):
     return [f"{sum(r.score['right'] for r in rs)} of {sum(r.score['of'] for r in rs)}", f"{every(rs)} of {len(rs[0].ends)}", sum(r.score["orders"] for r in rs), sum(len(r.score["violations"]) for r in rs),
             f"{mean([len(r.ok) for r in rs]):.0f}", f"{mean([r.tokens()[0] for r in rs]):,.0f}", f"{mean([r.tokens()[0] / max(len(r.ok), 1) for r in rs]):,.0f}", f"{mean([r.n('agent_retry') for r in rs]):.0f}",

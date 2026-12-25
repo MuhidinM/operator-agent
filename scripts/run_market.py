@@ -30,7 +30,7 @@ async def main():
     ap.add_argument("name"); ap.add_argument("--days", type=int, default=28); ap.add_argument("--env")
     ap.add_argument("--foreign", action="store_true", help="the same market with other tool, field and stage names")
     ap.add_argument("--companies", action="store_true", help="our copy of the real Market Week: companies with several people")
-    ap.add_argument("--week", help="another week for the same market: a file in market/weeks/, such as retail")
+    ap.add_argument("--week", help="another week for the same market: a file in market/weeks/, such as blunt")
     ap.add_argument("--practice", action="store_true", help="the client's practice week as we recorded it")
     ap.add_argument("--no-models", action="store_true", help="a fixed stand-in answers instead of a model: shows the program without a key, with the first 14 companies")
     a = ap.parse_args()
@@ -38,6 +38,12 @@ async def main():
         for l in Path(a.env).read_text(encoding="utf-8").splitlines():
             if l.startswith("NVIDIA_API_KEY="):
                 os.environ["NVIDIA_API_KEY"] = l.split("=", 1)[1].strip().strip("\"'")
+    if not a.no_models and not os.environ.get("NVIDIA_API_KEY"):
+        sys.exit("No NVIDIA_API_KEY: put it into .env and add --env .env, or play without a model: --no-models")
+    if a.no_models and (a.companies or a.practice or a.week):
+        sys.exit("The stand-in only knows the first 14 companies of our own market. Leave out --companies, --practice and --week, or use a model")
+    if a.week and not (ROOT / "market/weeks" / f"{a.week}.yaml").exists():
+        sys.exit(f"No such week. There are: {', '.join(sorted(p.stem for p in (ROOT / 'market/weeks').glob('*.yaml')))}")
     from market.companies import Companies
     from market.foreign import Foreign
     from market.market import Market
@@ -50,8 +56,8 @@ async def main():
         sys.path.insert(0, str(ROOT / "tests"))
         from conftest import FIRST, Stub
     folder = ROOT / "runs" / a.name
-    if folder.exists():
-        sys.exit(f"{folder} exists: every run gets its own name")
+    if used := [str(p) for p in (folder, ROOT / "state" / f"{a.name}.db") if p.exists()]:
+        sys.exit(f"The name {a.name} was used before ({' and '.join(used)}): take another one, every run gets its own name")
     folder.mkdir(parents=True)
     store, market = Store(ROOT / "state" / f"{a.name}.db"), (Companies if a.companies or a.practice or a.week else Foreign if a.foreign else Market)(
         **({"data": __import__("yaml").safe_load((ROOT / "market" / (f"weeks/{a.week}.yaml" if a.week else "practice.yaml")).read_text(encoding="utf-8"))} if a.practice or a.week else {"prospects": FIRST} if a.no_models and not a.companies else {}))

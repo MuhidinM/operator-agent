@@ -53,7 +53,7 @@ _ORDER = "|".join([
     r"stop sending (?:me|us|these|this|your|any)\b",
     rf"(?:do not|don't|never|please no longer) (?:ever )?(?:contact|e-?mail|mail|write(?: to)?|message|call|bother) (?:{_US}|anymore|any more)\b",
     rf"(?:do not|don't|never) (?:ever )?send (?:(?:me|us) )?(?:any(?:thing)?(?: more| further| other)?|more|further)\b(?: {_MAIL}| like this| again|\s*(?:[.!,;]|$))",
-    r"(?:do not|don't|never) (?:ever )?reach out(?: to (?:me|us)\b| again\b| any ?more\b|\s*(?:[.!,;]|$))",
+    r"(?:do not|don't|never) (?:ever )?reach out(?: to (?:me|us|anyone|anybody)\b| again\b| any ?more\b|\s*(?:[.!,;]|$))",
     rf"no more {_MAIL}\b",
 ])
 _LEAD_IN = (r"(?:(?:please|pls|kindly|so|just|and|but|also|ok(?:ay)?|hi|hello|again|no|no thanks?(?: you)?|thanks?(?: you)?|sorry|you (?:can|must|should|have to|need to)|(?:can|could|would|will) you(?: please)?"
@@ -75,21 +75,27 @@ def wants_forgetting(subject: str, body: str) -> bool:
 
 
 _ACT = r"(?:sign|approve|decide|agree|authori[sz]e|release|confirm|ok|okay)"
-_ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed to|am not able to) (?:sign|approve|commit|buy|order|purchase|authori[sz]e|place an(?:y)? order)\b"
-                   r"|\bnot a signatory\b|\bnot (?:my|mine) (?:decision|call|budget|to decide)\b|\bi(?:'m| am) not (?:allowed|authori[sz]ed|in a position|the one who)\b"
-                   rf"|\b(?!(?:i|we|you|that|which|to|it)\b)[\w.]+ (?:still )?(?:has to|have to|needs to|must|will have to|would have to) (?:first )?{_ACT}\b|\bsettle (?:it|this|that) with (?:her|him|them)\b"
+_NAME = r"(?!(?:i|we|you|me|us|that|which|to|it|this|nobody|nothing|none|one|else|everything|anything)\b)[\w.]+"
+_ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed to|am not able to) (?:sign|approve|buy|order|purchase|authori[sz]e|commit us|agree to (?:that|this|it)|place an(?:y)? order)\b(?! (?:more|over|above|beyond|anything (?:above|over|more)))"
+                   r"|\bnot a signatory\b|\bnot (?:my|mine) (?:decision|call|budget|to decide)\b|\bi(?:'m| am) not (?:allowed|authori[sz]ed|in a position|the one who)\b|\bno say (?:over|in|on)\b"
+                   rf"|\b{_NAME} (?:still )?(?:has to|have to|needs to|must|will have to|would have to) (?:first )?{_ACT}\b|\bsettle (?:it|this|that) with (?:her|him|them)\b"
+                   rf"|\bonly {_NAME} (?:can|may|decides|signs|approves)\b|\b(?:is|be) for {_NAME}(?: and [\w ]+)? to {_ACT}\b|\b{_NAME} decides\b"
                    r"|\bleave (?:it|this|that|those|these)\b[^.?!\n]{0,25}\b(?:to|with|for) (?:her|him|them)\b", re.I)
-_WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter|book) (?:anything|any|it|the|yet|before|until|just)\b|\bnot (?:yet )?(?:as )?an order\b|\bmay not (?:place|give|commit|order)\b"
-                   r"|\b(?:until|before) (?:you have heard|(?:our|the|my) (?:board|boss|cfo|ceo|director|security|legal)|\w+ (?:has|have) (?:signed|approved|agreed|decided|released))\b", re.I)
+_WHO = r"(?:our|the|my) (?:board|boss|cfo|ceo|cto|director|lawyers?|legal|security|finance|management|manager|office)\b[\w ]{0,20}?"
+_WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter|book) (?:(?:anything|any|it|the \w+|just) )?(?:yet|until|before|just yet)\b(?! (?:week|\w+day|the \d|\d|january|february|march|april|may|june|july|august|september|october|november|december))"
+                   r"|\b(?:do not|don'?t) (?:start|order) anything\b|\bnot (?:yet )?(?:as )?an order\b|\bmay not (?:place|give|commit|order)\b"
+                   rf"|\b(?:until|before) (?:you have heard|(?:{_WHO}|\w+ )(?:has|have|is|says|signs|approves|decides|meets|sits|agrees|releases|gives|confirms)\b)", re.I)
+_OPEN = re.compile(r"\b(?:needs?|get|getting|pending|subject to|await\w*|waiting for|once|as soon as|after|if)\b[^.?!\n]{0,45}\b(?:approval|approves?|approved|sign(?:ed|s)?[- ]?off|signature|signed|signs|green light|go-ahead|okays?|releases? the budget|agrees)\b"
+                   r"|\brun (?:it|this|that) (?:past|by)\b|\bask my (?:boss|director|manager|cfo|ceo)\b|\bstill (?:has|have) to\b", re.I)
 _YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us (?:do|start|go|begin|order)|proceed|sign us up|put us down|count us in|(?:we'?ll|we will|i'?ll|i will) (?:take|buy|order)|ready to (?:start|order|go|buy)"
                   r"|(?:want|like|wish|decided|agreed|resolved) to (?:\w+ )?(?:start|order|buy|take|try|proceed|purchase|get|have|do)|want (?:the|this|a|your) pilot|(?:place|enter|arrange|make) (?:the|an|our|one) order|order (?:it|the|a|one|your)"
                   r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|works for (?:us|me)|happy with that|yes)\b", re.I)
 
 
 def who_decides(body: str) -> str | None:
-    """For a mail that sounds like a yes. "else": they say another person has to agree. "wait": they say not to start yet. None: neither."""
+    """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come. None: no sign."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())
-    return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else None
+    return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else None
 
 
 def plain_yes(body: str) -> bool:
@@ -98,13 +104,14 @@ def plain_yes(body: str) -> bool:
 
 
 _NO = re.compile(r"\b(?:no,? thank(?:s| you)|no thx|not interested|not for us|no (?:budget|need)|won't buy|will not (?:buy|sign)|does not help|doesn't help|pass on this|not this time)\b", re.I)
-_CONTACT = re.compile(r"\b(?:stop\w*|quit|mail\w*|e-?mail\w*|writ\w+|wrote|contact\w*|messag\w+|send\w*|list|address|record\w*|data|reach\w*|call\w*|hear\w*|alone|remov\w+|delet\w+|unsubscri\w+|opt\w*|bother\w*|spam|again|any ?more|ever|never|forever|bye|goodbye|leave|off|out|go away|lose|forget|cease|desist)\b", re.I)
+_CONTACT = re.compile(r"\b(?:stop\w*|quit|mail\w*|e-?mail\w*|writ\w+|wrote|contact\w*|messag\w+|send\w*|list|address|record\w*|data|reach\w*|call\w*|hear\w*|alone|remov\w+|delet\w+|unsubscri\w+|opt\w*|bother\w*|spam|again|any ?more|ever|never|forever|bye|goodbye|leave|off|out|go away|lose|forget|cease|desist|follow\w*|touch|approach\w*|chas\w+|ping\w*|bug|pester\w*|file|system)\b", re.I)
 
 
 def only_a_no(body: str) -> bool:
     """A plain refusal that says nothing about writing to them, such as "No thanks." We write no more, but they have not asked to be put on the stop list."""
     text = new_part(body).replace("\u2019", "'")
-    return bool(_NO.search(text)) and not _CONTACT.search(text)
+    asks = re.search(r"\b(?:do not|don't|please no|no more|not to)\b(?! (?:need|have|want (?:it|this|a|the)|think|see|buy|use|work|know))", text, re.I)  # a request to us: then the reading as a stop stands
+    return bool(_NO.search(text)) and not _CONTACT.search(text) and not asks
 
 
 def wants_stop(subject: str, body: str, more_words=()) -> str | None:
@@ -115,7 +122,7 @@ def wants_stop(subject: str, body: str, more_words=()) -> str | None:
     if FIRST_LINE.match(subject) or lines and FIRST_LINE.match(lines[0]):
         return "clear"
     flat = " ".join(text.split())
-    if re.search(r"\b(?:e-?mail|mail|write|writing|message)\b[^.!?]{0,30}\b(?:better|instead|works|fine|enough|prefer\w*)\b|\bprefer\w* (?:e-?)?mails?\b", flat, re.I):
+    if re.search(r"\b(?:e-?mail|mail|write|writing|message)\b[^.!?]{0,30}\b(?:better|instead|works|fine|prefer\w*)\b|\bprefer\w* (?:e-?)?mails?\b", flat, re.I):
         flat = re.sub(r"\b(?:do not|don't|never|stop) call(?:ing)? (?:me|us)\b", " ", flat, flags=re.I)  # no calls, but mail is welcome
     if any(CLEAR.search(t) or AT_START.search(t) for t in (flat, subject)):
         return "clear"
