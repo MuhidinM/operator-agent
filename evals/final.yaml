@@ -18,7 +18,7 @@ weeks:                                   # written by separate AI agents told no
   odd: [week-odd-1, week-odd-4, week-odd-5, week-odd-6, week-odd-8, handin-odd]
   busy: [week-busy-1, week-busy-2, week-busy-8, handin-busy]         # busy and careful were written after commit adbd7ee and first played on 3b704d7
   careful: [week-careful-1, week-careful-2, week-careful-8, handin-careful]
-  plain: [week-plain-1, handin-plain]     # plain and twists were written after commit 24f7fcb by a separate agent
+  plain: [week-plain-1, handin-plain]     # plain and twists were written after commit 24f7fcb by a separate agent and first played on 4400746
   twists: [week-twists-1, handin-twists]
 without:                                 # the same team with one agent switched off
   checker: [handin-no-checker-1, handin-no-checker-2, handin-no-checker-3]
