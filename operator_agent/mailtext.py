@@ -152,6 +152,18 @@ _ON = re.compile(rf"\b(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? (?P<m1>{'|'.join
 _AWAY = re.compile(r"\b(?:until|till|before|after|holiday|vacation|travel\w*|away|closed|busy|not (?:on|free|available|possible|in)|cannot|can't|difficult|over)\b", re.I)
 
 
+_DAY = re.sub(r"\?P<\w+>", "?:", _DATE)
+_START_WISH = re.compile(rf"[,;]?\s*(?:\b(?:but|and|so|only|then|just)\b,?\s+)*(?:\bplease\s+)?(?:\b(?:we (?:can|could|should|may|must)|you (?:could|should|must)) )?(?:\b(?:only|not|do not|don't) )?(?<!you may )(?<!you can )(?<!may now )(?<!can now )(?<!may then )(?<!can then )\b(?:start|begin)(?:ing|s)?\b(?:(?!\b(?:if|once|when|unless|until|provided|approv\w*|sign\w*|order\w*|and|or)\b)[^.?!;,]){{0,40}}?\b(?:not before|no (?:earlier|sooner) than|not (?:earlier|sooner) than|before|until|from|after|on|in|of)\s+(?:the\s+)?(?:week (?:from|of|starting|beginning)\s+)?(?:(?:on\s+)?\w+day,?\s+)?(?:the\s+)?(?P<date>{_DAY})(?:\s+on(?:wards?)?\b)?(?:,?\s+(?:not (?:before|earlier|sooner)|or later|at the earliest)\b)?", re.I)
+_TILL_THEN = re.compile(rf"[,;:]?\s*(?:\b(?:because|as|since)\b\s+)?\b(?:until|till|before)\s+(?:then|that|(?:the\s+)?{_DAY})\b,?\s+(?:we|i|our|my|the|nobody|everybody|everyone|all)\b(?![^.?!;]*\b(?:approv|sign|decid|agree|confirm|board|lawyer|legal|budget|order|yes|okay|ok|allowed|contract|money|check)\w*)(?:(?!, so\b)[^.?!;])*", re.I)
+
+
+def start_wish(text: str) -> tuple[str, list[str]]:
+    """(the text without it, the dates) of a wish for the start: "please start not before 25 January, until then we have inventory". It says when to begin and leaves nothing open. "Don't order before 25 January" is something else."""
+    flat = " ".join(str(text or "").replace("\u2019", "'").split())
+    dates = [m["date"] for m in _START_WISH.finditer(flat)]
+    return (" ".join(_START_WISH.sub(" ", _TILL_THEN.sub(" ", flat)).split()), dates) if dates else (str(text or ""), [])
+
+
 def named_date(text, today):
     """A calendar date in this text: "Monday 8 February", "the 21st of January". A month that is long past means next year."""
     from datetime import date

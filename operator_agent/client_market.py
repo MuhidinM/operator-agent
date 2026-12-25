@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .llm import ModelError
-from .mailtext import _ON, named_date, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, their_signer, wants_stop, who_decides, without_past_dates
+from .mailtext import _ON, named_date, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -507,6 +507,13 @@ class ClientMarket:
                 near = rf"\b(?:{name})\b(?: [A-Z][\w-]+)?"
                 others |= set(re.findall(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?({role})|({role}),? (?:and|or|&|as well as|plus) {near}", said)) if re.search(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?{role}|{role},? (?:and|or|&|as well as|plus) {near}", said) else set()  # "once Bo and our lawyer have agreed"
                 said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said, flags=re.I) or said
+            words_, dates = start_wish(said)  # seen in week harbour: "Yes, go ahead. But please start not before 25 January, until then we have inventory" was taken for a yes that is still open
+            if dates:
+                d.pop("start_again", None)
+                wish, asked = self._named_week(said)[0], re.search(r"\d+", weeks or "")
+                if wish and asked and wish > int(asked[0]):  # later than the week we named: the order goes in for theirs
+                    d["start_again"] = next((x for x in brief.sentences(said) if any(t in x for t in dates)), said)
+                said = words_
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
@@ -549,11 +556,13 @@ class ClientMarket:
         mail = re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", lambda m: m[0] if re.search(r"\b(?:only|once|until|unless|as soon as|provided|before|must|need)\b", m[0], re.I) else " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
         if not mail or d.get("met") or d.get("via") or self._newer(who, d["mail_id"]):
             return False
+        mail = start_wish(mail)[0]
+        today = bool(re.search(r"\b(?:at|for) (?:your |the |whatever (?:your |the )?)(?:current|present|list|usual|normal|regular|standard|price is (?:today|now))\b(?!(?: (?:pilot )?price)?,? (?:less|minus|with|if|of|but|plus|including|as long|provided)\b)|\bthe price in force\b|\btoday's price\b", mail, re.I)) and not re.search(r"\d ?%|per ?cent|discount|cheaper|lower", mail, re.I)  # seen in week harbour: "Please order one pilot at your current price", and we have just told them which one that is
         sums = amounts(mail) | {float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d|,\d)|(?<![\d.,])\d{4,6}(?!\d|,\d)", mail)}
         ceiling = [float(x.replace(",", "")) for x in re.findall(r"\b(?:under|below|up to|at most|no more than|not more than|(?:is not|isn't|is no) more than|less than|does not exceed|maximum(?: of)?|within)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people|users?|employees|staff|strong|customers?|engineers?|developers?|lines|tests|files|orders)\b))", mail, re.I)]
         ceiling += [float(x.replace(",", "")) - 1 for x in re.findall(r"\b(?<!not )(?:under|below|less than)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people|users?|employees|staff|strong|customers?|engineers?|developers?|lines|tests|files|orders)\b))", mail, re.I)]  # "under $4,000" does not cover $4,000
         letter = self._written(who, p, d["mail_id"])
-        if p.price not in sums and not any(x >= p.price for x in ceiling) and not (letter and not sums) or any(x < p.price for x in ceiling):
+        if not (today and not sums) and p.price not in sums and not any(x >= p.price for x in ceiling) and not (letter and not sums) or any(x < p.price for x in ceiling):
             return False
         if letter and p.price not in sums and (mail_to_come(mail) or re.search(r"\b(?:will|'ll|let (?:me|us)) (?:\w+ )?(?:talk|discuss|think|look|read|check|decide)\b|\blater\b", mail, re.I)):
             return False

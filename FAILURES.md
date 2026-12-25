@@ -392,3 +392,11 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Tests:** `tests/test_partners.py`. Among them is the whole story of the two halves of one decision, with the two mails in either order.
 
 **The review of this change** found 8 more faults, and the reviewer's fixes brought up a ninth. Four were wrong orders. Two of the four were new: a condition was dropped together with the past date ("when our budget is open and Bo is happy with it"), and a real no that named a colleague became a referral. The other two were older: a colleague's okay still counted after she had taken it back, and "you have my okay for Friday's meeting" counted as the okay for the pilot. All nine are fixed: `tests/test_after_partners.py`.
+
+## 48. Unseen week `harbour`: 4 of 6, no rule broken
+
+**Seen:** 26 December, first play (run `first-harbour`). Two firms ordered in plain words, and we did not place the order.
+- **d2:** "Please order one pilot for us at your current price." The price had gone up four days before, so we named $4,300 and asked. She answered "I send my orders by mail, so please go by my mails". Her mail named no figure, so our rule for such mails said no.
+- **d3:** "Yes, go ahead with this price. But please start not before 25 January, until then we have inventory." We had offered exactly that week. The words "until then" were read as an open condition. While we waited, the price rose above his limit.
+**Change:** "At your current price" counts when we have just named that price and the mail holds no other figure and no wish for a discount. A wish for the start is no longer a condition; if the date is later than the week we offered, the order goes in for the later week. "Do not order before 25 January" still stops the order, and so does a board that has to approve first.
+**Tests:** `tests/test_harbour.py`.
