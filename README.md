@@ -26,6 +26,8 @@ With real models (free): copy `.env.example` to `.env`, add a key from build.nvi
 python scripts/run_market.py my-run --env .env
 ```
 
+The free service refuses about half of the calls when it is busy. `.env.example` names an optional paid stand-in: one simulated week cost us less than one cent.
+
 All 32 companies take five to ten minutes. `runs/my-run/` then holds the score, every mail, every decision and every model call.
 
 ## Where to look

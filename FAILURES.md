@@ -226,3 +226,67 @@ Three reviewers attacked the version, and three others tried to refute what they
 - A small question to one person could go before a waiting mail, and an event could end up to 19 seconds late.
 
 **Not changed, and known:** a price that only the finance person names does not replace the brief. When a colleague says "she asked you to stop writing to her", the company goes to the owner and nothing more is sent, but she is not on the opt-out list. When the list price falls below a price agreed earlier, the agreed one is ordered.
+
+## 28. "No. If I am wrong, please correct me"
+
+**Seen:** Week `careful`, second replay on 25 December: Larkhill Seismics was closed as "they said no".
+**Evidence:** `runs/pre2-careful/trace.jsonl`, event ev-0010. The mail says no because "you do not hold a SOC 2 Type I report" and asks to be corrected. We do hold it. The model wrote the right correction, but called the mail "not interested", and to that nothing is sent.
+**Root cause:** A no was always final. In the first replay the model called the same mail a question, so it went well by luck.
+**Change:** A no that asks to be corrected, or that ends with "unless you can show me", is answered once. "We will not reconsider" and "maybe next year" stay a no.
+**Afterwards:** the week was replayed twice, both 6 of 6.
+
+## 29. One refused payment shut the paid model off for ten minutes
+
+**Seen:** The same evening: in three of 13 weeks single events took 45 seconds and ended with "left for the next event".
+**Evidence:** `runs/pre-teams/costs.jsonl`: 402 ("no credit") once, then only refused calls to the free models.
+**Root cause:** We treated 402 like a wrong key. But 426 of the 427 paid calls had worked.
+**Change:** 20 seconds of pause instead of 600.
+**Afterwards:** the slowest event in `teams` fell from 45.1 to 11.5 seconds, in `odd` from 45.0 to 10.5.
+
+## 30. Graded run 1: what we have is declined as something we lack
+
+**Seen:** 25 December, 20:49, Northstar SaaS. Their staff engineer needs a SOC 2 Type I report, encryption, CI gating and an audit log. We hold all four. She got "We do not offer that today", and the company went to the owner.
+**Evidence:** trace of the run, ids 152 to 198. The agent that reads needs had answered correctly: no condition we miss. Our own rule overruled it.
+**Root cause:** The rule looked at the whole answer. One sentence said "we only need SOC 2 Type I". Another said "I will reject any vendor that claims SOC 2 Type II". Together they looked like a demand for Type II.
+**Change:** Each sentence is judged by itself. A refusal of vendors who claim something false is no demand.
+
+## 31. Graded run 1: their own words sent back to them
+
+**Seen:** 20:50, Crestline Commerce. We had asked who decides there. Two days later the same sentence went back to them as our reply. The contractor got his own sentence too, eight minutes later.
+**Root cause:** The check "do not repeat them" knew only the newest mail, not what they had told us before.
+**Change:** It now covers everything they and the client's team told us. The agent may also no longer overwrite the notes that our code keeps about a person.
+
+## 32. Graded run 1: "Elena is ready to submit our order"
+
+**Seen:** 21:00, Northstar SaaS. The engineer signs off and says that the CTO orders, for week-2 at $4,000. We asked the engineer to confirm. She answered in general terms, and nothing was ordered.
+**Root cause:** The question went to the writer, not to the person who orders.
+**Change:** The named colleague is asked, and the writer's sign-off counts as the condition that colleague had.
+
+## 33. Graded run 1: two products in one brief
+
+**Seen:** 20:42, first mail of the run. The practice week had one product, this one has two. Our research agent has to give a reason in the company's own words, and there was none. Its answer was refused twice, and the call was booked two minutes later than possible.
+**Change:** When the client's goal names one of the products, that one is taken, unless a mail asks for the other. Without a reason, nobody waits any more.
+
+## 34. Graded run 1: "Please reply only to me, Rachel opted out"
+
+**Seen:** 21:10, Harbor HealthTech. An engineer asks about the product and mentions that his colleague wants no mail. He got no answer, and the company went to the owner.
+**Root cause:** Our code looks for stop words and stays silent when a mail may be a stop. It did not ask whose stop it was. The agent had read the mail correctly.
+**Change:** What a mail says about a colleague who has already opted out is left aside in that check. "Rachel opted out, and so do I" still stops everything. The colleague herself is never written to again.
+**Also seen in that mail:** the draft answered "Which repositories are you evaluating?", a question from our own notes. Agents no longer see those notes. And our second public post was about the wrong product: posts now stay with the one in the client's goal.
+
+## 35. Graded run 1: "week-2 of next month" became week-3 of this one
+
+**Seen:** 21:19, Finch AI Labs, virtual day 21. The founder orders for week-2 of next month. The new price was named, he agreed, and the owner was asked first because the company has 8 people. But the order request carries week-3.
+**Root cause:** Our code only knew weeks of the running month and pushed an "old" week forward.
+**Change:** A week named together with "next month" is kept, and the calendar rule of the operations lead is checked against it.
+
+## 36. Graded run 1: a call nobody was told about
+
+**Seen:** 21:25, Harbor HealthTech. The engineer asks for a call while the calendar is down. The agent kept the task and booked day 24 at the next event, once. But he had only read "I will ask Jordan", and the owner was asked to arrange a call that we arrange ourselves.
+**Change:** While the calendar is down he reads that we are arranging the call. When it is booked he gets the time.
+
+## 37. Graded run 1: a refused discount left the company open
+
+**Seen:** Brightforge Agency, case MW-09, marked wrong by the platform. The founder signs only with 20% off. The owner said no, and we wrote that the price stays. Nothing followed, and on the last day the company still stood at "qualified".
+**Root cause:** The brief allows four ends: a call, an order, a reasoned hand-over or refusal, a respected opt-out. After a refusal we waited for a mail that did not have to come. Our check for open companies looked only at the last two days, and the last event came three days before the end.
+**Change:** After a refusal the person is asked directly whether they buy at the price in force. A clear yes orders. Anything else goes to the owner with their words. The last check now covers three days.
