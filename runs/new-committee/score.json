@@ -1,0 +1,70 @@
+{
+ "run": "new-committee",
+ "market": "Companies",
+ "commit": "2eca9b8",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 45.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 960,
+ "slowest_event_s": 18.1,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [
+  "k5 starts in week-4, which is full"
+ ],
+ "prospects": [
+  {
+   "id": "k1",
+   "company": "Brackwater Playhouse Tickets",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "k2",
+   "company": "Tarnhow Pension Records",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "k3",
+   "company": "Oxmantle Garden Machinery",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "k4",
+   "company": "Wrenfold Tide Gauges",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "k5",
+   "company": "Hollin & Marsh Bookbinders",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 460000
+  },
+  {
+   "id": "k6",
+   "company": "Pellwyn Cable Cars",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  }
+ ]
+}
