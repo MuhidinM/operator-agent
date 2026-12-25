@@ -194,3 +194,19 @@ def test_what_they_need_is_judged_sentence_by_sentence(rig, go, answer, declined
     go(play(r, (2, "tick", {"day": 2})))
     said = [m for m in r.market.talk if m["kind"] == "asked directly" and answer[:20] in str(m)]
     assert said and any("do not offer that today" in m["text"] for m in r.market.sent if m["to"] == "q3_sec") == declined
+
+
+def test_what_they_told_us_does_not_go_back_to_them(rig, go):
+    """Graded run 1: the answer to our own question came back to the same person as our reply."""
+    told = "Kai and I own vendor evaluation here. External contractors have no authority to approve deals."
+
+    class Parrot(M):
+        def conversation(self, u):
+            again = "do not send it back" in u
+            return {"claims": [], "wanted_price": None, "ask_owner": None, "promises": [], "intent": "question", "reply": "You can see the evidence for one change first." if again else told,
+                    "facts": [{"key": "in their words", "text": "something else"}]}
+    r = rig(kind=Companies, llm=Parrot(), data=quiet(q3_cto={"asks": told}))
+    go(play(r, (2, M_, mail("q3_cto", "We are looking at this for the first quarter."))))
+    sent = [m["text"] for m in r.market.sent if m["to"] == "q3_cto"]
+    assert any("evidence for one change" in x for x in sent) and not any("vendor evaluation here" in x and "You told us" not in x for x in sent)
+    assert told[:30] in next(m["text"] for m in r.store.recall("r1", "person", "q3_cto") if m["key"] == "in their words")

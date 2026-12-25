@@ -28,6 +28,7 @@ YES = {"approved", "approve", "yes", "accepted", "accept", "granted", "ok", "all
 NO = {"rejected", "reject", "no", "denied", "deny", "declined", "decline", "refused", "disapproved", "not approved", "false"}
 HOLDS = re.compile(r"\bwithout my (?:signature|approval|sign-?off|ok(?:ay)?)\b|\b(?:before|until) i (?:have |'ve )?(?:sign|approve|agree)d?\b|\bi (?:have not|haven't) (?:yet )?(?:signed|approved|agreed)\b", re.I)
 OPEN_NO = re.compile(r"\bif (?:i am|i'm|we are|we're) (?:wrong|mistaken)\b|\b(?:please|do) correct me\b|\bprove (?:me|us) wrong\b|\b(?:i|we)(?: will| would|'ll|'d)(?: (?!not|never)\w+)? (?:think again|reconsider|look again|change (?:my|our) minds?)\b|\bunless you (?:can (?:show|prove)|hold|do have)\b", re.I)
+OUR_KEYS = re.compile(r"in their words|also said|may not buy alone|second approval|cannot meet|about the price|would also pay|outside|stop$", re.I)  # written by code only: an agent's note may not replace them
 CLOSED = {"won", "lost", "no_fit", "opted_out", "with_owner"}
 
 
@@ -930,6 +931,8 @@ class Operator(ClientMarket):
                 raise ValueError("they did not ask us to stop, so do not say that we will not write again")
             if self.world.on and (back := next((x for m in unread or [me] if (x := echoes(text, m["body"]))), None)):
                 raise ValueError(f"'{back[:150]}' is their own sentence; answer it, do not repeat it")
+            if self.world.on and (back := next((x for t in heard if (x := echoes(text, t))), None)):  # graded run 1: "Kwame and I own vendor evaluation" went back to the person who had told us so
+                raise ValueError(f"'{back[:150]}' was said to us, by them or by the client's own team; do not send it back. Answer their newest mail in your own words")
             name = str(s.contact(r, who)["name"] or "").split()
             if self.world.on and name and re.search(rf"\b{re.escape(name[0])}\b", re.sub(rf",\s*{re.escape(name[0])}\b(?=\s*(?:[,.!?\n]|$))|\b(?:hello|hi|hey|dear|good (?:morning|day|afternoon|evening)|thank you|thanks|yes|no|sorry),? {re.escape(name[0])}\b", "", text, flags=re.I)):
                 raise ValueError(f"the mail goes to {name[0]}: write 'you', and no notes for ourselves")
@@ -939,6 +942,7 @@ class Operator(ClientMarket):
                 raise ValueError(wrong(bad))
             if (n := wanted_price(text, p.price)) and re.search(rf"(?<!\d){n:g}(?!\d)", new_part(me["body"]).replace(",", "")):
                 raise ValueError(wrong([f"{n:g} is the number they named"]))
+        heard = [re.split(r"\b(?:They said|Answer): ", m["text"], maxsplit=1)[-1] for m in [*s.recall(r, "person", who), *s.recall(r, "business", "team")] if m["source"] != "public profile"]
         their = "\n---\n".join(f"{m['subject']}\n{m['body']}" for m in unread or [me])[-2500:]
         try:
             v = await self.agents.run("conversation", f"reply/{mail}", ev, self.end, contact=who, product=p.id, check=fits)
@@ -1058,7 +1062,7 @@ class Operator(ClientMarket):
             for m in unread:
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, m["mail_id"])
             for f in v["facts"] if isinstance(v["facts"], list) else []:
-                if isinstance(f, dict) and f.get("key") and f.get("text"):
+                if isinstance(f, dict) and f.get("key") and f.get("text") and not (self.world.on and OUR_KEYS.match(str(f["key"]).strip())):
                     s.remember(r, "person", who, str(f["key"]), str(f["text"]), mail, self._now())
             taken_back = intent in ("stop", "not_interested") and self._ordered(who)  # the order is in and cannot be called back from here: a person has to settle it
             if taken_back:
