@@ -1,6 +1,7 @@
 """The way into Sim Hours without a public address: we connect out, ask for the next item, do it and send the answer back.
 
-python -m operator_agent.relay --env .env      needs RELAY_URL, RELAY_KEY and NVIDIA_API_KEY in that file
+python -m operator_agent.relay --save-key      first time: copy the relay key on the Sim Hours page, then run this. It keeps the key in .env, unseen
+python -m operator_agent.relay                 needs RELAY_KEY and NVIDIA_API_KEY in .env or in another file named with --env
 
 Items are done side by side, so a stop is answered while an event is still being worked on. The same item may come twice; the front
 gives a repeated call its first answer, so nothing is done twice. Every item is kept in state/<name>-inbox.jsonl, without the market's key.
@@ -11,7 +12,9 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import socket
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -31,10 +34,16 @@ def hide(v):
     return [hide(x) for x in v] if isinstance(v, list) else v
 
 
-def left(deadline) -> float | None:
-    """Seconds until an item's deadline; None when it is not given or makes no sense (our clock may be wrong)."""
+def left(item) -> float | None:
+    """Seconds until an item's deadline: a time as text, in seconds or in milliseconds, or a number of seconds after it was sent.
+    None when it is not given or makes no sense (our clock may be wrong)."""
+    d = item.get("deadline")
     try:
-        t = float(deadline) if isinstance(deadline, (int, float)) else datetime.fromisoformat(str(deadline).replace("Z", "+00:00")).timestamp()
+        if isinstance(d, (int, float)):
+            sent = item.get("sent_wall_ms")
+            t = d / 1000 if d > 1e11 else d if d > 1e8 else (sent / 1000 if isinstance(sent, (int, float)) else time.time()) + d
+        else:
+            t = datetime.fromisoformat(str(d).replace("Z", "+00:00")).timestamp()
     except ValueError:
         return None
     s = t - time.time()
@@ -126,7 +135,7 @@ class Relay:
         if kind == "probe":
             return {"output": {"status": 200, "body": await self.front.call("describe", {})}}
         name = name or "describe"
-        rest = left(item.get("deadline"))
+        rest = left(item)
         rest = max(rest - 13, 3) if rest else None  # models stop here; the last market call may take 9 s more, and the answer has to travel
         for again in (True, False):
             try:
@@ -154,9 +163,21 @@ class Relay:
                 await asyncio.sleep(pause)
 
 
-def settings(path) -> dict:
+def save_key():
+    """From the clipboard into .env, never on the screen."""
+    text = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"], capture_output=True, text=True).stdout
+    key = re.search(r"swrelay\.v1\.[A-Za-z0-9._~+/=-]+", text or "")
+    if not key:
+        sys.exit("No relay key on the clipboard. Copy the key that starts with swrelay.v1. on the Sim Hours page, then run this again.")
+    f = ROOT / ".env"
+    lines = [l for l in (f.read_text(encoding="utf-8").splitlines() if f.exists() else []) if not l.startswith("RELAY_KEY=")]
+    f.write_text("\n".join([*lines, f"RELAY_KEY={key.group(0)}"]) + "\n", encoding="utf-8")
+    print("relay key saved in .env (that file is not part of the repository)")
+
+
+def settings(*paths) -> dict:
     out = dict(os.environ)
-    if path:
+    for path in [p for p in paths if p and Path(p).exists()]:
         for l in Path(path).read_text(encoding="utf-8").splitlines():
             if "=" in l and not l.lstrip().startswith("#"):
                 k, v = l.split("=", 1)
@@ -172,10 +193,13 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--env")
     ap.add_argument("--name", default="sim")
+    ap.add_argument("--save-key", action="store_true")
     a = ap.parse_args()
-    s = settings(a.env)
-    if missing := [k for k in ("RELAY_URL", "RELAY_KEY", "NVIDIA_API_KEY") if not s.get(k)]:
-        sys.exit(f"missing in {a.env or 'the environment'}: {', '.join(missing)}")
+    if a.save_key:
+        save_key()
+    s = {"RELAY_URL": "https://simhours.10academy.org/api/mcp/relay"} | settings(ROOT / ".env", a.env)
+    if missing := [k for k in ("RELAY_KEY", "NVIDIA_API_KEY") if not s.get(k)]:
+        sys.exit(f"missing: {', '.join(missing)}")
     os.environ["NVIDIA_API_KEY"] = s["NVIDIA_API_KEY"]
     only = socket.socket()
     try:

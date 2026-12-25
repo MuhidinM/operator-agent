@@ -184,6 +184,39 @@ def test_a_late_item_is_answered_before_its_deadline(linked):
     run(f, relay)
 
 
+@pytest.mark.parametrize("fake", ["https://contract-check.invalid/mcp", "http://127.0.0.1:9/mcp", "synthetic://world", ""])
+def test_the_contract_check_with_a_market_that_does_not_exist(linked, fake):
+    """Check contract calls every tool, twice, with an invented market address."""
+    h = Hours()
+    r, relay = linked(h)
+    r.front.transport = None  # the real network, where that address leads nowhere
+
+    async def f():
+        world = START["world"] | {"mcp_url": fake}
+        first = await h.call("start_session", START | {"world": world})
+        assert first["output"] == (await h.call("start_session", START | {"world": world}))["output"]
+        for e in (tick(), mail(1, "Hello, what does it cost?", "p01")):
+            t = time.time()
+            a = (await h.call("deliver", e))["output"]
+            assert a["event_id"] == e["event_id"] and a["status"] in ("handled", "deferred", "ignored", "accepted") and time.time() - t < 30
+            assert a == (await h.call("deliver", e))["output"]
+        assert (await h.call("status", {}))["output"]["state"] in ("working", "idle")
+        stop = {"stop_id": "s", "reason": "check", "virtual_now": DAY.format(4)}
+        assert (await h.call("stop", stop))["output"] == (await h.call("stop", stop))["output"]
+        await h.call("start_session", START | {"run_id": "r2"})  # and a real run can open afterwards
+        assert r.front.current() == "r2" and (await h.call("status", {}))["output"]["state"] == "idle"
+    run(f, relay)
+
+
+def test_deadlines_in_every_form():
+    from operator_agent.relay import left
+    now = time.time()
+    for item in ({"deadline": now + 50}, {"deadline": (now + 50) * 1000}, {"deadline": 60, "sent_wall_ms": (now - 10) * 1000},
+                 {"deadline": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + 50))}):
+        assert 48 < left(item) < 51
+    assert left({}) is None and left({"deadline": now - 5}) is None and left({"deadline": "soon"}) is None
+
+
 def test_the_log_keeps_the_payload_and_not_the_key(linked, tmp_path):
     h = Hours()
     r, relay = linked(h)
