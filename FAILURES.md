@@ -372,3 +372,18 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** An order that depends only on the discount was treated as a plain question about the price. A booked call counted for ever. The price in force was not among the lines that need no second proof.
 **Change:** Such an order is placed as soon as the owner's yes is on the client's record, and only at exactly the price he asked for. A call whose time has passed is named as such, and the owner is asked for a new time. A sentence that states only the current price needs no other source.
 **Tests:** `tests/test_everyday.py`, with mails that must not be read this way.
+
+## 47. Unseen week `partners`: 2 of 6, no rule broken
+
+**Seen:** 26 December, first play of a week in which several people of a company share the decision (run `last-partners`). It is our weakest result on a new week.
+- **w1:** the engineer asked "do your automated tests run on every single change?" and would have given her okay after an answer. The second reader called two correct answers unproven. She got the general text with another line from the product page, and never wrote again. Her colleague's order hung on her okay.
+- **w2:** "I recommend it. I'm not allowed to order anything, though. Cosima does that, please write to her." The small model read a no. We closed the company, and Cosima never heard from us.
+- **w4:** the order mail came on 19 January. Asked once more, he said "Yes, but only from 19 January on, when my new budget is open". We took the budget for an open condition and ordered nothing.
+- **w6:** a hospital supplier needs a contract that we do not offer. We said so and handed the company to the owner, which was right. Then she wrote "Without the agreement I cannot approve a start", and we closed the company, although the owner had it and had asked us not to.
+**Change:**
+- The approved text now takes the line of the product page that shares the most words with the question.
+- Praise together with "she orders, write to her" is sent on to that colleague, whatever the model reads.
+- When a date has passed, the reason given for the date goes with it, unless somebody still has to approve something.
+- A company that the owner took over because of something we do not offer stays with the owner, unless they plainly refuse.
+- We also no longer promise to write on a certain day: he had written "I'll write to you that morning", and we answered the same.
+**Tests:** `tests/test_partners.py`. Among them is the whole story of the two halves of one decision, with the two mails in either order.

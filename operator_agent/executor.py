@@ -113,6 +113,10 @@ ABOUT_BOOKING = re.compile(r"\b(?:book|schedul|arrang|set(?:ting)? up|available|
 OWN_ORDER = re.compile(r"\bi (?:hereby )?(?:approve|accept) (?:the )?(?:\$|price\b|pilot\b|order\b|purchase\b)|\bplease (?:\w+ )?(?:order|go ahead|proceed|place|start|book the pilot)\b|\b(?:i|we)(?:'d| would)? (?:\w+ ){0,3}(?:order|go ahead|buy)\b|^\W*(?:yes,? )?(?:go ahead|let us (?:start|order)|let's (?:start|order))\b", re.I)
 NOT_MINE = re.compile(r"\b(?:not|n't) (?:up to me|for me to (?:say|decide|order|sign|approve))\b|\b(?:places|gives|signs|makes) the (?:orders?|decisions?)\b|\bplease ask (?:her|him|them)\b|\b(?:not|n't) (?:\w+ ){0,2}(?:mine|my (?:decision|call|order|place|job))\b|\b(?:some(?:one|body) else|my (?:boss|colleague|manager)) (?:has to|must|will|orders|decides|signs)\b|\bi (?:do not|don't|cannot|can't) (?:order|sign|buy|approve|decide)\b|\b(?:he|she|they|(?-i:[A-Z])\w+) (?:handles?|deals? with|looks? after|chooses?) (?:all )?(?:the |our )?(?:suppliers?|vendors?|contracts?|purchases)\b|\b(?:does|handles|makes) (?:all )?(?:the |our )?(?:ordering|buying|purchasing)\b|\b(?-i:[A-Z])\w+ (?:signs|orders|buys) (?:for (?:that|this|it|us|what)|that|here)\b|\b(?:that|this|it) needs (?-i:[A-Z])\w+\b(?!')", re.I)
 WRITER_OPEN = re.compile(r"\b(?:still (?:open|pending|have|need|reviewing|checking|waiting|missing)|not (?:yet |quite )?(?:finished|done|complete|closed)|unfinished|outstanding|pending|(?:have|has) (?:yet )?to (?:finish|complete|check|review|look)|need to (?:finish|complete|check|review))\b|\b(?:review|check|audit)\b[^.?!]{0,20}\bis (?:still )?open\b", re.I)
+REFERS = re.compile(r"\b(?:please |just |better |you (?:should|could|can) )?(?:write|talk|speak|turn|go|reach out|get in touch|send it)(?: \w+){0,2}? (?:to|with) (?:her|him|them|(?-i:[A-Z])\w+)\b|\b(?:contact|ask|mail|e-?mail) (?:her|him|them|(?-i:[A-Z])\w+)\b", re.I)
+LIKES = re.compile(r"\b(?:recommend(?:ed)?|what we (?:are missing|need|want)|(?:would|'d) (?:take|like|love|buy) (?:it|this|your|to)|(?:looks?|sounds?|is) (?:good|great|useful|right|interesting)|in favou?r|supports? (?:it|this))\b", re.I)
+PLAIN_NO = re.compile(r"\b(?:not interested|no interest|not for us|no,? thank(?:s| you)|no need|not (?:recommend|need|useful|convinced)|n't (?:recommend|need|like|think)|against it|will not (?:buy|order|need))\b", re.I)
+WRITES_THEN = re.compile(r"\b(?:i|we)(?:'ll| will| shall) (?:\w+ )?(?:write|contact|reach out|come back|get back|follow up|check in|be in touch|mail|e-?mail|message|remind)\b[^.?!]{0,60}\b(?:on (?:\w+day|the \d|\d)|that (?:morning|day|week|afternoon)|tomorrow|next (?:week|month|\w+day)|by \w+day|in (?:a few|a couple of|\w+) (?:days|weeks)|the (?:next|same) (?:day|morning))\b", re.I)
 NOT_YET = re.compile(r"\b(?:not|before|until|if|unless|once|after|maybe|later)\b|n't\b", re.I)
 TALK = re.compile(r"\b(call|meet(?! (?:that|this|your|it|the|these|those)\b)|meeting|demo|talk|chat|speak|discuss|calendar|slot|zoom|phone|(?:give me|give us) a ring)\b", re.I)
 
@@ -486,7 +490,9 @@ class Operator(ClientMarket):
         mail = (self.store.one("select body from mails where run_id=? and contact=? and direction<>'out' order by seq desc", self.run_id, who) or {"body": ""})["body"]
         if self.world.on and not asks(mail) and "noted" in p.templates:
             return self._fill("noted", who, p)  # they told us something and asked nothing: no promise to look anything up
-        text = self._fill("safe_reply", who, p)
+        stems = lambda t: {x[:5] for x in re.findall(r"[a-z][a-z0-9]{2,}", str(t).lower())}
+        fits = [len((stems(c.text) - set().union(*(stems(o.text) for o in p.claims if o is not c))) & stems(new_part(mail))) for c in p.claims]  # words that only this claim has
+        text = self._fill("safe_reply", who, p, **({"proof": p.claims[fits.index(max(fits))].text} if self.world.on and fits and max(fits) else {}))  # seen in week partners: "do your tests run on every change?" got the line about the log
         if self.world.on:  # this text says that we check with the owner: so the owner has to read it
             self.store.add_work(self.run_id, f"tell/safe/{who}/{ev}", "tell", who, ev, {"text": f"They asked something I could not answer with certainty: {' '.join(new_part(mail).split())[:500]}"}, 4)
         if not self.store.one("select 1 from mails where run_id=? and contact=? and direction='out' and body=?", self.run_id, who, text):
@@ -991,6 +997,8 @@ class Operator(ClientMarket):
             sir = r"(?:(?:dr|prof|professor|mr|mrs|ms|mx|miss|herr|frau)\b\.? ?)*"
             if self.world.on and name and re.search(rf"\b{re.escape(name[0])}\b", re.sub(rf",\s*{sir}{re.escape(name[0])}\b(?=\s*(?:[,.!?\n]|$))|\b(?:hello|hi|hey|dear|good (?:morning|day|afternoon|evening)|thank you|thanks|yes|no|sorry),? {sir}{re.escape(name[0])}\b", "", text, flags=re.I)):
                 raise ValueError(f"the mail goes to {name[0]}: write 'you', and no notes for ourselves")
+            if self.world.on and (m := WRITES_THEN.search(text.replace("\u2019", "'"))):  # seen in week partners: "I'll write to you that morning", he wrote, and we said the same
+                raise ValueError(f"'{m[0]}': we keep no such dates, so do not promise to write at a certain time")
             if ids := [c for c in known if re.search(rf"\b{c}\b", text)]:
                 raise ValueError(f"do not write the ids {sorted(ids)} in the reply; say it in words")
             if bad := text_problems(text, self._product(who)):
@@ -1036,6 +1044,11 @@ class Operator(ClientMarket):
         if self.world.on and intent == "accept" and not self._ordered(who) and any(binding(new_part(me["body"]), x.text, p) for x in p.limits):
             self.note(ev, "order_with_unmet_need", who, their[:300])  # "Go ahead. We need a HIPAA BAA with it."
             intent, body, v["claims"], v["ask_owner"], v["wanted_price"], approved = "impossible", "Thank you. You need something that we do not offer today, so I have not ordered anything.", [], None, None, True
+        plainly = " ".join(new_part(me["body"]).replace("\u2019", "'").split())
+        no_words = REFUSED.search(plainly) or PLAIN_NO.search(plainly)
+        if self.world.on and intent == "not_interested" and not maybe_stop and not no_words and (their_signer(plainly) or not_mine(plainly)) and any(re.search(rx, plainly) for _, rx in self._mates(who)) and (LIKES.search(plainly) or REFERS.search(plainly)):
+            self.note(ev, "sent_to_a_colleague", who, their[:300])  # seen in week partners: "I recommend it. I'm not allowed to order. Cosima does that, please write to her" was read as a no
+            intent, body, v["claims"], v["ask_owner"] = "accept", "", [], None
         decides = who_decides(me["body"]) if self.world.on else None
         if self.world.on and intent == "accept" and decides in (None, "hedge"):  # what we already know about this person counts too
             facts = [str(f.get("text")) for f in v["facts"] if isinstance(f, dict)] if isinstance(v["facts"], list) else []
@@ -1179,6 +1192,8 @@ class Operator(ClientMarket):
                 s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": (booked if state == "done" else "") + answer, "ask_first": ask_first, "doubt": decides}, 3)
             elif self.world.on and intent in ("question", "unclear") and self._is_settled(me["body"]):
                 self._condition_met(who, mail, ev)
+            elif self.world.on and intent == "not_interested" and not taken_back and not no_words and self._unmet(who) and s.contact(r, who)["stage"] == "with_owner":  # seen in week partners: "Without the agreement I cannot approve a start. If the person who decides sees a way, they may write to me"
+                s.add_work(r, f"tell/still/{mail}", "tell", who, ev, {"text": f"You have this company already, because of something we do not offer. Now they write: {plainly[:400]}"}, 4)
             elif intent == "not_interested" and not taken_back:
                 self._stage(who, "talking" if self._no_say(who) else "lost", ev, "they said no")
             elif s.contact(r, who)["stage"] in ("new", "contacted", "lost", "no_fit"):

@@ -128,6 +128,9 @@ _DATE = rf"(?:(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? (?P<m1>{'|'.join(_MONTHS
 _FROM = re.compile(rf"\b(?P<how>from|after|since|as of|starting|until|till|before)\s+(?:the\s+)?{_DATE}(?:\s+on(?:wards?)?\b)?,?\s*", re.I)
 
 
+_PAST = re.compile(rf"[,;]?\s*(?:\bbut\s+)?(?:\bonly\s+)?{_FROM.pattern}(?:(?:when|because|as|since|which is when)\s+(?:my|our|the)\s+(?![^.?!,;]*\b(?:approv|sign|confirm|agree|if)\w*)(?:\w+\s+){{0,3}}?(?:budget|year|quarter)\b[^.?!,;]*)?", re.I)  # with the reason for the date: "from 19 January on, when my new budget is open"
+
+
 def without_past_dates(answer: str, today, week: int) -> str:
     """"From 21 January on, yes. Before that date I am not ordering anything." On 21 January that is a plain yes. Nothing is changed while one of the dates is still to come."""
     found = list(_FROM.finditer(answer))
@@ -141,7 +144,7 @@ def without_past_dates(answer: str, today, week: int) -> str:
     if not found or not all(over(m) for m in found):
         return answer
     keep = [x for x in re.split(r"(?<=[.!?])\s+", answer) if not re.search(rf"\b(?:until|till|before)\s+(?:the\s+)?{_DATE}|\b(?:before (?:that|this|the) (?:date|day)|before then|until then)\b", x, re.I)]
-    return _FROM.sub("", " ".join(keep)).strip() or answer
+    return _PAST.sub(" ", " ".join(keep)).strip() or answer
 
 
 _DAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
