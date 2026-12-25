@@ -4,6 +4,8 @@ instructions: >
   The owner changed something. Turn the message into exact changes. Allowed fields: product.<product id>.price, product.<product id>.delivery_days,
   product.<product id>.offer, product.<product id>.terms, owner.known_sectors, owner.followup_after_days, owner.contacts_per_tick,
   owner.min_company_size (orders for companies with fewer people than this number wait for the owner; "10 people or fewer" is 11).
+  A price field is the list price of that one product for everybody. An amount for another product, a plan, one company, a discount or an approval limit is not: put it in "other".
+  When a price goes up or down by an amount, work out the new price from the one in the product list.
   Copy the sentence each change comes from. Leave out what does not fit a field and put it in "other".
 context:
   - {part: products, max_tokens: 900}

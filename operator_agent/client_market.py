@@ -23,12 +23,12 @@ TEAM_QUESTIONS = [(r"owner|ceo", "Before I write to anyone: what must I always h
 WEEK = re.compile(r"\bweek[\s-]?(\d{1,2})\b", re.I)
 
 
-MUST = re.compile(r"\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
+MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|policy)\b|\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
 
 
 def hard_condition(words, answer, limit) -> bool:
     """Do they say it as a must, and is it about the thing we do not have? Both have to stand in the sentence the words come from."""
-    stems = lambda t: {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo"}
+    stems = lambda t: {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo", "type", "NOT", "NOTE"} | set(re.findall(r"\b[A-Z]{3,}\b|\d+(?:\.\d+)+", t)) - {"NOT", "NOTE", "CLAIM"}
     said = [s for s in re.split(r"(?<=[.!?])\s+", answer) if quoted(words, s)] or [answer]
     return any(MUST.search(s) and stems(s) & stems(limit) for s in said)
 
@@ -101,6 +101,12 @@ class ClientMarket:
         if c.get("product") and not pid:  # it is about something we do not sell here: our price stays
             self.note(event_id, "other_product", None, f"about {c['product']}, which we do not sell in this run; no price changed: {words[:300]}")
             return True
+        named = next((n for n in self._companies() if n.lower() in words.lower()), None)
+        if named and (c["from_words"] or c["unread"]):  # a price for one company is never everybody's price
+            c |= {"price_cents": None, "unread": False}
+            self.note(event_id, "one_company", None, f"about {named} only; the list price stays as it is. A lower price for them needs a decision on their request: {words[:300]}")
+            if c.get("min_company_size") is None:
+                return True
         if c.get("price_cents") and pid:
             self._apply(event_id, at, f"product.{pid}.price", c["price_cents"] / 100, "price")
         if c.get("min_company_size") is not None:
@@ -113,6 +119,9 @@ class ClientMarket:
             self.store.add_work(self.run_id, f"policy/{event_id}", "policy", None, event_id, {"product": pid or next(iter(ps))}, 1)  # after the reading, so both values go in once
             return True
         return False
+
+    def _companies(self) -> set[str]:
+        return {str(n) for x in self.store.q("select body from contacts where run_id=?", self.run_id) if (n := json.loads(x["body"] or "{}").get("company")) and len(str(n)) > 3}
 
     async def _do_policy(self, w, d):
         p, o = self.registry.products(self.run_id)[d["product"]], self.registry.owner(self.run_id)
@@ -198,17 +207,18 @@ class ClientMarket:
         """Did their answer hold a condition the client says it cannot meet? Then we say so and the owner hears it, before anyone sells anything there."""
         s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
         v, limits = await self._read_need(w["key"], ev, who, d["answer"]), {x.id: x.text for x in p.limits}
-        if d["maybe_stop"] and v["stop"] is True:
+        if v["stop"] is True:
             with s.tx():
                 self._stop_contact(who, ev, "asked to stop when we asked them a question")
             return True
         if not v["limit"]:
             return True
-        why = f"Needs something we do not have: {str(v['words'])[:300]}. We said so and handed this over."
+        why, outside = f"Needs something we do not have: {str(v['words'])[:300]}. We said so and handed this over.", self._no_say(who)
         with s.tx():
-            s.remember(r, "person", who, "cannot meet", f"{v['words']} (our limit: {limits[v['limit']]})", "their own answer", self._now())
             s.add_work(r, f"tell/needs/{who}", "tell", who, ev, {"text": why}, 4)
-            if s.contact(r, who)["stage"] in ("new", "contacted", "talking"):
+            if not outside:  # what someone from outside needs does not decide for the company
+                s.remember(r, "person", who, "cannot meet", f"{v['words']} (our limit: {limits[v['limit']]})", "their own answer", self._now())
+            if not outside and s.contact(r, who)["stage"] in ("new", "contacted", "talking"):
                 self._stage(who, "with_owner", ev, why)
         return await self._mail("reply", who, "cannot-meet", self._fill("cannot_meet", who, p), ev, "What you need")
 
@@ -233,6 +243,10 @@ class ClientMarket:
             if said is None:
                 return "later" if n < 3 else "no"
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
+            if v["stop"] is True:
+                with self.store.tx():
+                    self._stop_contact(who, event_id, "asked to stop when we asked about the price")
+                return "no"
             self.store.remember(self.run_id, "person", who, "about the price", f"They said: {said[:400]}", "their own answer", self._now())
             if v["answer"] in ("yes", "no"):
                 return v["answer"]
@@ -245,14 +259,18 @@ class ClientMarket:
         if left is None or left > 2:
             return
         for lead in {c["lead"] for c in everyone if c["lead"]}:
-            mates = [c for c in everyone if c["lead"] == lead and not c["stopped"]]
-            if not mates or any(c["stage"] in ("won", "meeting", "with_owner") for c in mates) or \
-                    s.one("select 1 from actions a join contacts c on c.run_id=a.run_id and c.contact=a.contact where a.run_id=? and c.lead=? and a.state='waiting'", r, lead) or \
+            all_ = [c for c in everyone if c["lead"] == lead]
+            mates = [c for c in all_ if not c["stopped"]]
+            ended = any(c["stage"] in ("lost", "no_fit", "opted_out") and not self._no_say(c["contact"]) for c in all_)
+            if not mates or any(c["stage"] in ("won", "meeting", "with_owner") for c in mates) or ended and not any(c["stage"] in ("talking", "quoted") for c in mates) or \
                     s.one("select 1 from work w join contacts c on c.run_id=w.run_id and c.contact=w.contact where w.run_id=? and c.lead=? and w.state='open'", r, lead):
                 continue
             best = max(mates, key=lambda c: (c["last_heard"] or "", -(c["rank"] or 0)))
             sent = sum(c["sent"] for c in mates)
             why = f"The sales weeks are ending and they have not decided. {sent} message{'s' * (sent != 1)} sent, " + (f"last heard from them on {best['last_heard'][:10]}." if best["last_heard"] else "no answer.")
+            if asked := s.one("select a.contact,a.kind from actions a join contacts c on c.run_id=a.run_id and c.contact=a.contact where a.run_id=? and c.lead=? and a.state='waiting'", r, lead):
+                best = s.contact(r, asked["contact"])
+                why = f"Their {'order' if asked['kind'] == 'submit_order' else 'request for a lower price'} is waiting for the owner's decision."
             with s.tx():
                 self._stage(best["contact"], "with_owner", event_id, why)
                 s.add_work(r, f"tell/end/{lead}", "tell", best["contact"], event_id, {"text": why}, 4)

@@ -25,6 +25,9 @@ def products(text: str, claims, limits, shared, slots) -> dict[str, dict]:
         head, _, rest = t.partition(". ")
         name, _, offer = head.partition("(")
         others = [s.strip() for s in re.split(r"(?<=\.)\s+", _CENTS.sub("", rest)) if s.strip() and not re.match(r"(pilot )?price:", s.strip(), re.I)]
+        per = None if pilot else re.search(r"\d\s*/\s?(week|month|quarter|year)\b", t)
+        if per:
+            others.append(f"The price is per {per[1]}.")
         out[m["id"]] = {"id": m["id"], "name": name.strip(), "offer": f"{name.strip()}: {offer.rstrip(') ').strip()}." if offer else name.strip() + ".",
                         "fits": "Companies the client put on this list, with a team that builds and ships software.", "price": cents / 100,
                         "currency": next((c for s, c in _CUR.items() if s in t), "USD"), "delivery_days": None, "claims": claims, "limits": limits,
@@ -82,6 +85,58 @@ def size_limit(text) -> int | None:
     return n(m) if (m := _BELOW.search(text)) else None
 
 
+_MONEY = r"(?:usd|us dollars?|dollars?|eur|euros?|gbp|pounds?)\b"
+_AMOUNT = rf"(?:[$€£]\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s*(?:{_MONEY}|cents\b))"
+_WHOLE = rf"{_AMOUNT}(?:\s*\(\s*{_AMOUNT}\s*\))?"
+_OLD = re.compile(rf"\b(?:from|was|were|instead of|not|no longer|(?:old|previous|former|current|earlier)(?:ly)?(?: pilot)?(?: price)?(?: (?:of|is|was))?)\s+(?:at\s+)?{_WHOLE}", re.I)
+_OTHER = re.compile(r"\b(?:plans?|quarter(?:ly)?|month(?:ly)?|year(?:ly)?|annual(?:ly)?|week(?:ly)?|discounts?|approv\w*|report|fees?|budget)\b|/\s?(?:mo|month|yr|year|week)\b", re.I)
+_BY = re.compile(rf"\bby\s+{_WHOLE}", re.I)
+
+
+def sums(text) -> set[int]:
+    """The amounts of money in a text that are neither a limit ("above $10,000") nor the old value ("from $4,000"), in cents."""
+    out = set()
+    for m in re.findall(_AMOUNT, _OLD.sub(" ", _LIMITS.sub(" ", text)), re.I):
+        n = float(re.search(r"\d[\d,]*(?:\.\d+)?", m)[0].rstrip(",").replace(",", ""))
+        out.add(round(n if m.lower().endswith("cents") else n * 100))
+    return out
+
+
+def sentences(text) -> list[str]:
+    return [s for s in re.split(r"(?<=[.;!?])\s+|\n+", text) if s.strip()]
+
+
+def changed_by(sentence) -> bool:
+    """"Up by $500": the amount is the difference, not the price."""
+    return bool(_BY.search(sentence))
+
+
+def other_price(sentence, own="") -> bool:
+    """Is the amount here about something else than the pilot's list price: a plan, a month, a discount, a limit? Words that belong to the product itself do not count."""
+    return any(m[0].lower().strip("/ ")[:5] not in own.lower() for m in _OTHER.finditer(sentence))
+
+
+def list_price(text) -> tuple[int | None, bool]:
+    """(the pilot's new list price in cents, is there money we could not place). Only what is plain; the rest is for an agent to read."""
+    plain, rest = set(), False
+    for s in sentences(text):
+        found = sums(s)
+        if found and re.search(r"\b(?:price|pilot|product)\b", s, re.I) and not other_price(s) and not _BY.search(s):
+            plain |= found
+        elif found:
+            rest = True
+    if len(plain) == 1:
+        return plain.pop(), rest
+    return None, rest or bool(plain) or bool(re.search(r"\bprices?\b", text, re.I))
+
+
+def texts(v) -> list[str]:
+    """Every piece of text in a message, whatever its shape."""
+    if isinstance(v, dict):
+        return [t for x in v.values() for t in texts(x)]
+    return [t for x in v for t in texts(x)] if isinstance(v, list) else [v] if isinstance(v, str) else []
+
+
 def change(payload) -> dict:
     """What an owner's message changes: {price_cents, product, min_company_size}. Named fields first, then the words."""
     flat, words = {}, []
@@ -101,25 +156,23 @@ def change(payload) -> dict:
             flat.setdefault(key, float(v))
     walk(payload)
     text, out = " ".join(words), {}
+    prices = [k for k, v in flat.items() if isinstance(v, float) and "price" in k]
+    new = [k for k in prices if not re.search(r"old|prev|was|from|former|current|before", k)] or prices
     for k, v in flat.items():
-        if isinstance(v, float) and "price" in k:
+        if k in new:
             out.setdefault("price_cents", int(v if "cent" in k or v >= 50000 else v * 100))
         elif isinstance(v, float) and ("company_size" in k or "min_free" in k or "team_size" in k):
             out.setdefault("min_company_size", int(v))
+    lost, out["from_words"] = False, False
     if "price_cents" not in out:
-        prices = _LIMITS.sub(" ", text)  # "above $10,000 needs my approval" is a limit, not a price
-        cents = re.search(r"(\d[\d,]*)\s*cents", prices)
-        money = re.search(r"(?:price|pilot|minimum|floor)[^.$€£]{0,80}(?:now|to|is|of|at)?\s*[$€£]\s?(\d[\d,]*)(?!\s*%)", prices, re.I)
-        to = re.search(r"(?:\bto\b|\bnow\b|→|->)\s*[$€£]\s?(\d[\d,]*)", prices, re.I)
+        cents, lost = list_price(text)
         if cents:
-            out["price_cents"] = int(cents[1].replace(",", ""))
-        elif to or money:
-            out["price_cents"] = int((to or money)[1].replace(",", "")) * 100
+            out |= {"price_cents": cents, "from_words": True}
     if "min_company_size" not in out and (m := size_limit(text)) is not None:
         out["min_company_size"] = m
     # said something about company size, or named an amount, that we did not turn into a value: somebody has to read it whole
     out["unread"] = "min_company_size" not in out and bool(re.search(rf"\b\d+\s*{_PEOPLE}|\bsmall(?:er)? (?:companies|firms|teams)\b|\b(?:companies|firms|teams) (?:under|below)\b|{_PEOPLE}[^.]*\bapprov", text, re.I)) \
-        or "price_cents" not in out and bool(re.search(r"[$€£]\s?\d", text))
+        or lost
     pid = flat.get("product_id") or flat.get("product") or next(iter(re.findall(r"\bproduct[- ][a-z]\b", text, re.I)), None)
     if pid:
         out["product"] = str(pid).lower().replace(" ", "-")

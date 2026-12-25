@@ -9,9 +9,10 @@ import json
 import re
 import time
 
+from . import brief
 from .actions import OPEN, OUT, Actions
 from .agents import Agents
-from .client_market import ClientMarket, _money
+from .client_market import ClientMarket, _money, hard_condition
 from .llm import BadAnswer, Busy, ModelError
 from .mailtext import new_part, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
@@ -43,6 +44,24 @@ def _amount(v):
         v = next((v[k] for k in ("value", "amount", "price") if v.get(k) is not None), v.get("cents", 0) / 100 if isinstance(v.get("cents"), (int, float)) else v)
     m = re.fullmatch(r"\D{0,5}(\d[\d,]*(?:\.\d+)?)\D{0,5}", v.strip()) if isinstance(v, str) else None
     return float(m[1].replace(",", "")) if m else v
+
+
+ASKS = re.compile(r"\?|\b(?:less|off|discount|cheaper|lower|reduc\w*|instead|budget|could|would|can (?:you|we)|if you|only pay|at most|max(?:imum)?)\b", re.I)
+
+
+def lower_price(text, price, reading=None) -> float | None:
+    """The price they ask for. Amounts and percentages count only in a sentence that asks; the agent's reading chooses when there are several."""
+    asks = [x for x in re.split(r"(?<=[.?!])\s+|\n+", text) if ASKS.search(x)]
+    can = {a for x in asks for a in amounts(x) if 0.3 * price < a < price} | {price * (1 - n / 100) for x in asks for n in percents(x) if 0 < n <= 70}
+    can |= {n for x in asks if (n := wanted_price(x, price))}
+    ok = isinstance(reading, (int, float)) and not isinstance(reading, bool)
+    if ok and (hit := next((c for c in can if abs(c - reading) < 1), None)):
+        return hit
+    if ok and reading in percents(text):  # it gave the percentage instead of the price
+        return price * (1 - reading / 100) if 0 < reading <= 70 else None
+    if len(can) == 1:
+        return can.pop()
+    return float(reading) if ok and not can and 0.3 * price < reading < price else None  # said in words, such as "half"
 
 
 def _slot(r) -> str:
@@ -463,7 +482,25 @@ class Operator(ClientMarket):
             with self.store.tx():
                 if self._client_change(w["event_id"], d["at"], d["message"]):
                     return True
-        v = await self.agents.run("intake", w["key"], w["event_id"], self.end, message=d["message"])
+        def fits(v):
+            """A new list price must be in the message as one, whoever reads it."""
+            if not self.world.on:
+                return
+            text = " ".join(brief.texts(d["message"]))
+            for c in v["changes"]:
+                if isinstance(c, dict) and str(c.get("field")).endswith(".price"):
+                    p = self.registry.products(self.run_id).get(str(c["field"]).split(".")[1])
+                    quote = str(c.get("quote") or "")
+                    said = {x / 100 for x in brief.sums(text)}
+                    if not p or not isinstance(_amount(c.get("value")), (int, float)):
+                        raise ValueError(f"{c.get('field')} must name a product from the list and a number")
+                    n = float(_amount(c["value"]))
+                    if brief.other_price(quote, p.name + "".join(re.findall(r"The price is per \w+", p.terms))):
+                        raise ValueError(f"'{quote[:120]}' is not about the list price of {p.id}; put it in \"other\"")
+                    by = brief.changed_by(quote)
+                    if said and not any(abs((abs(n - p.price) if by else n) - x) < 1 for x in said):
+                        raise ValueError(f"{n:g} does not follow from the message; put the sentence in \"other\" when you are not sure")
+        v = await self.agents.run("intake", w["key"], w["event_id"], self.end, message=d["message"], check=fits)
         for i, c in enumerate(x for x in v["changes"] if isinstance(x, dict)):
             self._apply(w["event_id"], d["at"], c.get("field"), c.get("value"), f"intake.{i}")
         for t in v["other"]:
@@ -761,16 +798,16 @@ class Operator(ClientMarket):
             self.note(ev, "safe_reply", who, "used the approved text; the agent's wording was not allowed twice")
         body, intent = str(v["reply"] or "").strip(), v["intent"]
         wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(new_part(me["body"])) or intent == "meeting" and TALK.search(me["body"])))
-        if d.get("late") and intent not in ("question", "stop") and not maybe_stop:
+        if d.get("late") and intent not in ("question", "stop") and not maybe_stop and self._decided_later(who, mail):
             with s.tx():
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, mail)
                 self.note(ev, "late_mail", who, f"arrived after a newer mail of theirs, so it changes nothing: {their[:300]}")
             return True
-        lower, ask_first = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price], False
+        lower, ask_first = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price], bool(d.get("late"))
         if self.world.on and intent == "meeting" and any(ORDERS.search(x) and not NOT_YET.search(x) for x in re.split(r"(?<=[.?!\n])\s*", new_part(me["body"]))):
             intent, body, v["claims"], ask_first = "accept", "", [], True  # a call and an order in one mail: both are done. Our reading, so they are asked first
         if intent == "accept" and lower and self.world.on and not v["wanted_price"]:  # another amount in a yes, such as what they spend on servers: ask, do not guess
-            ask_first = float(p.price) not in amounts(new_part(me["body"]))
+            ask_first |= float(p.price) not in amounts(new_part(me["body"]))
         elif intent == "accept" and lower and not (float(p.price) in amounts(new_part(me["body"])) and not v["wanted_price"]):  # "yes, but for 700" is not a yes
             intent, body, v["wanted_price"], v["claims"] = "discount", self._fill("hold_price", who, p), max(lower), []
         elif intent not in SILENT:
@@ -831,32 +868,60 @@ class Operator(ClientMarket):
             if intent == "accept":
                 s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": booked + answer, "ask_first": ask_first}, 3)
             elif intent == "not_interested":
-                self._stage(who, "lost", ev, "they said no")
+                self._stage(who, "talking" if self._no_say(who) else "lost", ev, "they said no")
             elif s.contact(r, who)["stage"] in ("new", "contacted", "lost", "no_fit"):
                 self._stage(who, "talking", ev, "they answered")
         if v["ask_owner"] and intent not in SILENT:
             await self._act("hand_over", who, f"ask/{mail}", {"question": str(v["ask_owner"])}, ev)
+            if self.world.on and intent != "discount":  # we say that we ask the owner, so the owner has to read it
+                s.add_work(r, f"tell/ask/{mail}", "tell", who, ev, {"text": f"They ask, and only you can answer: {str(v['ask_owner'])[:600]}"}, 4)
         if not body and intent not in SILENT:
             self.note(ev, "owner_must_answer", who, their[:400])
         ok = intent in SILENT or not body or await self._mail("reply", who, mail, body, ev, "Re: your mail", v["claims"] or [])
         want = wanted_price(new_part(me["body"]), p.price) or v["wanted_price"]  # their own words first, then the agent's reading
         if self.world.on and intent == "discount":  # this market counts discounts in whole percent of the price in force
-            named = [x for x in percents(new_part(me["body"])) if 0 < x <= 70]
-            said = [a for a in amounts(new_part(me["body"])) if 0.3 * p.price < a < p.price]
-            want = max(said) if said else p.price * (1 - max(named) / 100) if named else want  # an amount with its currency, then a percentage, then a bare number
-            if isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price:
-                want = round(p.price * (100 - max(int((1 - want / p.price) * 100 + 1e-9), 1)) / 100, 2)
+            base = self.registry.products(r)[p.id].price  # percentages are always of the list price, also after an agreed one
+            want = lower_price(new_part(me["body"]), base, v["wanted_price"])
+            if want:
+                want = round(base * (100 - max(int((1 - want / base) * 100 + 1e-9), 1)) / 100, 2)
+                have = [json.loads(x["payload"]) for x in s.q("select payload from actions where run_id=? and contact=? and kind='offer' and state in ('waiting','done','sending','unknown')", r, who)]
+                if any(h.get("list_price") == base and h["price"] <= want for h in have):
+                    return ok  # the owner has this question, or has agreed to at least as much
+                self.actions.cancel(who, f"another price asked for in {mail}", {"offer"})
         if intent == "discount" and not (isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price):
             await self._act("hand_over", who, f"lower/{mail}", {"question": f"They ask for a lower price and name none: {their[:400]}"}, ev)
+            if self.world.on:
+                why = f"They ask for a lower price without naming one: {' '.join(new_part(me['body']).split())[:300]}"
+                self._stage(who, "talking" if self._no_say(who) else "with_owner", ev, why)
+                s.add_work(r, f"tell/ask/{mail}", "tell", who, ev, {"text": why}, 4)
         elif intent == "discount":
-            ok &= await self._mail("offer", who, mail, self._fill("offer", who, p, price=f"{want:g}", money=_money(p, want)), ev, "Your pilot price", price=want, **({"list_price": p.price, "discount_pct": round((1 - want / p.price) * 100)} if self.world.on else {}))
+            ok &= await self._mail("offer", who, mail, self._fill("offer", who, p, price=f"{want:g}", money=_money(p, want)), ev, "Your pilot price", price=want, **({"list_price": base, "discount_pct": round((1 - want / base) * 100)} if self.world.on else {}))
         if intent == "impossible" and self.registry.owner(r).hand_over_impossible:
             why = f"Needs something we do not have: {' '.join(new_part(me['body']).split())[:300]}. We said so and handed this over."
             self._stage(who, "talking" if self._no_say(who) else "with_owner", ev, why)
             s.add_work(r, f"tell/{mail}", "tell", who, ev, {"text": why}, 4)
+            said = new_part(me["body"])
+            if self.world.on and not self._no_say(who) and (limit := next((x.text for x in p.limits if hard_condition(said, said, x.text)), None)):
+                s.remember(r, "person", who, "cannot meet", f"{' '.join(said.split())[:300]} (our limit: {limit})", mail, self._now())
         if intent == "meeting" and not self.world.on:
             ok &= await self._act("book_meeting", who, mail, {"note": "asked for a call"}, ev) not in OPEN
         return ok
+
+    def _newer(self, who, mail) -> list[str]:
+        """What they wanted in the mails they wrote after this one."""
+        me = self.store.one("select at,seq from mails where run_id=? and mail_id=?", self.run_id, mail)
+        if not me:
+            return []
+        rows = self.store.q("select m.at,m.seq,p.body from mails m join proposals p on p.run_id=m.run_id and p.key='reply/'||m.mail_id where m.run_id=? and m.contact=? and m.direction='in' and m.mail_id<>?",
+                            self.run_id, who, mail)
+        return [json.loads(x["body"])["intent"] for x in rows if (when(x["at"]), x["seq"]) > (when(me["at"]), me["seq"])]
+
+    def _decided_later(self, who, mail) -> bool:
+        return any(i not in ("question", "unclear") for i in self._newer(who, mail))
+
+    def _wavered(self, who, mail) -> bool:
+        """They agreed in this mail and wrote again since, and it was not another yes. It may be "please wait"."""
+        return self.world.on and any(i not in ("accept", "meeting") for i in self._newer(who, mail))
 
     def _now(self):
         return self.store.one("select virtual_now from runs where run_id=?", self.run_id)["virtual_now"]
@@ -874,8 +939,15 @@ class Operator(ClientMarket):
                 self._stage(who, "talking", ev, "someone without buying authority asked for an order; a person who may buy has to confirm")
                 s.add_work(r, f"tell/{d['mail_id']}", "tell", who, ev, {"text": "Asked for an order without the authority to buy. Nothing was ordered."}, 4)
                 return await self._mail("reply", who, f"no-authority/{d['mail_id']}", self._fill("needs_buyer", who, p), ev, "Your pilot request")
+            if done := s.one("select a.contact,a.result from actions a join contacts x on x.run_id=a.run_id and x.contact=a.contact where a.run_id=? and (a.contact=? or x.lead=?) and a.kind='submit_order'"
+                             " and a.state in ('done','sending','unknown','unsettled') and a.key<>?", r, who, c["lead"], f"{r}/{who}/submit_order/{d['mail_id']}"):
+                extra = str(d.get("booked") or "").strip()  # one pilot for a company. Nobody is asked to buy it again
+                ref = pick(json.loads(done["result"] or "{}"), "ref", "") or "with your colleague"
+                if done["contact"] != who:
+                    return await self._mail("reply", who, f"already/{d['mail_id']}", self._fill("already_ordered", who, p, ref=ref, company=json.loads(c["body"] or "{}").get("company") or "your company"), ev, "Your pilot")
+                return not extra or await self._mail("reply", who, f"answer/{d['mail_id']}", self._dressed(extra, who), ev, "Your pilot")
             weeks = await self._start_week(d.get("client_mail"), ev)
-            if told != self._terms(p) or d.get("ask_first"):
+            if told != self._terms(p) or d.get("ask_first") or self._wavered(who, d["mail_id"]):
                 said = await self._agrees(who, p, d, ev, weeks)
                 if said == "later":
                     return False
@@ -937,6 +1009,18 @@ class Operator(ClientMarket):
             if a["state"] == "waiting":
                 self.actions.approve(ap, edit)
                 self._new_list_price(key)
+                bought = key.rsplit("/", 1)[1]
+                if a["kind"] == "submit_order" and self._wavered(a["contact"], bought):  # they wrote again while the owner was deciding
+                    said = await self._agrees(a["contact"], self._product(a["contact"]), {"mail_id": f"{bought}-still"}, ev, a["payload"].get("start_week", ""))
+                    if said == "later":
+                        return False
+                    if said != "yes":
+                        self.actions.cancel(a["contact"], "they asked to wait after ordering", {"submit_order"})
+                        if not s.contact(r, a["contact"])["stopped"]:
+                            why = "You approved their order, but they wrote again and did not confirm it. Nothing was ordered."
+                            self._stage(a["contact"], "with_owner", ev, why)
+                            s.add_work(r, f"tell/still/{bought}", "tell", a["contact"], ev, {"text": why}, 4)
+                        return True
             state = await self.actions.run(key)
             if state == "refused" and a["kind"] == "offer" and self.world.on:  # the chat said yes, the client's records did not: then there is no discount
                 self.note(ev, "discount_not_on_record", a["contact"], str(self.actions.get(key)["why"]))
@@ -1010,7 +1094,8 @@ class Operator(ClientMarket):
             self._stage(who, "won", a["event_id"], "pilot order accepted")
             s.add_work(r, f"progress/{who}/started", "progress", who, a["event_id"], {"template": "started", "ref": pick(res, "ref", ""), "note": a["payload"].get("booked", ""), "start": a["payload"].get("start_week", "")}, 3)
         elif a["kind"] == "book_meeting" and self.world.on:
-            if s.contact(r, who)["stage"] not in ("won", "with_owner"):
+            stage = s.contact(r, who)["stage"]
+            if stage != "won" and not (stage == "with_owner" and self._unmet(who)):
                 self._stage(who, "meeting", a["event_id"], "a call is booked")
         elif a["kind"] == "record_stop":
             s.remember(r, "person", who, "stop", "asked us to stop; recorded with the client", a["event_id"], self._now())

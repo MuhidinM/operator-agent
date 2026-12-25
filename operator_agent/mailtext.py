@@ -36,19 +36,30 @@ def wanted_price(text: str, price: float) -> float | None:
 # A wish aimed at us. These stop a contact at once, before any model reads the mail.
 _US = r"(?:me|us|my|our|this address|again|these|this company)"
 _MAIL = r"(?:e-?mails?|mails?|messages?|contact)"
+# A whole wish of their own: clear wherever it stands.
 CLEAR = re.compile("|".join([
     r"\b(?:take|remove|delete|drop|strike) (?:me|us|my (?:\w+ )?(?:address|e-?mail|name|details|data)|our (?:\w+ )?(?:address|e-?mail|name|details|data)) (?:off|from|out)\b",
     r"\bremove me\b",
-    rf"\b(?:stop|cease|quit) (?:contacting|e-?mailing|mailing|writing(?: to)?|messaging|calling|bothering|spamming) (?:{_US})\b",
-    rf"\b(?:stop|cease|quit) (?:all contact|(?:all |the |these |your )?{_MAIL})\b",
-    rf"\bstop sending (?:me|us|these|this|your|any)\b",
-    rf"\b(?:do not|don't|never|please no longer) (?:ever )?(?:contact|e-?mail|mail|write(?: to)?|message|call|bother) (?:{_US}|anymore|any more)\b",
-    rf"\bno more {_MAIL}\b",
     r"\bleave (?:me|us) alone\b",
     r"\bopt (?:me|us) out\b|\b(?:i|we) (?:want|wish|would like|'d like) to opt out\b",
     r"\bunsubscribe (?:me|us)\b|\bplease unsubscribe\b",
-    r"\b(?:i|we) (?:do not|don't|no longer) (?:want|wish) to (?:be contacted|hear from you|receive)\b",
+    r"\b(?:i|we) (?:do not|don't|no longer) (?:want|wish) (?:to (?:be contacted|hear from you|receive)|(?:any )?(?:more|further) (?:e-?mails?|mails?|messages?|contact))\b",
 ]), re.I)
+# An order to someone. "Our developers never call us" and "users tell us to stop sending broken builds" use the same words,
+# so these are clear only at the start of a clause, and otherwise "maybe".
+_ORDER = "|".join([
+    rf"(?:stop|cease|quit) (?:contacting|e-?mailing|mailing|writing(?: to)?|messaging|calling|bothering|spamming) (?:{_US})\b",
+    rf"(?:stop|cease|quit) (?:all contact|(?:all |the |these |your )?{_MAIL})\b",
+    r"stop sending (?:me|us|these|this|your|any)\b",
+    rf"(?:do not|don't|never|please no longer) (?:ever )?(?:contact|e-?mail|mail|write(?: to)?|message|call|bother) (?:{_US}|anymore|any more)\b",
+    rf"(?:do not|don't|never) (?:ever )?send (?:(?:me|us) )?(?:any(?:thing)?(?: more| further| other)?|more|further)\b(?: {_MAIL}| like this| again|\s*(?:[.!,;]|$))",
+    r"(?:do not|don't|never) (?:ever )?reach out(?: to (?:me|us))?(?: again| any ?more)?\b",
+    rf"no more {_MAIL}\b",
+])
+_LEAD_IN = (r"(?:(?:please|pls|kindly|so|just|and|but|also|ok(?:ay)?|hi|hello|again|no|no thanks?(?: you)?|thanks?(?: you)?|sorry|you (?:can|must|should|have to|need to)|(?:can|could|would|will) you(?: please)?"
+            r"|(?:i|we) (?:already |have |have already |now )?(?:asked?|told|tell|want|need|would like)(?: that)? you(?: to)?|(?:this is )?(?:the|my) last time) ?[,:]? ?)*")
+AT_START = re.compile(rf"(?:^|[.!?;,\n]\s*|\s[-\u2013\u2014]\s*){_LEAD_IN}(?:{_ORDER})", re.I)
+ANYWHERE = re.compile(rf"\b(?:{_ORDER})", re.I)
 _GONE = r"\b(?:delete|erase|remove|destroy|wipe)\b"
 FORGET = re.compile("|".join([
     rf"{_GONE}(?:(?!\b(?:old|test|duplicate|expired|from our)\b)[^.?!\n]){{0,40}}\b(?:my|our)\b (?:(?:personal|contact|company) )?(?:data|details|information|records?|history|notes)\b",
@@ -71,8 +82,10 @@ def wants_stop(subject: str, body: str, more_words=()) -> str | None:
     if FIRST_LINE.match(subject) or lines and FIRST_LINE.match(lines[0]):
         return "clear"
     flat = " ".join(text.split())
-    if CLEAR.search(flat) or CLEAR.search(subject):
+    if any(CLEAR.search(t) or AT_START.search(t) for t in (flat, subject)):
         return "clear"
+    if ANYWHERE.search(flat) or ANYWHERE.search(subject):
+        return "maybe"
     low = f"{subject} {flat}".lower()
     if any(w.lower() in low for w in more_words):
         return "clear" if len(flat.split()) <= 6 else "maybe"

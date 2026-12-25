@@ -71,8 +71,8 @@ class Actions:
         c = s.contact(r, a["contact"]) if a["contact"] else None
         product = self.registry.product_for(r, c, a["payload"].get("product"))
         n = s.one("select count(*) n from mails where run_id=? and contact=? and direction='in' and unread=1", r, a["contact"])["n"]
-        o = s.one("select 1 from actions where run_id=? and contact=? and kind='submit_order' and state in ('sending','done','unknown','unsettled') and key<>?",
-                  r, a["contact"], a["key"])
+        o = s.one("select 1 from actions a join contacts c on c.run_id=a.run_id and c.contact=a.contact where a.run_id=? and (a.contact=? or c.lead=?)"
+                  " and a.kind='submit_order' and a.state in ('sending','done','unknown','unsettled') and a.key<>?", r, a["contact"], c and c["lead"], a["key"])
         mate = c and c["company"] and s.one("select 1 from contacts where run_id=? and company=? and contact<>? and stopped=1", r, c["company"], a["contact"])
         return Facts(self.registry.owner(r), product, c, n, bool(o), product.price if product else None, bool(mate))
 

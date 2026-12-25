@@ -27,7 +27,7 @@ class Model(Stub):
         return {"limit": limit and limit[1], "words": limit and m[0], "stop": False}
 
     def confirm(self, u):
-        return {"answer": "yes" if "yes" in u.split("## answer")[1].lower() else "no", "why": ""}
+        return {"answer": "yes" if "yes" in u.split("## answer")[1].lower() else "no", "stop": False, "why": ""}
 
 
 def test_four_weeks_with_companies(rig, go):
