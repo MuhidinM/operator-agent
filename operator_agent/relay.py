@@ -22,7 +22,7 @@ from pathlib import Path
 
 import httpx
 
-from .world import CONNECT_S, World, WorldError, _open
+from .world import CONNECT_S, World, WorldError, _open, line
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -63,7 +63,7 @@ class Relay:
     def __init__(self, front, url, key, transport=None, log: Path | None = None, wait=20, say=print):
         self.front, self.log, self.wait, self.say = front, log, wait, say
         self.line = World(url, key)
-        self.line.http = httpx.AsyncClient(timeout=httpx.Timeout(wait + 15.0, connect=CONNECT_S), transport=transport or httpx.AsyncHTTPTransport(retries=1))
+        self.line.http = httpx.AsyncClient(timeout=httpx.Timeout(wait + 15.0, connect=CONNECT_S), transport=transport or line())
         self.doing: dict[str, asyncio.Task] = {}
         self.behind: set[asyncio.Task] = set()  # news being worked on after its answer went out
         self.done: dict[str, dict] = {}

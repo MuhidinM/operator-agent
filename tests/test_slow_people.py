@@ -216,5 +216,5 @@ def test_a_connection_that_never_came_about_is_no_maybe():
         with pytest.raises(WorldError) as e:
             await d.raw("x", {})
         assert e.value.kind == "down"
-        assert Desk("http://m", "t").http.timeout.connect == 3.0
+        assert Desk("http://m", "t").http.timeout.connect == 2.5
     asyncio.run(f())

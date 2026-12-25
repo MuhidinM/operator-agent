@@ -17,7 +17,7 @@ import yaml
 
 MAP = yaml.safe_load((Path(__file__).resolve().parent.parent / "registry" / "world-map.yaml").read_text(encoding="utf-8"))
 OUTAGE = re.compile(r"unavailable|\b50[0-4]\b|time[d ]?-?out|try again|temporar|overload|too many requests|rate limit|\b429\b|internal error", re.I)
-CONNECT_S = 3.0  # practice run 4: one connection hung for 10 s, the next took 0.2 s
+CONNECT_S = 2.5  # practice run 4: one connection hung for 10 s, the next took 0.2 s
 READING = re.compile(r"(^|_)(list|get|read|inbox|metrics)(_|$)")  # tools that only read, by their name
 READS = {"list_prospects", "get_prospect", "read_thread", "order_status"}
 
@@ -31,10 +31,15 @@ class WorldError(Exception):
         self.kind = kind
 
 
+def line():
+    """Our side of the connection. Retries: only a connection that never came about. An idle one is kept for 30 s and not 5: on 25 December 4 of 40 new connections to the platform failed."""
+    return httpx.AsyncHTTPTransport(retries=1, limits=httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=30))
+
+
 class World:
     def __init__(self, url, token, transport=None, on_call=None):
         self.url, self.token = url, token
-        self.http = httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=CONNECT_S), transport=transport or httpx.AsyncHTTPTransport(retries=1))  # retries: only a connection that never came about
+        self.http = httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=CONNECT_S), transport=transport or line())
         self.session, self.tools, self._ids = None, {}, itertools.count(1)
         self.on_call = on_call or (lambda **k: None)
         self.may_write = lambda: True
