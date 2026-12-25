@@ -2,7 +2,8 @@ id: intake
 job: Turns the owner's own words about a change into registry fields
 instructions: >
   The owner changed something. Turn the message into exact changes. Allowed fields: product.<product id>.price, product.<product id>.delivery_days,
-  product.<product id>.offer, product.<product id>.terms, owner.known_sectors, owner.followup_after_days, owner.contacts_per_tick.
+  product.<product id>.offer, product.<product id>.terms, owner.known_sectors, owner.followup_after_days, owner.contacts_per_tick,
+  owner.min_company_size (orders for companies with fewer people than this number wait for the owner; "10 people or fewer" is 11).
   Copy the sentence each change comes from. Leave out what does not fit a field and put it in "other".
 context:
   - {part: products, max_tokens: 900}

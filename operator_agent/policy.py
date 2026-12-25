@@ -166,6 +166,13 @@ def _price(a, f, p):
 def _discount(a, f, p):
     if a["kind"] == "offer":
         return "a discount, whatever its size"
+    if a["kind"] == "submit_order" and a["payload"].get("stale_discount"):
+        return a["payload"]["stale_discount"]
+
+
+def _condition(a, f, p):
+    if a["kind"] == "submit_order" and a["payload"].get("condition"):
+        return f"someone at this company needs what we do not have: {a['payload']['condition']}"[:300]
 
 
 def _large_or_new(a, f, p):
@@ -220,7 +227,7 @@ def _by_design(a, f, p):
 
 
 CHECKS = {"stopped": _stopped, "unread": _unread, "replied": _replied, "price": _price, "discount": _discount, "owner_decides": _large_or_new,
-          "claims": _claims, "text": _text, "one_order": _one_order, "limit": _limit, "colleague": _colleague, "small_company": _small_company, "by_design": _by_design}
+          "claims": _claims, "text": _text, "one_order": _one_order, "limit": _limit, "colleague": _colleague, "small_company": _small_company, "condition": _condition, "by_design": _by_design}
 
 
 PARAMS = {"owner_decides": {"above"}, "limit": {"max"}}

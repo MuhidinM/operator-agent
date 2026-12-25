@@ -19,6 +19,13 @@ class Model(Stub):
                 return base | {"intent": intent, "reply": reply}
         return base | {"intent": "question", "reply": "Every change passes lint, typecheck and regression tests before merge. The pilot price is $4,000."}
 
+    def needs(self, u):
+        import re
+        said = u.split("## answer")[1]
+        m = re.search(r"we (?:require|cannot buy without)[^.]*", said, re.I)
+        limit = m and re.search(r"^- (\S+): .*air-gapped", u, re.M | re.I)
+        return {"limit": limit and limit[1], "words": limit and m[0], "stop": False}
+
     def confirm(self, u):
         return {"answer": "yes" if "yes" in u.split("## answer")[1].lower() else "no", "why": ""}
 

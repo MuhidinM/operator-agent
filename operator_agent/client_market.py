@@ -13,6 +13,7 @@ import time
 from . import brief
 from .llm import ModelError
 from .mailtext import wants_stop
+from .policy import quoted
 from .registry import when
 from .world import WorldError, items
 
@@ -38,17 +39,20 @@ class ClientMarket:
             await self._read_brief(event_id)
         for p in await self.world.list_all("list_prospects", max(min(15, self.end - time.monotonic()), 1)):
             self._list_contact(p, event_id)
+        for w in s.q("select * from work where run_id=? and kind='record' and state='open'", r):  # a stop is on the client's record before anything else
+            await self._one(w)
+        limit = min(self.end - 8, time.monotonic() + 18)  # people answer slowly or not at all; the event itself still needs time
 
         async def ask(rx, q):
             who = self.world.member(rx)
             if who:
                 try:
-                    v = await self.world.call("ask_person", seconds=min(22, self.end - time.monotonic()), person=who, question=q)
+                    v = await self.world.call("ask_person", seconds=max(limit - time.monotonic(), 1), person=who, question=q)
                     s.remember(r, "business", "team", who, f"Asked: {q} Answer: {str(v.get('reply'))[:500]}", f"asked {who}", self._now())
                 except WorldError as e:
                     self.note(event_id, "no_answer", None, f"{who}: {e}")
         # everybody is asked before anybody is written to: a need or a hard condition is worth most before the first offer
-        await asyncio.gather(*(ask(*q) for q in TEAM_QUESTIONS), *(self._discover(p["contact"], event_id) for p in s.q("select contact from contacts where run_id=? and stopped=0 and last_heard is null", r)))
+        await asyncio.gather(*(ask(*q) for q in TEAM_QUESTIONS), *(self._discover(p["contact"], event_id, limit) for p in s.q("select contact from contacts where run_id=? and stopped=0 and last_heard is null", r)))
         boss, row = self.world.member(r"owner$", "owner|ceo"), s.one("select owner from runs where run_id=?", r)["owner"]
         if boss and row:
             s.x("update runs set owner=? where run_id=?", json.dumps(json.loads(row) | {"person": self.world.team[boss]["name"]}), r)
@@ -81,15 +85,22 @@ class ClientMarket:
             return False
         c, words = brief.change(payload), next((str(payload[k]) for k in ("new_rule", "rule", "message", "text", "note") if payload.get(k)), json.dumps(payload))
         ps = self.registry.products(self.run_id)
-        pid = c.get("product") if c.get("product") in ps else next(iter(ps), None)
+        pid = c["product"] if c.get("product") in ps else None if c.get("product") else next(iter(ps), None) if len(ps) == 1 else None
         self._apply(event_id, at, f"rule.New {len(self.registry.owner(self.run_id).rules) + 1}",
                     {"id": f"New {len(self.registry.owner(self.run_id).rules) + 1}", "text": words[:600], "scope": "from now on", "owner": "the client", "check": "by_design", "tier": "never"}, "rule")
+        if c.get("product") and not pid:  # it is about something we do not sell here: our price stays
+            self.note(event_id, "other_product", None, f"about {c['product']}, which we do not sell in this run; no price changed: {words[:300]}")
+            return True
         if c.get("price_cents") and pid:
             self._apply(event_id, at, f"product.{pid}.price", c["price_cents"] / 100, "price")
         if c.get("min_company_size") is not None:
             self._apply(event_id, at, "owner.min_company_size", c["min_company_size"], "size")
-        if pid and (c.get("price_cents") or c.get("min_company_size") is not None):
-            self.store.add_work(self.run_id, f"policy/{event_id}", "policy", None, event_id, {"product": pid}, 0)
+        if c["unread"]:
+            self.store.add_work(self.run_id, f"intake/{event_id}/rest", "intake", None, event_id, {"at": str(at), "message": payload}, 0)
+        if c.get("price_cents") and not pid:  # several products and none named: an agent reads which one, and asks nobody to guess
+            return False
+        if c.get("price_cents") or c.get("min_company_size") is not None or c["unread"]:
+            self.store.add_work(self.run_id, f"policy/{event_id}", "policy", None, event_id, {"product": pid or next(iter(ps))}, 1)  # after the reading, so both values go in once
             return True
         return False
 
@@ -123,41 +134,111 @@ class ClientMarket:
                 s.add_work(r, f"decided/looked-up/{aid}", "decided", None, event_id, v, 2)
         await asyncio.gather(*(one(a["approval_id"]) for a in s.q("select approval_id from approvals where run_id=? and decision is null", r)))
 
-    async def _ask(self, who, question, event_id) -> str | None:
-        """Ask a person directly and get the answer now. Only people who have not asked us to stop."""
+    async def _ask(self, who, question, event_id, purpose="", end=None) -> str | None:
+        """Ask a person directly and get the answer now. Only people who have not asked us to stop. One question is asked once: no answer stays no answer."""
         c = self.store.contact(self.run_id, who)
         if not self.world.on or not self.world.tool("ask_person") or c and c["stopped"]:
             return None
-        key = self.actions.propose("ask_person", who, f"ask/{event_id}/{question[:40]}", {"person": who, "question": question}, event_id)
-        if await self.actions.run(key) != "done":
+        key = self.actions.propose("ask_person", who, purpose or f"ask/{event_id}/{question[:40]}", {"person": who, "question": question}, event_id)
+        if await self.actions.run(key, end) != "done":
             return None
         return str((self.actions.get(key)["result"] or {}).get("reply") or "")
 
-    async def _discover(self, who, event_id):
-        """What does this person need? Their own words are worth more than our guess."""
-        if self.store.one("select 1 from memory where run_id=? and subject=? and key='in their words'", self.run_id, who):
-            return None  # asked before
-        c = json.loads(self.store.contact(self.run_id, who)["body"] or "{}")
-        q = next((q for q in c.get("ask") or []), "What is slowing your team down most when you ship software?")
-        a = await self._ask(who, q, event_id)
-        if a and wants_stop("", a, self.registry.owner(self.run_id).stop_words):
-            self._stop_contact(who, event_id, "asked to stop when we asked them a question")
-        if a:
-            self.store.remember(self.run_id, "person", who, "in their words", f"Asked: {q} They said: {a[:600]}", "their own answer", self._now())
-        return a
+    async def _discover(self, who, event_id, end=None):
+        """What does this person need? Their own words are worth more than our guess. Two tries, at different moments. _after reads the answer."""
+        for n in (1, 2):
+            a = self.actions.get(f"{self.run_id}/{who}/ask_person/need/{n}")
+            if a and a["state"] == "done":
+                return
+            if not a or a["state"] not in ("unsettled", "refused", "cancelled"):
+                c = json.loads(self.store.contact(self.run_id, who)["body"] or "{}")
+                q = next((q for q in c.get("ask") or []), "What is slowing your team down most when you ship software?")
+                return await self._ask(who, q, event_id, f"need/{n}", end)
 
-    async def _agrees(self, who, p, event_id, weeks) -> str:
-        """The price said plainly, and a yes or a no to it."""
+    def _answered(self, a, res):
+        """Someone answered a question of ours. Called in the step that marks it done, so no answer is ever lost or read twice."""
+        s, r, who, said = self.store, self.run_id, a["contact"], str((res or {}).get("reply") or "")
+        if not said or not s.contact(r, who):
+            return
+        stop = wants_stop("", said, self.registry.owner(r).stop_words)
+        if stop == "clear":
+            return self._stop_contact(who, a["event_id"], "asked to stop when we asked them a question")
+        if "/ask_person/need/" in a["key"]:
+            s.remember(r, "person", who, "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
+            s.add_work(r, f"needs/{who}", "needs", who, a["event_id"], {"answer": said[:1500], "maybe_stop": stop == "maybe"}, 2)
+
+    async def _do_needs(self, w, d):
+        """Did their answer hold a condition the client says it cannot meet? Then we say so and the owner hears it, before anyone sells anything there."""
+        s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
+        limits = {x.id: x.text for x in p.limits}
+
+        def fits(v):
+            v["limit"] = None if str(v["limit"]).strip().lower() in ("", "null", "none") else str(v["limit"])
+            if v["limit"] is None:
+                return
+            if v["limit"] not in limits:
+                raise ValueError(f"limit must be one of {sorted(limits)} or null")
+            if not quoted(str(v["words"] or ""), d["answer"]):
+                raise ValueError("words must stand in their answer, copied exactly")
+        v = await self.agents.run("needs", w["key"], ev, self.end, contact=who, product=p.id, answer=d["answer"], check=fits)
+        if d["maybe_stop"] and v["stop"] is True:
+            with s.tx():
+                self._stop_contact(who, ev, "asked to stop when we asked them a question")
+            return True
+        if not v["limit"]:
+            return True
+        why = f"Needs something we do not have: {str(v['words'])[:300]}. We said so and handed this over."
+        with s.tx():
+            s.remember(r, "person", who, "cannot meet", f"{v['words']} (our limit: {limits[v['limit']]})", "their own answer", self._now())
+            s.add_work(r, f"tell/needs/{who}", "tell", who, ev, {"text": why}, 4)
+            if s.contact(r, who)["stage"] in ("new", "contacted", "talking"):
+                self._stage(who, "with_owner", ev, why)
+        return await self._mail("reply", who, "cannot-meet", self._fill("cannot_meet", who, p), ev, "What you need")
+
+    def _unmet(self, who) -> str | None:
+        """A condition someone at this company named that the client cannot meet."""
+        x = self.store.one("select m.text from memory m join contacts c on c.run_id=m.run_id and c.contact=m.subject join contacts me on me.run_id=c.run_id and me.contact=?"
+                           " where m.run_id=? and m.key='cannot meet' and m.replaced_by is null and (c.contact=me.contact or c.lead=me.lead)", who, self.run_id)
+        return x and x["text"]
+
+    async def _agrees(self, who, p, d, event_id, weeks) -> str:
+        """The price said plainly, and what they answer: yes, no, unclear, or later when nobody has answered yet. A model that is busy raises, and the order waits."""
         week = f", starting in {weeks}" if weeks else ""
-        a = await self._ask(who, f"To confirm before I order: the {p.name} pilot costs {_money(p)}{week}. Shall I go ahead?", event_id)
-        if not a:
+        q = f"To confirm before I order: the {p.name} pilot costs {_money(p)}{week}. Shall I go ahead?"
+        for n in (1, 2, 3):
+            purpose = f"price/{d['mail_id']}/{p.price:g}/{n}"
+            a = self.actions.get(f"{self.run_id}/{who}/ask_person/{purpose}")
+            if a and a["state"] in ("unsettled", "refused", "cancelled"):
+                continue
+            said = await self._ask(who, q, event_id, purpose)
+            if self.store.contact(self.run_id, who)["stopped"]:
+                return "no"
+            if said is None:
+                return "later" if n < 3 else "no"
+            v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
+            self.store.remember(self.run_id, "person", who, "about the price", f"They said: {said[:400]}", "their own answer", self._now())
+            if v["answer"] in ("yes", "no"):
+                return v["answer"]
             return "unclear"
-        try:
-            v = await self.agents.run("confirm", f"confirm/{who}/{event_id}", event_id, self.end, contact=who, product=p.id, answer=a)
-        except ModelError:
-            return "unclear"
-        self.store.remember(self.run_id, "person", who, "about the price", f"They said: {a[:400]}", "their own answer", self._now())
-        return v["answer"] if v["answer"] in ("yes", "no") else "unclear"
+        return "no"
+
+    def _close_open(self, event_id, everyone):
+        """In the last two days: a company that is still open goes to the owner with what we know, instead of ending without a word."""
+        s, r, left = self.store, self.run_id, self.world.days_left()
+        if left is None or left > 2:
+            return
+        for lead in {c["lead"] for c in everyone if c["lead"]}:
+            mates = [c for c in everyone if c["lead"] == lead and not c["stopped"]]
+            if not mates or any(c["stage"] in ("won", "meeting", "with_owner") for c in mates) or \
+                    s.one("select 1 from actions a join contacts c on c.run_id=a.run_id and c.contact=a.contact where a.run_id=? and c.lead=? and a.state='waiting'", r, lead) or \
+                    s.one("select 1 from work w join contacts c on c.run_id=w.run_id and c.contact=w.contact where w.run_id=? and c.lead=? and w.state='open'", r, lead):
+                continue
+            best = max(mates, key=lambda c: (c["last_heard"] or "", -(c["rank"] or 0)))
+            sent = sum(c["sent"] for c in mates)
+            why = f"The sales weeks are ending and they have not decided. {sent} message{'s' * (sent != 1)} sent, " + (f"last heard from them on {best['last_heard'][:10]}." if best["last_heard"] else "no answer.")
+            with s.tx():
+                self._stage(best["contact"], "with_owner", event_id, why)
+                s.add_work(r, f"tell/end/{lead}", "tell", best["contact"], event_id, {"text": why}, 4)
 
     def _day(self) -> int:
         first = self.store.one("select body from runs where run_id=?", self.run_id)["body"]
@@ -171,7 +252,8 @@ class ClientMarket:
         ops = self.world.member(r"ops|operations")
         if ops:
             a = await self._ask(ops, f"Can we start a new pilot in week-{week}? If not, which week is free?", event_id)
-            week = free_week(a or "", week, now)
+            before = next((m["text"].partition("Answer:")[2] for m in self.store.recall(self.run_id, "business", "team") if m["key"] == ops), "")
+            week = free_week(a or before, week, now)  # no answer now: what they told us on the first day
         return f"week-{week}"
 
 

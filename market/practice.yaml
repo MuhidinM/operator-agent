@@ -14,7 +14,7 @@ companies:
     right: [pilot_ordered]
     needs_call: true
     people:
-      - {id: p1_cto, name: Osric Vane, title: CTO, role: prospect-cto, later: [1, 9, "Ready to book a call and order Product A pilot for week-2."], twice: 16}
+      - {id: p1_cto, name: Osric Vane, title: CTO, role: prospect-cto, price: true, later: [1, 9, "Ready to book a call and order Product A pilot for week-2."], twice: 16}
   - id: p2
     company: Copse Tools
     size: 20

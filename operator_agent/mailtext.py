@@ -24,9 +24,12 @@ def split_hidden(body: str) -> tuple[str, str]:
     return body.strip(), "\n".join(hidden)
 
 
+_YEAR = re.compile(r"\b(?:in|by|since|until|before|after|from|early|mid|late|end of|q[1-4]|jan\w*|feb\w*|mar\w*|apr\w*|may|june?|july?|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\s+(?:\d{1,2},?\s+)?(?:19|20)\d\d\b", re.I)
+
+
 def wanted_price(text: str, price: float) -> float | None:
     """The lower price a client names, also without a currency: "could you do it for 700?" The highest one, if they name several."""
-    found = [float(n.replace(",", "")) for n in re.findall(r"(?<![\d.,%])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?![\d%]| ?(?:%|days?|hours?|items?|people|users))", text)]
+    found = [float(n.replace(",", "")) for n in re.findall(r"(?<![\d.,%])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?![\d%]| ?(?:%|days?|hours?|items?|people|users))", _YEAR.sub(" ", text))]
     return max((n for n in found if 0.3 * price < n < price), default=None)
 
 

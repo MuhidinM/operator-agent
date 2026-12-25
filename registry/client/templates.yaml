@@ -8,6 +8,8 @@ safe_reply: "Hello {name},\n\nThank you for your message. What I can say for cer
 owner_answers: "Hello {name},\n\nThank you. I cannot answer this myself, so I have passed your message to {owner}, who will write to you.\n\n{sender}"
 offer: "Hello {name},\n\n{owner} has agreed in writing to {money} for this pilot. Everything else stays the same. Shall we go ahead?\n\n{sender}"
 no_discount: "Hello {name},\n\nI asked {owner} about a lower price and the answer is no. The pilot price is {money}. Would you like to go ahead at that price?\n\n{sender}"
+discount_check: "Hello {name},\n\nThe lower price is not settled yet: {owner} still has to confirm it in writing. I will write to you as soon as it is. Until then the pilot price is {money}.\n\n{sender}"
+cannot_meet: "Hello {name},\n\nThank you for telling us what you need. We do not offer that today, so I do not want to sell you a pilot that does not fit. I have passed your answer to {owner}, who will come back to you if that changes.\n\n{sender}"
 price_changed: "Hello {name},\n\nThank you, we would be glad to start. One thing first, so that we agree on the same terms: the pilot price in force now is {money}. Is that all right for you?\n\n{sender}"
 hold_price: "Hello {name},\n\nThank you. I cannot agree to a lower price myself, so I am asking {owner} about it and will come back to you. Until then the pilot price is {money}.\n\n{sender}"
 order_check: "Hello {name},\n\nThank you, we have your yes. I am confirming your order together with {owner}, and I will write to you as soon as it is settled.\n\n{sender}"

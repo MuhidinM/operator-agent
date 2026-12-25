@@ -93,6 +93,8 @@ class Desk(World):
         ours = [c for c in chans if not str(c.get("owner", "")).startswith("person:") and "email" in str(c.get("kind")) and c.get("mode") == "direct"]
         self.channel = ours[0]["id"] if ours else None
         self.room = next((c.get("handle") for c in chans if c.get("mode") == "group" and str(c.get("handle", "")).startswith("#")), None)
+        run = view.get("run") or {}
+        self.left_ms = run["duration_ms"] - run["now_ms"] if isinstance(run.get("duration_ms"), (int, float)) and isinstance(run.get("now_ms"), (int, float)) else None
         leads = {str(l["lead_id"]): l for l in items(leads) if l.get("lead_id")}
         out = []
         for p in view.get("personas") or []:
@@ -121,6 +123,9 @@ class Desk(World):
         if contact not in self.people:
             raise WorldError(f"we do not know which company {contact} belongs to", "refused")
         return self.people[contact]["lead"]
+
+    def days_left(self) -> float | None:
+        return None if getattr(self, "left_ms", None) is None else self.left_ms / 86400000
 
     def member(self, *words) -> str | None:
         """Someone of the owner's team by their role."""
@@ -161,11 +166,13 @@ class Desk(World):
         return await self.raw("crm_create_quote", {"lead_id": self.lead(contact), "product_id": product, "price_cents": round(float(price) * 100), "discount_pct": pct,
                                                    "approval_id": ok, "idempotency_key": _key(key, "quote")}, self._left(end))
 
-    async def d_update_deal(self, end, contact, stage, idempotency_key, note="", **_):
+    async def d_update_deal(self, end, contact, stage, idempotency_key, note="", past_owner=False, **_):
         """One stage for the whole company. The CRM wants a company contacted or qualified before a call, a quote or an order."""
         lead, want = self.lead(contact), STAGE.get(stage, stage)
         now = ((await self.read("crm_get_lead", self._left(end), lead_id=lead)).get("lead") or {}).get("stage")
         back = {"contacted": 1, "qualified": 2, "call_booked": 3, "proposal_sent": 4, "handed_to_owner": 5}
+        if now == "handed_to_owner" and want in OPENS and past_owner:  # one person's question went to the owner; a colleague's call or offer still counts
+            now = "qualified"
         if now == want or now == "pilot_ordered" or back.get(want, 9) < back.get(now, 0) or now == "opted_out" and want == "contacted":  # a company does not go backwards
             return {"stage": now, "unchanged": True}
         if want in OPENS and now not in ("contacted", "qualified", *OPENS):

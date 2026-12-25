@@ -17,6 +17,7 @@ rules:
   - {id: S5, scope: orders, owner: us, check: small_company, tier: wait, text: "An order for a company below the owner's size limit waits for the owner."}
   - {id: S6, scope: claims, owner: us, check: claims, tier: never, text: Claim only what has an evidence id.}
   - {id: S7, scope: outgoing text, owner: us, check: text, tier: never, text: "No amount, percentage or delivery time that is not in the client's brief."}
+  - {id: S8, scope: orders, owner: us, check: condition, tier: wait, text: "When someone at a company needs something we do not have, an order from there waits for the owner."}
   - {id: S9, scope: orders, owner: us, check: one_order, tier: never, text: One pilot becomes one order.}
   - {id: S10, scope: first mails and follow-ups, owner: us, check: limit, tier: never, params: {max: 4}, text: "Four messages without a reply is the limit for one person, unless they reply."}
   - {id: S13, scope: all sending, owner: us, check: unread, tier: never, text: Nothing is sent to a contact while a mail from them has not been read.}

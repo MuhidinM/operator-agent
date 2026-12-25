@@ -167,6 +167,8 @@ class Actions:
                     self.hook("sent", key)
                     return self._done(a, res)
                 except WorldError as e:
+                    if e.kind == "lost" and a["kind"] == "ask_person":  # a person is not asked the same thing again and again
+                        return self._close(a, "unsettled", "no answer in time", tell=False)
                     if e.kind == "lost":
                         maybe = True
                         self._set(key, "unknown", why=str(e)[:300])
