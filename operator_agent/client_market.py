@@ -12,7 +12,7 @@ import time
 
 from . import brief
 from .llm import ModelError
-from .mailtext import wants_stop
+from .mailtext import wants_stop, who_decides
 from .policy import quoted
 from .registry import when
 from .world import WorldError, items
@@ -268,6 +268,8 @@ class ClientMarket:
                     self._stop_contact(who, event_id, "asked to stop when we asked about the price")
                 return "no"
             self.store.remember(self.run_id, "person", who, "about the price", f"They said: {said[:400]}", "their own answer", self._now())
+            if v["answer"] == "yes" and who_decides(said):
+                return "unclear"  # "Yes, once Cornelia has signed."
             if v["answer"] in ("yes", "no"):
                 return v["answer"]
             return "unclear"

@@ -90,3 +90,77 @@ def test_the_first_smaller_wish_is_asked_after_a_refused_bigger_one(rig, go):
     run(go, r, ("mail.received", mail("q1_cto", "Could you do it for 10% less?"), day(0)), ("mail.received", mail("q1_cto", "Better 20% less."), day(1)),
         ("approval.decided", {"approval_id": "ap_2", "approved": False, "subject": "q1"}, day(2)))
     assert [a["amount"] for a in asked(r, "teamchat_request_approval", subject="q1")] == [360000, 320000, 360000]
+
+
+# --- the attack on these very steps
+
+def answers(r, reply):
+    seen = []
+
+    def answer(who, q):
+        seen.append(q)
+        return {"persona_id": who, "reply": reply if q.startswith("To confirm") else "Nothing special."}
+    r.market._asked = answer
+    return seen
+
+
+@pytest.mark.parametrize("text, doubt", [("Yes. I do not need anyone's approval for that.", False), ("Yes, no sign-off needed.", False), ("Yes, once Cornelia has signed.", True), ("Yes, I can approve this myself.", False)])
+def test_a_yes_with_and_without_a_doubt(text, doubt):
+    assert bool(who_decides(text)) == doubt
+
+
+def test_a_booked_call_is_kept_when_somebody_else_has_to_approve(rig, go):
+    r = rig(kind=Companies, llm=reads(call=("meeting", "Gladly."), pilot=("accept", "Good.")))
+    answers(r, "No, our CFO has to approve it first.")
+    run(go, r, ("mail.received", mail("q1_cto", "Could we have a call next week?"), day(0)), ("mail.received", mail("q1_cto", "Please go ahead with the pilot, our CFO has to approve it."), day(3)), ("tick", {}, day(4)))
+    assert r.front.store.contact("r1", "q1_cto")["stage"] == "meeting" and not r.market.orders
+    assert not texts(r, "q1_em")
+
+
+def test_their_daily_approvals_are_not_about_buying(rig, go):
+    r = rig(kind=Companies, llm=reads(release=("question", "It helps with that.")))
+    run(go, r, ("mail.received", mail("q1_cto", "Our security lead has to approve every release and that takes days. Would your pilot help with that?"), day(0)))
+    assert not [m for m in r.front.store.recall("r1", "person", "q1_cto") if m["key"] == "may not buy alone"]
+
+
+def test_no_mail_to_a_colleague_while_the_order_is_with_the_owner(rig, go):
+    r = rig(kind=Companies, llm=reads(approve=("question", "Fine."), order=("accept", "Good.")))
+    r.front.store.x("update contacts set size=8 where lead='q1'")
+    answers(r, "Yes, go ahead.")
+    run(go, r, ("mail.received", mail("q1_cto", "Could you do 10% less? Please order then."), day(0)), ("tick", {}, day(1)))
+    waiting = r.front.store.q("select 1 from actions where state='waiting' and contact='q1_cto'")
+    assert not waiting or not texts(r, "q1_em")
+
+
+@pytest.mark.parametrize("text", ["I would love to have this, but I do not sign for anything. Please do not write to Bo yourself, I will talk to him.", "I would love to have this, but I do not sign for anything. It goes to the bo team list."])
+def test_a_colleague_is_not_written_to_against_their_wish(rig, go, text):
+    r = rig(kind=Companies, llm=reads(love=("accept", "Good.")))
+    run(go, r, ("mail.received", mail("q1_cto", text), day(0)))
+    assert not texts(r, "q1_em") and not r.market.orders
+
+
+def test_if_not_we_buy_anyway_is_no_goodbye(rig, go):
+    d = data()
+    d["decisions"]["q1"] = {"approved": False, "hours": 5000}
+    r = rig(kind=Companies, llm=reads(less=("discount", "I will ask the owner.")), data=d)
+    run(go, r, ("mail.received", mail("q1_cto", "Could you do 10% less? If not, leave the price as it is and we will go ahead with the pilot."), day(0)),
+        ("approval.decided", {"approval_id": "ap_1", "approved": False, "subject": "q1"}, day(1)))
+    assert stage(r, "q1") != "declined"
+
+
+def test_a_price_named_in_the_answer_goes_to_the_owner(rig, go):
+    r = rig(kind=Companies, llm=reads(go=("accept", "Good."), wanted=("discount", "I will ask the owner."), **{"3,600": ("discount", "I will ask the owner.")}))
+    answers(r, "No. That is more than we wanted to pay, could you do $3,600?")
+    run(go, r, ("mail.received", mail("q1_cto", "Yes, let's do the pilot. I still have to get this signed off by our director. Please go ahead."), day(0)))
+    assert not r.market.orders and [a["amount"] for a in asked(r, "teamchat_request_approval", subject="q1")] == [360000]
+
+
+def test_the_owner_is_not_asked_the_same_price_twice(rig, go):
+    d = data()
+    d["decisions"]["q1"] = {"approved": False, "hours": 5000}
+    r = rig(kind=Companies, llm=reads(less=("discount", "I will ask the owner.")), data=d)
+    no = lambda n, t: ("approval.decided", {"approval_id": f"ap_{n}", "approved": False, "subject": "q1"}, day(t))
+    run(go, r, ("mail.received", mail("q1_cto", "Could you do it for 10% less?"), day(0)), ("mail.received", mail("q1_cto", "Better 20% less."), day(1)), no(1, 2), no(2, 3),
+        ("mail.received", mail("q1_cto", "Then 25% less?"), day(4)), no(3, 5))
+    assert [a["amount"] for a in asked(r, "teamchat_request_approval", subject="q1")] == [360000, 320000, 300000]
+    assert sum("answer is no" in t for t in texts(r, "q1_cto")) == 2

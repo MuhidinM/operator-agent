@@ -87,7 +87,7 @@ _WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter
                    rf"|\b(?:until|before) (?:you have heard|(?:{_WHO}|\w+ )(?:has|have|is|says|signs|approves|decides|meets|sits|agrees|releases|gives|confirms)\b)", re.I)
 _OPEN = re.compile(r"\b(?:needs?|get|getting|pending|subject to|await\w*|waiting for|once|as soon as|after|if)\b[^.?!\n]{0,45}\b(?:approval|approves?|approved|sign(?:ed|s)?[- ]?off|signature|signed|signs|green light|go-ahead|okays?|releases? the budget|agrees)\b"
                    r"|\brun (?:it|this|that) (?:past|by)\b|\bask my (?:boss|director|manager|cfo|ceo)\b|\bstill (?:has|have) to\b", re.I)
-_YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us (?:do|start|go|begin|order)|proceed|sign us up|put us down|count us in|(?:we'?ll|we will|i'?ll|i will) (?:take|buy|order)|ready to (?:start|order|go|buy)"
+_YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us (?:do|start|go|begin|order)|proceed|sign us up|we are in|we're in|count me in|put us down|count us in|(?:we'?ll|we will|i'?ll|i will) (?:take|buy|order)|ready to (?:start|order|go|buy)"
                   r"|(?:want|like|wish|decided|agreed|resolved) to (?:\w+ )?(?:start|order|buy|take|try|proceed|purchase|get|have|do)|want (?:the|this|a|your) pilot|(?:place|enter|arrange|make) (?:the|an|our|one) order|order (?:it|the|a|one|your)"
                   r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|works for (?:us|me)|happy with that|yes)\b", re.I)
 
@@ -95,7 +95,15 @@ _YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us 
 def who_decides(body: str) -> str | None:
     """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come. None: no sign."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())
+    text = re.sub(r"\b(?:do not|don't|does not|doesn't|no longer|not) (?:need|require|have to (?:get|ask))\b[^.?!]*|\bwithout (?:any|anyone's|further)\b[^.?!]*|\bno (?:further |other |more )?(?:approval|sign-?off|signature)\b[^.?!]*", " ", text, flags=re.I)  # "I do not need anyone's approval"
     return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else None
+
+
+def their_signer(body: str) -> bool:
+    """Do they say that somebody else decides about buying? Not: "our security lead has to approve every release", which is their daily work."""
+    text = " ".join(new_part(body).replace("\u2019", "'").split())
+    return any(_ELSE.search(x) and not re.search(r"\b(?:every|each|all|any)\b[\w ]{0,20}\b(?:releases?|changes?|deploy\w*|merges?|updates?|fix(?:es)?|versions?|pull requests?|line)\b", x, re.I)
+               for x in re.split(r"(?<=[.?!])\s+", text))
 
 
 def plain_yes(body: str) -> bool:
