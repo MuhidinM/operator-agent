@@ -77,3 +77,13 @@ def test_a_decision_nobody_announced_is_looked_up(rig, go):
 def test_the_start_week_from_an_answer(answer, asked, week):
     from operator_agent.client_market import free_week
     assert free_week(answer, asked, 1) == week
+
+
+def test_a_question_inside_an_order_is_answered(rig, go):
+    class Asks(Model):
+        def conversation(self, u):
+            v = super().conversation(u)
+            return v | {"reply": "Every change passes lint, typecheck and regression tests before merge."} if v["intent"] == "accept" else v
+    r = rig(kind=Companies, llm=Asks())
+    go(r.week(4))
+    assert any(m["to"] == "q1_cto" and "ordered" in m["text"] and "regression tests before merge" in m["text"] for m in r.market.sent)

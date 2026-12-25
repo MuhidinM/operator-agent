@@ -624,6 +624,12 @@ class Operator(ClientMarket):
                 body = self._safe(who, p, ev)
                 self.note(ev, "safe_reply", who, f"used the approved text; not supported: {found}")
                 break
+        answer = ""
+        if intent == "accept" and self.world.on and body and "?" in new_part(me["body"]) and not text_problems(body, p) and not [c for c in known if re.search(rf"\b{c}\b", body)]:
+            # they order and ask something in one mail: the answer goes out with the order, if every word of it is supported
+            if not (await self.agents.run("checker", f"check/{mail}/answer", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body))["unproven"]:
+                said = " ".join(x for x in re.split(r"(?<=[.!?])\s+", body) if not re.search(r"\bstart", x, re.I))  # the start week stands in the mail already
+                answer = said and "\n\n" + said
         c = s.contact(r, who)
         if self.world.on and c["lead"] and intent != "stop" and not maybe_stop and s.one("select 1 from contacts where run_id=? and lead=? and contact<>? and stopped=1", r, c["lead"], who):
             await self._act("record_inbound", who, mail, {"note": f"Wrote to us on their own: {new_part(me['body'])[:500]}"}, ev)
@@ -658,7 +664,7 @@ class Operator(ClientMarket):
             if intent in ("not_interested", "accept"):
                 self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
             if intent == "accept":
-                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": booked}, 3)
+                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": booked + answer}, 3)
             elif intent == "not_interested":
                 self._stage(who, "lost", ev, "they said no")
             elif s.contact(r, who)["stage"] in ("new", "contacted", "lost", "no_fit"):

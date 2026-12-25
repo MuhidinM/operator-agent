@@ -1,0 +1,67 @@
+{
+ "run": "companies-real-2",
+ "market": "Companies",
+ "commit": "e8d1075",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 62,
+ "slowest_event_s": 12.9,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "q1",
+   "company": "Tidewater Apps",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "q2",
+   "company": "Pinnow Studio",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 320000
+  },
+  {
+   "id": "q3",
+   "company": "Quarrel Finance",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: Before anyone here signs: do you have FedRAMP High and a dedicated HSM on our own premises? We cannot buy without both.. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "q4",
+   "company": "Lumen Clinics",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "q5",
+   "company": "Cobblestone Shop",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "q6",
+   "company": "Nib Robotics",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 450000
+  }
+ ]
+}
