@@ -16,11 +16,12 @@ class Front:
         self.transport, self.hook, self.seconds = world_transport, hook, seconds
         self.operators: dict[str, Operator] = {}
 
-    async def call(self, tool, args) -> dict:
+    async def call(self, tool, args, seconds=None) -> dict:
+        """seconds: how long an event may take when less than usual is left of its time."""
         h = {"describe": self.describe, "start_session": self.start_session, "deliver": self.deliver, "status": self.status, "stop": self.stop}.get(tool)
         if not h:
             raise ValueError(f"unknown tool {tool}")
-        return await h(args or {})
+        return await (h(args or {}, seconds) if tool == "deliver" else h(args or {}))
 
     def current(self) -> str | None:
         r = self.store.one("select run_id from runs order by created desc limit 1")
@@ -52,15 +53,20 @@ class Front:
         with self.store.tx():
             self.store.x("insert into runs(run_id,body,answer,virtual_now,created) values(?,?,?,?,?)", rid, json.dumps(body, ensure_ascii=False), json.dumps(answer),
                          str(a.get("virtual_now")), time.time())
+            given, notes = self.registry.from_session(a.get("products"))
+            if given:
+                self.store.x("update runs set products=? where run_id=?", json.dumps([p.model_dump() for p in given]), rid)
+            for n in notes:
+                self.store.trace(rid, None, "for_owner", about="products", contact=None, text=n)
             self.store.x("insert or replace into secrets(run_id,world) values(?,?)", rid, json.dumps(w))
             self.store.trace(rid, None, "session", **body)
         return answer
 
-    async def deliver(self, a):
+    async def deliver(self, a, seconds=None):
         rid = self.current()
         if not rid:
             return {"event_id": a.get("event_id"), "status": "ignored", "summary": "no open session"}
-        return await self.operator(rid).deliver(str(a["event_id"]), str(a["kind"]), a.get("virtual_now"), a.get("payload") or {})
+        return await self.operator(rid).deliver(str(a["event_id"]), str(a["kind"]), a.get("virtual_now"), a.get("payload") or {}, seconds)
 
     async def status(self, _):
         rid = self.current()

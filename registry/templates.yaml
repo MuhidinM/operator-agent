@@ -1,4 +1,10 @@
 # Mails that read the same for every product. A product entry may replace any of them.
+subject: "An idea for {company}"
+first: "Hello {name},\n\n{opening}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nWould this be useful to you?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
+followup: "Hello {name},\n\n{line}\n\nThe price is {price} {currency} and delivery takes {days} working days. If it is not for you, say so and we will stop.\n\n{sender}"
+fixed_slots:
+  opening: [We are writing because our offer may fit your company.]
+  line: [We wanted to ask once more whether this would help you., One pilot is enough to see whether this helps you., This is a short reminder of our offer.]
 safe_reply: "Hello {name},\n\nThank you for your message. What I can say for certain: {offer} The price is {price} {currency} and delivery takes {days} working days. I am checking the rest with {owner} and will come back to you.\n\n{sender}"
 owner_answers: "Hello {name},\n\nThank you. I cannot answer this myself, so I have passed your mail to {owner}, who will write to you.\n\n{sender}"
 offer: "Hello {name},\n\n{owner} has agreed to {price} {currency} for this pilot. Everything else stays the same, and it is delivered in {days} working days. Shall we go ahead?\n\n{sender}"

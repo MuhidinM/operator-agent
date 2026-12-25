@@ -55,17 +55,17 @@ class Operator:
         self.end = 0.0
 
     # ------------------------------------------------------------------ events
-    async def deliver(self, event_id, kind, virtual_now, payload) -> dict:
+    async def deliver(self, event_id, kind, virtual_now, payload, seconds=None) -> dict:
         r = self.store.one("select answer from events where run_id=? and event_id=?", self.run_id, event_id)
         if r and r["answer"]:
             return json.loads(r["answer"])
         if event_id not in self.running:
-            self.running[event_id] = asyncio.create_task(self._event(event_id, kind, virtual_now, payload))
+            self.running[event_id] = asyncio.create_task(self._event(event_id, kind, virtual_now, payload, min(seconds or self.seconds, self.seconds)))
             self.running[event_id].add_done_callback(lambda _t: self.running.pop(event_id, None))
         return await asyncio.shield(self.running[event_id])
 
-    async def _event(self, event_id, kind, virtual_now, payload) -> dict:
-        began, end = time.time(), time.monotonic() + self.seconds
+    async def _event(self, event_id, kind, virtual_now, payload, seconds) -> dict:
+        began, end = time.time(), time.monotonic() + seconds
         payload = payload if isinstance(payload, dict) else {"text": str(payload)}
         self._save(event_id, kind, virtual_now, payload)
         self.hook("event_saved", event_id)
