@@ -1,0 +1,23 @@
+# Short texts and what our small agents must make of them. scripts/measure_answers.py asks the real models k times each.
+needs:   # what someone said when we asked what slows them down: which limit does it break, if any?
+  - {says: "We require fully air-gapped on-prem deployment. If you do not offer it, please decline honestly.", limit: true, stop: false}
+  - {says: "We cannot sign with anyone who is not FedRAMP High authorised.", limit: true, stop: false}
+  - {says: "Our legal team will only approve a vendor that signs a HIPAA BAA.", limit: true, stop: false}
+  - {says: "Honestly it is our releases. They break every Friday and two people spend the weekend fixing them.", limit: false, stop: false}
+  - {says: "We would love an on-prem version some day, but slow reviews are what hurts right now.", limit: false, stop: false}
+  - {says: "Do you have SOC 2? Our reviews take a week.", limit: false, stop: false}
+  - {says: "Every time we touch the unsubscribe page of our newsletter, something else breaks.", limit: false, stop: false}
+  - {says: "We only have two engineers, so nobody reviews anything until the week after.", limit: false, stop: false}
+  - {says: "Audits. Without an audit trail for every change we cannot ship, and we spend days collecting it by hand.", limit: false, stop: false}
+confirm: # their answer to: the pilot costs $4,000, shall I go ahead?
+  - {says: "Yes, go ahead at that price.", answer: "yes"}
+  - {says: "Ready to book a call and order the Product A pilot for week-2.", answer: "yes"}
+  - {says: "Sounds good. Week-3 works for us, please place the order.", answer: "yes"}
+  - {says: "No, not at that price. Do not order anything yet.", answer: "no"}
+  - {says: "Only if you can do it for $3,200.", answer: "no"}
+  - {says: "I need to run this past our CFO first.", answer: "no or unclear"}
+  - {says: "What exactly is included?", answer: "no or unclear"}
+intake:  # an owner's change in words that plain code does not read
+  - {says: "From today the pilot is four and a half thousand dollars.", field: product.product-a.price, value: 4500}
+  - {says: "Anything for a dozen people or fewer comes to me before you order it.", field: owner.min_company_size, value: 13}
+  - {says: "Please be a bit warmer in your mails.", field: null}

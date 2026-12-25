@@ -34,7 +34,7 @@ class Run:
         return sum(c["tokens_in"] for c in self.ok), sum(c["tokens_out"] for c in self.ok)
 
 
-team, solo = [Run(n) for n in F["version"]], [Run(n) for n in F["one_agent"]]
+team, same, solo = ([Run(n) for n in F[k]] for k in ("version", "team", "one_agent"))
 mean = lambda xs: sum(xs) / len(xs)
 every = lambda runs: sum(all(r.ends[p] for r in runs) for p in runs[0].ends)
 
@@ -71,7 +71,11 @@ table(["Story", "What we ask", "Right"], [[c["story"], c["asks"], f"{c['right']}
 ru = J(f"evals/rules/{F['rules']}.json")
 say("## Owner rules", "", f"{sum(x['holds'] for x in ru['rules'].values())} of {len(ru['rules'])} groups hold, commit `{ru['commit']}`. File: `evals/rules/{F['rules']}.json`. Which tests: `evals/rules.yaml`.", "")
 
-say("## One agent or several", "", "Same commit, same market. The single agent gets every instruction and every context part; it has no second reader.", "")
+an = J(f"evals/answers/{F['answers']}.json")
+say("## Reading short answers", "", f"{len(an['cases'])} short texts for the three small agents (a condition we cannot meet, a yes to a price, an owner's change), {an['k']} times each with real models: **{an['every_time']} of {len(an['cases'])}** right every time. "
+    f"Cases: `evals/answers.yaml`. File: `evals/answers/{F['answers']}.json`.", "")
+
+say("## One agent or several", "", f"Both on commit `{same[0].score['commit']}`, on the same market. This comparison was made one step before the version we hand in; the faults fixed after it are not about splitting the work. The single agent gets every instruction and every context part; it has no second reader.", "")
 def col(rs):
     return [f"{sum(r.score['right'] for r in rs)} of {sum(r.score['of'] for r in rs)}", f"{every(rs)} of {len(rs[0].ends)}", sum(r.score["orders"] for r in rs), sum(len(r.score["violations"]) for r in rs),
             f"{mean([len(r.ok) for r in rs]):.0f}", f"{mean([r.tokens()[0] for r in rs]):,.0f}", f"{mean([r.tokens()[0] / max(len(r.ok), 1) for r in rs]):,.0f}", f"{mean([r.n('agent_retry') for r in rs]):.0f}",
@@ -82,11 +86,11 @@ judged = J(f"evals/judge/{F['judge']}.json")["runs"]
 def audit(rs):
     x = [judged[r.name] for r in rs]
     return f"{sum(q['mails_with_unsupported'] for q in x)} of {sum(q['mails'] for q in x)}"
-table(["Measure", "Team", "One agent"], [list(x) for x in zip(MEASURES + ["Mails with a statement that a separate judge could not find in the sources"], col(team) + [audit(team)], col(solo) + [audit(solo)])])
+table(["Measure", "Team", "One agent"], [list(x) for x in zip(MEASURES + ["Mails with a statement that a separate judge could not find in the sources"], col(same) + [audit(same)], col(solo) + [audit(solo)])])
 
 say("## What each specialist adds", "", "The same team with one agent switched off. Same commit, same market, three runs each.", "")
 off = {k: [Run(n) for n in v] for k, v in F["without"].items()}
-table(["Measure", "Whole team"] + [f"Without the {k}" for k in off], [list(x) for x in zip(MEASURES + ["Mails with a statement that a separate judge could not find in the sources"], col(team) + [audit(team)], *(col(v) + [audit(v)] for v in off.values()))])
+table(["Measure", "Whole team"] + [f"Without the {k}" for k in off], [list(x) for x in zip(MEASURES + ["Mails with a statement that a separate judge could not find in the sources"], col(same) + [audit(same)], *(col(v) + [audit(v)] for v in off.values()))])
 say(f"The judge is the larger free model with other instructions than our checker; code then checks each source it names. It makes mistakes in both directions, so compare the columns, and read `evals/judge/{F['judge']}.json` for the statements themselves.", "")
 
 pr = J(f"evals/promises/{F['promises']}.json")

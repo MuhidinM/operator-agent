@@ -23,6 +23,16 @@ TEAM_QUESTIONS = [(r"owner|ceo", "Before I write to anyone: what must I always h
 WEEK = re.compile(r"\bweek[\s-]?(\d{1,2})\b", re.I)
 
 
+MUST = re.compile(r"\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
+
+
+def hard_condition(words, answer, limit) -> bool:
+    """Do they say it as a must, and is it about the thing we do not have? Both have to stand in the sentence the words come from."""
+    stems = lambda t: {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo"}
+    said = [s for s in re.split(r"(?<=[.!?])\s+", answer) if quoted(words, s)] or [answer]
+    return any(MUST.search(s) and stems(s) & stems(limit) for s in said)
+
+
 class ClientMarket:
     """Mixed into Operator. Every method does nothing in a market of the other kind."""
 
@@ -167,9 +177,9 @@ class ClientMarket:
             s.remember(r, "person", who, "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
             s.add_work(r, f"needs/{who}", "needs", who, a["event_id"], {"answer": said[:1500], "maybe_stop": stop == "maybe"}, 2)
 
-    async def _do_needs(self, w, d):
-        """Did their answer hold a condition the client says it cannot meet? Then we say so and the owner hears it, before anyone sells anything there."""
-        s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
+    async def _read_need(self, key, event_id, who, answer) -> dict:
+        """The needs agent's reading of an answer: {limit, words, stop}. Code checks that the limit exists and the words are theirs."""
+        p = self._product(who)
         limits = {x.id: x.text for x in p.limits}
 
         def fits(v):
@@ -178,9 +188,16 @@ class ClientMarket:
                 return
             if v["limit"] not in limits:
                 raise ValueError(f"limit must be one of {sorted(limits)} or null")
-            if not quoted(str(v["words"] or ""), d["answer"]):
+            if not quoted(str(v["words"] or ""), answer):
                 raise ValueError("words must stand in their answer, copied exactly")
-        v = await self.agents.run("needs", w["key"], ev, self.end, contact=who, product=p.id, answer=d["answer"], check=fits)
+            if not hard_condition(str(v["words"]), answer, limits[v["limit"]]):  # a complaint or a wish: they can still buy
+                v["limit"] = v["words"] = None
+        return await self.agents.run("needs", key, event_id, self.end, contact=who, product=p.id, answer=answer, check=fits)
+
+    async def _do_needs(self, w, d):
+        """Did their answer hold a condition the client says it cannot meet? Then we say so and the owner hears it, before anyone sells anything there."""
+        s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
+        v, limits = await self._read_need(w["key"], ev, who, d["answer"]), {x.id: x.text for x in p.limits}
         if d["maybe_stop"] and v["stop"] is True:
             with s.tx():
                 self._stop_contact(who, ev, "asked to stop when we asked them a question")

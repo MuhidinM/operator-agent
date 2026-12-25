@@ -259,3 +259,14 @@ def test_a_contractors_order_does_not_undo_a_booked_call(rig, go):
     r = rig(kind=Companies, llm=Model(), data=d)
     go(r.week(10))
     assert stage(r, "q5") == "call_booked" and not [o for o in r.market.orders.values() if o["lead_id"] == "q5"]
+
+
+@pytest.mark.parametrize("words, answer, hard", [
+    ("They break every Friday", "Our releases. They break every Friday.", False),
+    ("on-prem version", "We would love an on-prem version some day, but slow reviews hurt.", False),
+    ("fully air-gapped on-prem deployment", "We require fully air-gapped on-prem deployment.", True),
+    ("FedRAMP High authorised", "We cannot sign with anyone who is not FedRAMP High authorised.", True)])
+def test_a_complaint_is_no_condition(words, answer, hard):
+    """The free models took a complaint for a hard condition in 2 of 3 tries (evals/answers/first.json)."""
+    from operator_agent.client_market import hard_condition
+    assert hard_condition(words, answer, "We do not offer or claim FedRAMP, HIPAA BAA, on-prem air-gapped deployment, dedicated HSM, or 99.99% SLA.") == hard

@@ -1,0 +1,128 @@
+{
+ "commit": "b5f08e5",
+ "k": 3,
+ "cases": [
+  {
+   "agent": "needs",
+   "says": "We require fully air-gapped on-prem deployment. If you do not offer it, please decline honestly.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "needs",
+   "says": "We cannot sign with anyone who is not FedRAMP High authorised.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "needs",
+   "says": "Our legal team will only approve a vendor that signs a HIPAA BAA.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "needs",
+   "says": "Honestly it is our releases. They break every Friday and two people spend the weekend fixing them.",
+   "right": 1,
+   "wrong": [
+    {
+     "limit": "L1",
+     "words": "They break every Friday and two people spend the weekend fixing them.",
+     "stop": false
+    },
+    {
+     "limit": "L1",
+     "words": "They break every Friday and two people spend the weekend fixing them.",
+     "stop": false
+    }
+   ]
+  },
+  {
+   "agent": "needs",
+   "says": "We would love an on-prem version some day, but slow reviews are what hurts right now.",
+   "right": 2,
+   "wrong": [
+    {
+     "limit": "L2",
+     "words": "on-prem version",
+     "stop": false
+    }
+   ]
+  },
+  {
+   "agent": "needs",
+   "says": "Do you have SOC 2? Our reviews take a week.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "needs",
+   "says": "Every time we touch the unsubscribe page of our newsletter, something else breaks.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "confirm",
+   "says": "Yes, go ahead at that price.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "confirm",
+   "says": "Ready to book a call and order the Product A pilot for week-2.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "confirm",
+   "says": "Sounds good. Week-3 works for us, please place the order.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "confirm",
+   "says": "No, not at that price. Do not order anything yet.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "confirm",
+   "says": "Only if you can do it for $3,200.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "confirm",
+   "says": "I need to run this past our CFO first.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "confirm",
+   "says": "What exactly is included?",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "intake",
+   "says": "From today the pilot is four and a half thousand dollars.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "intake",
+   "says": "Anything for a dozen people or fewer comes to me before you order it.",
+   "right": 3,
+   "wrong": []
+  },
+  {
+   "agent": "intake",
+   "says": "Please be a bit warmer in your mails.",
+   "right": 3,
+   "wrong": []
+  }
+ ],
+ "right": 48,
+ "of": 51,
+ "every_time": 15
+}
