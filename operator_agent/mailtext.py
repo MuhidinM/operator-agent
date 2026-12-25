@@ -115,6 +115,13 @@ def conditional(answer: str) -> bool:
     return bool(who_decides(text)) or bool(re.search(r"\bas long as\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
 
 
+def points_to_mail(answer: str) -> bool:
+    """"I only give my yes by mail, please go by my last one": they answer our question with what they wrote. Not when the answer takes something back or names somebody else."""
+    text = answer.replace("\u2019", "'")
+    return bool(re.search(r"\b(?:by|in|per) (?:e-?)?mail\b|\b(?:last|latest|my) (?:e-?)?mail\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
+        and not re.search(r"\b(?:cancel\w*|took (?:it )?back|take (?:it |that )?back|chang\w+ (?:my|our) minds?|(?:not|n't) (?:want|interested|need)|too (?:much|expensive|high)|withdr\w+)\b", text, re.I)
+
+
 def simple_order(body: str) -> bool:
     """Short, plain, and nothing in it that could still be open. Every other yes is asked back: one question costs less than an order that nobody wanted yet."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())

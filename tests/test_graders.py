@@ -248,3 +248,34 @@ def test_leave_is_no_opening(rig, go):
     r.market._asked = lambda who, q: {"persona_id": who, "reply": "I am on leave until the third week. Can it wait until I am back at my desk?"}
     run(go, r, ("tick", {}, day(0)))
     assert r.market.sent and not any("leave" in m["text"] or "You told us" in m["text"] for m in r.market.sent)
+
+
+BY_MAIL = "I only give my yes by mail, and only against money that has been released. Please go by the last mail you have from me."
+
+
+@pytest.mark.parametrize("text, said, ordered", [
+    ("Good morning, the budget was released today and the $4,000 for your pilot is in it. Please go ahead and place the order for us, yes.", BY_MAIL, 1),
+    ("We set aside up to $5,000. Yes, please go ahead with the order. If somebody on your side has to sign for it first, that is no trouble.", "My yes comes by mail, in week-4 and no sooner.", 1),
+    ("Fair is over! The pilot, lets do it, please order it for us. No idea what it costs by now, but yes, under 5,000 just do it.", "After the toy fair, sure, that price is ok. Not before I wrote you that its over though.", 1),
+    ("The pilot: please order it for us, under 3,000 just do it.", BY_MAIL, 0),                       # their ceiling is below the price
+    ("Please go ahead and place the order for us.", BY_MAIL, 0),                                       # their mail names no price
+    ("Please go ahead with the pilot at $4,000 as soon as the board has met.", BY_MAIL, 0),            # still open in the mail itself
+    ("Please go ahead and place the order, $4,000 is fine.", "I wrote to you too early, I have changed my mind.", 0),
+    ("Please go ahead and place the order, $4,000 is fine.", "My mail said it: Cornelia has to approve this first.", 0),
+])
+def test_a_yes_given_by_mail_counts_when_they_point_to_it(rig, go, text, said, ordered):
+    """Seen in week-busy-1 and week-careful-1: four clear orders were lost because the answer to our question was "go by my mail"."""
+    r = rig(kind=Companies, llm=reads(order=("accept", "Good.")))
+    r.market._asked = lambda who, q: {"persona_id": who, "reply": said if q.startswith("To confirm") else "Nothing special."}
+    run(go, r, ("mail.received", mail("q1_cto", "Our budget opens on Thursday. Do not order anything yet."), day(0)), ("mail.received", mail("q1_cto", text), day(1)), ("tick", {}, day(2)))
+    assert len(r.market.orders) == ordered
+
+
+def test_what_we_have_is_no_missing_condition(rig):
+    from operator_agent.client_market import covered
+    from types import SimpleNamespace as N
+    p = N(claims=[N(text="SOC 2 Type I report."), N(text="Immutable per-change provenance log with actor identity and timestamps.")])
+    limit = "We do NOT hold SOC 2 Type II, FedRAMP High, HIPAA BAA, or customer-managed on-prem HSM support."
+    has = lambda t: covered(t, t, limit, p)
+    assert has("Suppliers who cannot show me a SOC 2 Type I report and a record of who changed what")
+    assert not any(has(t) for t in ("Suppliers who cannot show me a SOC 2 Type II report", "a SOC 2 Type I report and a HIPAA BAA", "We need an HSM", "a SOC 2 Type I report and servers in our own cellar"))

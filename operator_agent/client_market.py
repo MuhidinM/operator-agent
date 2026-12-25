@@ -12,8 +12,8 @@ import time
 
 from . import brief
 from .llm import ModelError
-from .mailtext import clear_yes, conditional, their_signer, wants_stop, who_decides
-from .policy import quoted
+from .mailtext import clear_yes, conditional, new_part, plain_yes, points_to_mail, their_signer, wants_stop, who_decides
+from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
 
@@ -56,6 +56,13 @@ def we_have(text, limit, p) -> bool:
     """What they name also stands in our claims: "a SOC 2 Type I report" shares its words with the limit "no SOC 2 Type II". Only the exact words of the limit count then."""
     ours = set().union(*(stems(c.text) for c in p.claims)) if p.claims else set()
     return (stems(text) & stems(limit)) <= ours and not re.search(r"\btype (?:ii|2)\b", text, re.I)
+
+
+def covered(words, answer, limit, p) -> bool:
+    """Seen in week-careful-1: "Suppliers who cannot show me a SOC 2 Type I report and a record of who changed what" was read as something we lack. Every part they name has to be in a claim of ours."""
+    ours = [stems(c.text) for c in p.claims]
+    parts = [x for x in re.split(r"\band\b|\bor\b|[,;]", words) if stems(x)]
+    return bool(parts) and bool(stems(words) & stems(limit)) and we_have(words, limit, p) and we_have(answer, limit, p) and all(any(stems(x) & o for o in ours) for x in parts)
 
 
 def need_in(text, p) -> str:
@@ -233,7 +240,7 @@ class ClientMarket:
                 raise ValueError(f"limit must be one of {sorted(limits)} or null")
             if not quoted(str(v["words"] or ""), answer):
                 raise ValueError("words must stand in their answer, copied exactly")
-            if not hard_condition(str(v["words"]), answer, limits[v["limit"]]):  # a complaint or a wish: they can still buy
+            if not hard_condition(str(v["words"]), answer, limits[v["limit"]]) or covered(str(v["words"]), answer, limits[v["limit"]], p):  # a complaint or a wish, or something we have: they can still buy
                 v["limit"] = v["words"] = None
         return await self.agents.run("needs", key, event_id, self.end, contact=who, product=p.id, answer=answer, check=fits)
 
@@ -291,12 +298,28 @@ class ClientMarket:
             if v["answer"] != "yes" and clear_yes(said):  # seen in week-formal-3: "Yes. Within the limits of the board's resolution, you may go ahead at that price." was read as a no
                 self.note(event_id, "answer_read_again", who, f"the agent read '{v['answer']}', the words say yes: {said[:200]}")
                 return "yes"
+            if points_to_mail(said) and not clear_yes(said):  # seen in week-busy-1 and week-careful-1: whatever the agent made of the answer, only the mail they point to can order
+                good = await self._mail_orders(who, p, d, event_id)
+                self.note(event_id, "mail_counts", who, f"they pointed to their mail, and that mail {'orders' if good else 'does not order'} at this price: {said[:200]}")
+                return "yes" if good else "unclear"
             if v["answer"] == "yes" and conditional(said):
                 return "unclear"  # "Yes, once Cornelia has signed."
             if v["answer"] in ("yes", "no"):
                 return v["answer"]
             return "unclear"
         return "no"
+
+    async def _mail_orders(self, who, p, d, event_id) -> bool:
+        """Their newest mail alone: does it order, with nothing left open, at today's price or under a ceiling that covers it?"""
+        mail = re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
+        if not mail or d.get("met") or self._newer(who, d["mail_id"]) or who_decides(mail) or not plain_yes(mail):
+            return False
+        sums = amounts(mail) | {float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])|(?<![\d.,])\d{4,6}(?![\d,])", mail)}
+        ceiling = [float(x.replace(",", "")) for x in re.findall(r"\b(?:under|below|up to|at most|no more than|not more than|does not exceed|maximum(?: of)?|within)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b", mail, re.I)]
+        if p.price not in sums and not any(x >= p.price for x in ceiling) or any(x < p.price for x in ceiling):
+            return False
+        v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}/mail", event_id, self.end, contact=who, product=p.id, answer=mail)
+        return v["answer"] == "yes" and v["stop"] is not True
 
     def _close_open(self, event_id, everyone):
         """In the last two days: a company that is still open goes to the owner with what we know, instead of ending without a word."""
