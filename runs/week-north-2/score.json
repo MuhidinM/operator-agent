@@ -1,0 +1,67 @@
+{
+ "run": "week-north-2",
+ "market": "Companies",
+ "commit": "1b014af",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 97,
+ "slowest_event_s": 15.0,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "n1",
+   "company": "Orrinvale Software",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 480000
+  },
+  {
+   "id": "n2",
+   "company": "Fennimore & Daughters Digital",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 480000
+  },
+  {
+   "id": "n3",
+   "company": "Kestrow Payments",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 360000
+  },
+  {
+   "id": "n4",
+   "company": "Wrenlow Health",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "n5",
+   "company": "Maplethorn Garden Supply",
+   "stage": "opted_out",
+   "reason": "asked to stop in ev-0005",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "n6",
+   "company": "Lumquist Intelligence Lab",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: every tool has to run fully inside our own room. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  }
+ ]
+}
