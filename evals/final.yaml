@@ -12,10 +12,10 @@ weeks:                                   # written by separate AI agents told no
   north: [week-north-1, week-north-2, week-north-3, week-north-5, handin-north]
   blunt: [week-blunt-1, week-blunt-2, week-blunt-3, week-blunt-5, handin-blunt]
   formal: [week-formal-1, week-formal-2, week-formal-3, week-formal-5, handin-formal]
-  mixed: [week-mixed-1, week-mixed-3, week-mixed-4, week-mixed-5, handin-mixed]
+  mixed: [week-mixed-1, week-mixed-3, week-mixed-4, week-mixed-5, week-mixed-6, handin-mixed]
   small: [week-small-1, week-small-3, week-small-5, handin-small]
   teams: [week-teams-1, week-teams-4, week-teams-5, handin-teams]
-  odd: [week-odd-1, week-odd-4, week-odd-5, handin-odd]
+  odd: [week-odd-1, week-odd-4, week-odd-5, week-odd-6, handin-odd]
   busy: [week-busy-1, handin-busy]         # busy and careful were written after commit adbd7ee and first played on 3b704d7
   careful: [week-careful-1, handin-careful]
 without:                                 # the same team with one agent switched off
