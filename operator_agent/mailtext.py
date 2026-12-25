@@ -90,6 +90,7 @@ _WHO = r"(?:our|the|my) (?:board|boss|cfo|ceo|cto|director|lawyers?|legal|securi
 _WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter|book) (?:(?:anything|any|it|the \w+|just) )?(?:yet|until|before|just yet)\b(?! (?:week|\w+day|the \d|\d|january|february|march|april|may|june|july|august|september|october|november|december))"
                    r"|\b(?:do not|don'?t) (?:start|order) anything\b|\bnot (?:yet )?(?:as )?an order\b|\bmay not (?:place|give|commit|order)\b"
                    r"|\bi (?:do not|don'?t|cannot|can'?t|may not) (?:sign|approve|buy|order|purchase|place an(?:y)? order)\b(?: (?:anything|it|this|that|one|a pilot|the pilot|yet))? (?:before|until|till|earlier than) (?:then|that (?:day|date)|(?:the )?\d|(?:the )?(?:new|next) \w+|(?:\w+day)\b|(?:january|february|march|april|may|june|july|august|september|october|november|december)\b)"
+                   r"|\b(?:do not|don'?t|not to) (?:(?:start|begin) (?:or|and) )?(?:order|place|enter)(?: (?:anything|any|it|one|the \w+|just|or start|or begin))? (?:until|before)\b"  # with a date too: only a start may have one
                    rf"|\b(?:until|before) (?:you have heard|(?:{_WHO}|\w+ )(?:has|have|is|says|signs|approves|decides|meets|sits|agrees|releases|gives|confirms)\b)", re.I)
 _OPEN = re.compile(r"\b(?:needs?|get|getting|pending|subject to|await\w*|waiting for|once|as soon as|after|if)\b[^.?!\n]{0,45}\b(?:approval|approves?|approved|sign(?:ed|s)?[- ]?off|signature|signed|signs|green light|go-ahead|okays?|releases? the budget|agrees)\b"
                    r"|\brun (?:it|this|that) (?:past|by)\b|\bask my (?:boss|director|manager|cfo|ceo)\b|\bstill (?:has|have) to\b", re.I)
@@ -121,7 +122,7 @@ def conditional(answer: str) -> bool:
     text = re.sub(r"(?:(?<=[.!?])|^|\n)\s*(?:and |so )?when (?:do|does|can|could|will|would|are|is|may|shall|should)\b[^.?!]*\?", " ", text, flags=re.I)  # "When do you start?" asks, it sets no condition
     text = re.sub(r"\bafter all\b(?=\s*(?:[.,;!?]|$|(?:and|so|but|to|for|with|at|in|from|now|please|we|i|you)\b))|\bif all goes (?:well|to plan)\b(?=,? (?:we|i)\b)", " ", text, flags=re.I)  # the idiom, not "after all the papers are signed"
     text = re.sub(r"\b(?:let (?:me|us) know|tell (?:me|us)|write (?:to )?(?:me|us)) (?:when|if)\b[^.?!]*|\bif you (?:need|want|have (?:any )?(?:more |other )?questions?)\b[^.?!]*|\bafter (?:the |you |it |your )*(?:start|begin|order|go live)\w*", " ", text, flags=re.I)  # what comes after the order
-    return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:(?:it|that|this)\b(?! (?:can|could) be (?:live|ready|done|running|delivered|finished))|(?:the |that |this )?(?:next )?week))", text, re.I))
+    return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to|still depends? on)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:(?:it|that|this)\b(?! (?:can|could) be (?:live|ready|done|running|delivered|finished))|(?:the |that |this )?(?:next )?week))", text, re.I))
 
 
 _MONTHS = "january february march april may june july august september october november december".split()
@@ -154,15 +155,55 @@ _AWAY = re.compile(r"\b(?:until|till|before|after|holiday|vacation|travel\w*|awa
 
 
 _DAY = re.sub(r"\?P<\w+>", "?:", _DATE)
-_START_WISH = re.compile(rf"[,;]?\s*(?:\b(?:but|and|so|only|then|just)\b,?\s+)*(?:\bplease\s+)?(?:\b(?:we (?:can|could|should|may|must)|you (?:could|should|must)) )?(?:\b(?:only|not|do not|don't) )?(?<!you may )(?<!you can )(?<!may now )(?<!can now )(?<!may then )(?<!can then )\b(?:start|begin)(?:ing|s)?\b(?:(?!\b(?:if|once|when|unless|until|provided|approv\w*|sign\w*|order\w*|and|or)\b)[^.?!;,]){{0,40}}?\b(?:not before|no (?:earlier|sooner) than|not (?:earlier|sooner) than|before|until|from|after|on|in|of)\s+(?:the\s+)?(?:week (?:from|of|starting|beginning)\s+)?(?:(?:on\s+)?\w+day,?\s+)?(?:the\s+)?(?P<date>{_DAY})(?:\s+on(?:wards?)?\b)?(?:,?\s+(?:not (?:before|earlier|sooner)|or later|at the earliest)\b)?", re.I)
-_TILL_THEN = re.compile(rf"[,;:]?\s*(?:\b(?:because|as|since)\b\s+)?\b(?:until|till|before)\s+(?:then|that|(?:the\s+)?{_DAY})\b,?\s+(?:we|i|our|my|the|nobody|everybody|everyone|all)\b(?![^.?!;]*\b(?:approv|sign|decid|agree|confirm|board|lawyer|legal|budget|order|yes|okay|ok|allowed|contract|money|check)\w*)(?:(?!, so\b)[^.?!;])*", re.I)
+_WHEN = rf"(?:the\s+)?(?:week (?:from|of|starting|beginning)\s+)?(?:(?:on\s+)?\w+day,?\s+)?(?:the\s+)?(?P<date>{_DAY}|(?:end|last week) of (?:{'|'.join(_MONTHS)})\b)(?:\s+on(?:wards?)?\b)?(?:,?\s+(?:not (?:before|earlier|sooner)|or later|at the earliest)\b)?"
+_PILOT = r"(?:(?:the|your|this|one|a|our) (?:\w+ )?pilot(?: project)?|(?:the|your) (?:work|project))"
+_START_WISH = re.compile(rf"[,;]?\s*(?:\b(?:but|and|so|only|then|just)\b,?\s+)*(?:\bplease,?\s+)?(?P<who>\b(?:(?:we|you|it|{_PILOT}|your (?:people|team)) (?:can|could|should|may|must|will|would)(?: (?:now|then|only))?|(?:can|could|would) you|(?:we|i)(?:'d| would)? (?:like|want|wish|prefer|need)(?: (?:you|it|{_PILOT}))? to) )?(?P<no>\b(?:not|do not|don't) )?(?:\bonly )?"
+                         rf"\b(?:start|starting|begin|beginning|kick off|kicking off)\b(?:,? (?:it|this|work|only|please|here|then|(?:with|for) (?:us|it)|(?:with )?{_PILOT}))*(?:,?\s+(?P<how>not (?:before|until|till)|(?:no|not) (?:earlier|sooner) than|before|until|till|from|as of|after|on|in|of))?\s+{_WHEN}", re.I)
+_TOO_EARLY = re.compile(rf"[,;]?\s*(?:\b(?:but|and)\b\s+)?\b(?:a |the )?(?P<no>start(?:ing)?) (?P<how>on|in|before) {_WHEN} (?:is|would be) (?:\w+ )?too (?:early|soon)(?: for us)?\b", re.I)
+_EARLIEST = re.compile(rf"[,;]?\s*(?:\b(?:but|and)\b\s+)?\b(?:(?:the|our) (?:earliest (?:possible )?start(?: date)?|start date)(?: (?:for us|on our side))? (?:is|would be)|with (?:a|the) start)(?: (?P<how>on|in|from))? {_WHEN}", re.I)
+_NOT_BEFORE = re.compile(rf"(?:^|(?<=[.?!;,]))\s*(?:but\s+)?(?:please,?\s+)?(?P<how>not (?:before|until)) {_WHEN}(?:,?\s+please\b)?", re.I)
+_THEIRS = r"(?:we|i|our|my|the|nobody|everybody|everyone|all)\b"
+_TILL_THEN = re.compile(rf"[,;:]?\s*(?:\b(?:because|as|since)\b\s+)?\b(?:until|till|before)\s+(?:then|that|(?:the\s+)?{_DAY})\b,?\s+(?P<why>{_THEIRS}(?:(?!, so\b)[^.?!;])*)", re.I)
+_AWAY_TILL = re.compile(rf"(?:^|(?<=[.?!;,])|[,;]?\s*\b(?:because|as|since)\b)\s*(?P<why>{_THEIRS}[^.?!;,]*?)\s(?:until|till)\s+(?:then|that|(?:the\s+)?{_DAY})\b(?=\s*(?:[.?!;,]|$|and (?:nobody|everybody|everyone|we have no)\b))", re.I)
+_BUSY = re.compile(r"\b(?:inventory|stock-?(?:taking| ?count)?|holidays?|vacation|leave|away|travel\w*|closed|shut|busy|occupied|no (?:time|capacity)|short[- ]?(?:staffed|handed)|(?:nobody|no one) (?:\w+ )?(?:here|there|in|around|free|available|has time)|nobody has time|moving|(?:a|an|our|the next|another) (?:\w+ )?(?:move|fair|release|launch|migration))\b", re.I)
+_STILL_OPEN = re.compile(r"\b(?:approv|sign|deci[ds]|agree|confirm|board|lawyer|legal|budget|order|yes|ok|allowed|contract|money|fund|pay|check|review|vot(?:e|ing)|committee|council|compar|supplier|offer|look|read|discuss|talk|ask|clear|cfo|ceo|cto|boss|director|manage|owner|purchas|procure|financ|auditor|wait|quote|price)\w*", re.I)
 
 
-def start_wish(text: str) -> tuple[str, list[str]]:
-    """(the text without it, the dates) of a wish for the start: "please start not before 25 January, until then we have inventory". It says when to begin and leaves nothing open. "Don't order before 25 January" is something else."""
-    flat = " ".join(str(text or "").replace("\u2019", "'").split())
-    dates = [m["date"] for m in _START_WISH.finditer(flat)]
-    return (" ".join(_START_WISH.sub(" ", _TILL_THEN.sub(" ", flat)).split()), dates) if dates else (str(text or ""), [])
+def _only_busy(m) -> str:
+    """A reason for the date goes when it only says that they have no time until then. Everything else stays, and "until" keeps the yes open: "until then our CFO has to release the funds"."""
+    parts = re.split(r"(,|\band\b|\bbut\b)", m["why"])
+    if _STILL_OPEN.search(m["why"]) or not _BUSY.search(parts[0]):
+        return re.sub(r"\bbefore\b", "until", m[0], count=1, flags=re.I)
+    n = next((i for i in range(2, len(parts), 2) if not _BUSY.search(parts[i])), len(parts) + 1)
+    return " " + "".join(parts[n - 1:])
+
+
+def start_wish(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """(the text without it, [(how, date)]) of a wish for the start: "please start not before 25 January, until then we have inventory". It says when to begin and leaves nothing open.
+    how: "from", "after", "on", "by", "not on". "Don't order before 25 January" and "our board starts looking at it on 25 January" are something else."""
+    flat, wishes = " ".join(str(text or "").replace("\u2019", "'").split()), []
+
+    def take(m):
+        g = m.groupdict()
+        if "who" in g and not g["who"] and m[0][0] not in ",;" and not re.search(r"(?:^|[.?!;:,)]|\b(?:yes|yeah|ahead|price|pilot|one|order|it|us|ok|okay|sure|fine|now|today)(?: to)?|\d)\s*$", flat_[:m.start()], re.I):
+            return m[0]  # somebody or something else starts
+        how, no = (g["how"] or "on").lower(), g.get("no")
+        if how in ("before", "until", "till"):
+            how = "from" if no else "by"
+        elif how.startswith("no"):
+            how = "from"
+        elif no:
+            how = "by" if how == "after" else "not on"
+        wishes.append((how if how in ("from", "after", "by", "not on") else "on", m["date"]))
+        return m[0] if re.search(r"\byou(?:r \w+)? (?:can|may)\b", g.get("who") or "", re.I) else " "  # "You may start on 25 January" is also their yes
+    flat = re.sub(r"(\b(?:not|don't) (?:start|begin)\b[^.?!;]*?),? but (?=(?:only )?(?:on|in|from|after)\b)", r"\1, start ", flat, flags=re.I)  # "do not start on 18 January but on 1 February"
+    for rx in (_TOO_EARLY, _EARLIEST, _START_WISH):
+        flat_ = flat
+        flat = rx.sub(take, flat)
+    left = _AWAY_TILL.sub(_only_busy, _TILL_THEN.sub(_only_busy, flat))
+    if not wishes and left != flat and _TILL_THEN.sub(" ", flat) == _TILL_THEN.sub(_only_busy, flat) and not any(_STILL_OPEN.search(x) for x in re.split(r"(?<=[.?!])\s+", flat) if _NOT_BEFORE.search(x)):
+        left = _NOT_BEFORE.sub(take, left)  # "But not before 25 January, please, until then we have inventory."
+    return (" ".join(left.split()), wishes) if wishes else (str(text or ""), [])
 
 
 def named_date(text, today):

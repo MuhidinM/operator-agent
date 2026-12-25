@@ -1505,8 +1505,8 @@ class Operator(ClientMarket):
                     return False
                 told = self._terms(p) if said == "yes" else None  # only a clear yes to this price orders
                 if again := d.pop("start_again", None) if said == "yes" else None:
-                    d["client_mail"] = f"{again}\n{d.get('client_mail') or ''}"
-                    weeks = await self._start_week(d["client_mail"], ev)
+                    d["client_mail"] = f"Please start in {self._week_from(again)}.\n{d.get('client_mail') or ''}"
+                    weeks = await self._start_week(d["client_mail"], ev, again)
                 if said != "yes" and not d.get("doubt") and not d.get("again") and re.search(r"\b(?:not yet|check|first|until|ask|soon|later|wait|when|once|\w+day|next)\b", str(d.get("said") or ""), re.I) and "?" not in str(d.get("said")):
                     d["doubt"] = "open"  # put off, not refused
                 words_ = str(d.get("said") or "")
