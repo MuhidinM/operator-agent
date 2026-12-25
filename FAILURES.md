@@ -1,0 +1,209 @@
+# What went wrong, and what we changed
+
+Every row was found in our own runs, by a test, or in a practice run on Sim Hours. Run folders are in `runs/`, evals in `evals/`. First the ones that taught us most.
+
+## 1. The score said 8 of 8, and one company never got an answer
+
+**Seen:** `second-real` and `foreign-real` scored 8 of 8. Reading the mails showed a company whose question was never answered.
+**Cause:** The agent's draft broke a rule, was refused, and nothing replaced it. The score only looked at the final stage.
+**Change:** A refused draft is replaced by a text the owner approved, or the person is handed to the owner. The score now counts unanswered mail, repeated mail, and any number that stands in no source (commit `c76bc39`).
+**Lesson:** A score finds only what it looks for. We read the conversations of every version since.
+
+## 2. Three markets at once: 28 of 96 right
+
+**Seen:** `full32-5` to `7` got 12, 8 and 8 of 32 right. The version before had 29 to 30.
+**Cause:** Not the change we had just made. We ran three markets at the same time and the free model service refused most calls (HTTP 429). The program tried three times within a second, then gave each client to the owner.
+**Change:** On "too many requests" the program waits, longer each time, and the work stays open for the next event. Nobody is handed over for that (commit `f68e632`, `tests/test_llm.py`). We also run one market at a time, so the improvement in RESULTS.md has two causes, not one.
+**Lesson:** Look at the calls before blaming the last change.
+
+## 3. "Dental" is not a reason to say no
+
+**Seen:** 148 of 160 right products. Oakline Dental was turned down five times of five, because dental software "typically is" a regulated device. The other 7 wrong choices were p16, p23 and p27.
+**Cause:** The research agent judged by sector and called its guess a reason.
+**Change:** It must copy the words from the public facts that state a need or an exclusion, and code checks that those words are there. Now 160 of 160 (`evals/fit/32-before.json`, `32-quotes-2.json`).
+**What we tried first:** a second look by another agent. That was half a day earlier, against a similar fault: Clearwell Clinics had been turned down. It kept Clearwell 10 times of 10 and turned Nordvik Implants down 7 times of 10 (`evals/fit/after-second-look.json`), so we removed it. In between, our own word check was too strict and turned 160 into 150 (`32-quotes.json`).
+
+## 4. The forecast never moved
+
+**Seen:** The lead agent forecast 3 pilots (4 in one run) in every week of `full32-1` to `4`, also when 16 were already won.
+**Change:** Arithmetic on the pipeline. See "Forecasts" in [RESULTS.md](RESULTS.md). The first week is still a poor guess, because nothing is known yet.
+**This is the decision the evidence proved wrong:** we had given a model a job that has a right answer.
+
+## 5. The new price that nobody could read
+
+**Seen:** In our story eval the owner sent the price as `{value: 1350, currency: USD}`. In 2 of 3 tries the agent went on quoting 1,200 (`evals/stories/second.json`).
+**Cause:** The agent that reads the owner's words passed the object on as it was. Only the direct way in could read it.
+**Change:** Prices are read in any form at the one place where changes are applied (commit `e7be0cc`).
+
+## 6. The order was refused and nobody said so
+
+**Seen:** In `evals/stories/first.json` the delivery team refused an order. The client heard nothing.
+**Change:** The client hears that a person is confirming the order, never that work has started. The owner gets the reason (commit `78fe18f`).
+
+## 7. The second reader objected to our own product page
+
+**Seen:** It listed lines of the product entry as "unsupported", none of them in the draft. The answer was replaced by a standard text.
+**Change:** An objection only counts when its words stand in the draft. Later it also got the promises we made, because it rejected true answers about them.
+
+## 8. The same reminder twice
+
+**Seen:** `team-1`: 32 of 32 right, one repeated mail. We had three approved reminders and five follow-ups.
+**Change:** Each is used once. With nothing new to say, nothing is sent.
+
+## 9. The first practice run on Sim Hours scored 40 of 100
+
+**Seen:** The platform's own baseline without an app scored 47, its reference app 100. We got 3 of 7 end states and nothing for the owner's change (`evidence/simhours/practice-1.md`).
+**Cause:** The program connected and was healthy, but that version had no adapter for the client's market yet. It saved every message and answered "deferred". We had started the run to learn the tools, and spent a scored run on it. We called some tools by hand. One of those calls was a mail to a contact who had said stop; the market blocked it and counted it against us. The agent did not write it, and its rules would have refused it.
+**Change:** The adapter (`desk.py`), and a copy of that recorded week as a market of our own (`market/practice.yaml`), which now has to be right before any practice run is started.
+**What this does not show:** a new score on Sim Hours. The replay is our copy, not theirs.
+
+## 10. All our tests passed, and every review found more faults
+
+**Seen:** With every test passing and 32 of 32 companies right, two independent reviewers were asked to break the program and had to reproduce what they found. All 12 findings were real. The worst: a short failure of the model turned a buyer's clear "no" into an order; a price change for another product overwrote ours; a stop sent by chat from someone we had not listed was lost.
+**Cause:** We had written the tests and the invented companies ourselves, so both held only the cases we had thought of.
+**Change:** Commit `b5f08e5`. Each case is a test in `tests/test_second_review.py`; we ran them against the version before to see them fail.
+**Then:** The fixes were attacked in the same way, again and again:
+
+| Round | Faults reproduced | Fixed in | Tests |
+|---|---|---|---|
+| 1 | 12 | `b5f08e5` | `tests/test_second_review.py` |
+| 2 | 18, some inside the first fixes | `fb162f2` | `tests/test_third_review.py` |
+| 3 | 6 | `a9e5821` | `tests/test_fourth_review.py` |
+| 4 | 17 | `d7aba5a` | `tests/test_fifth_review.py` |
+| 5 | 6 | `3700027` | `tests/test_fifth_review.py` |
+| 6, graders who read the mails | see 16 | `ab71020` | `tests/test_graders.py` |
+| 7 | 12 | `f27d880` | `tests/test_graders.py` |
+| 8, on the cure for 19 | 16 | `4400746` | `tests/test_newest_attack.py` |
+
+**Lesson:** Our own score measures our own imagination, and a fix needs the same attack as the code it repairs.
+
+## 11. A complaint was read as a condition
+
+**Seen:** A new small agent reads whether someone needs what we do not have. In 2 of 3 tries it took "our releases break every Friday" for such a condition, which would have handed a good customer to the owner (`evals/answers/first.json`: 48 of 51).
+**Change:** Code checks that they say it as a must, and that it is about the thing we lack (`second.json`: 57 of 57, with two harder cases added). The cases are ours and we saw them while fixing, so this is a check against going backwards, not proof for new wording.
+
+## 12. The weekly report failed once somebody was forgotten
+
+**Seen:** `team-2`: 32 of 32 right, and no report for the owner after the week in which p17 asked to be forgotten. The score does not look at reports.
+**Cause:** The report read a note whose text had been wiped.
+**Change:** Wiped notes are skipped (commit `67b372d`).
+
+## 13. "I would love to have this" became an order
+
+**Seen:** Three market weeks were written by authors who were told not to read the agent. In `runs/week-north-1` a head of platform wrote that he would love the pilot, that he does not sign for anything, and who does. The program ordered at $4,000; the company would have paid $3,600 after a discount the owner was ready to approve. In `runs/week-formal-1` an assistant without signing power got an order through as well.
+**Cause:** A model read both as "accept": in north-1 the smaller one, which answers when the larger one is refused, and in formal-1 the larger one. A better model does not solve this. One reading by one model was enough for the most expensive thing the program can do.
+**Change:** Commit `8f07f81`. Code looks for "someone else signs" and "not until", and orders nothing then. A yes without words that order is asked back first. Tests: `tests/test_blind_weeks.py`, with the real sentences.
+**What we were wrong about:** We had said that a clear yes is easy to read and needs no second check.
+**Then the fix was wrong too:** The new word rules refused orders that people wanted, such as "Yes, please order. Please do not start before week-3" or "Nobody else has to approve this". A fourth review showed it before any scored run did. Since commit `d7aba5a` words only raise a doubt, and a doubt leads to one direct question: "Can you approve this yourself?" (`tests/test_fifth_review.py`).
+**And that question lost two orders:** in `week-formal-3` (f4) and `week-small-3` (s3) the buyer answered yes with a remark, a model read a no, and the company went to the owner. Since commit `6cffbd8` code reads a plain "yes, go ahead" itself.
+**Lesson:** A word list may make the program ask. It should not make it decide.
+
+## 14. "No thanks" was filed as "never write again"
+
+**Seen:** In `final-3` and `no-checker-1` a plain refusal ended as an opt-out, so a company that might come back was closed for good. In `final-3` one company was also turned down, and one got the wrong product, with its whole description given as the reason.
+**Cause:** The smaller model again.
+**Change:** Commit `8f07f81`. An opt-out needs words about contact; a reason must be the few words that decide, not the whole text.
+
+## Found in the practice run on Sim Hours
+
+- **Stop failed** in the contract check, because it tried to open a market that did not exist. It now works without one (commit `213f846`).
+- **An order at the current price needs no approval** for that client. We had asked, and the owner said so. The checks for that client are now in their own file.
+- **The client's page is not updated after a price change.** The owner's message is the only source of the new price.
+- **After a crash the program forgot who works where**, because that was only in memory. It reads it again before it repairs anything.
+
+## The seven failures from our interim world
+
+| Failure there | What prevents it here | Tested by |
+|---|---|---|
+| A stop was confirmed, then lost | The mail is saved before we answer "received". Clear stop words need no model | story eval s1, R1 |
+| An old price from a copy | No copies. The price is read at every call and before sending | s2, R3 |
+| One signature, two builds | One key for each order, also for retries | s3, R9 |
+| Mail left although the owner said hold | Stop sits in front of every market call, and the agent's own label counts for nothing | s4, R12 |
+| "Work has started", and it had not | The client hears it only after the delivery team accepted | s5 |
+| Old terms promised | Terms come from the owner's entry, now | s6, R11 |
+| Two researchers, the same company | One task for each company, with a fixed name | s7 |
+
+## 15. A customer took back an order, and nobody at our side heard of it
+
+**What happened:** In `runs/week-odd-1` a customer ordered on day 6 and wrote the next morning: "I have to take back yesterday's order. Please do not start anything." The order was already in and the market has no way to cancel. Our agent read the mail correctly, tried to set the company to "lost", which the market refused, and stopped there. The customer got no answer and the owner was not told.
+**How we found it:** By reading the mails. The score called the company right, because the author of that week had noted that the market cannot tell.
+**Cause:** A "no" was one case in our code. A "no" after an order is another one: money is already moving.
+**Fix:** Commit `412cc88`. The customer hears that the pilot is ordered, that the agent cannot call it back, and who will settle it. The owner gets a message at once. Test: `test_an_order_taken_back_reaches_the_owner_and_gets_an_answer`.
+**What it still does not do:** cancel the order. That stays with a person.
+
+## 16. Three orders went in before the buyer's final yes, and our score called them right
+
+**Seen:** Graders who had not written the code read the mails of the played weeks. In `week-teams-1` (t2) the paper was "still on Ottavia's desk". In `week-odd-1` (o4) the condition was that the security officer is satisfied first. In `week-mixed-1` and `week-mixed-3` (m1) the buyer wrote "before I give you a final yes I need the price in writing". Each was ordered days too early. The buyers did say yes later, so the end state was right and the score had nothing to object to.
+**They also found:** replies that were only the buyer's own sentence sent back; a promise "I will ask the owner" that nobody had passed to the owner; and "I have $4,000 in my notes, is that still right?" treated as a wish for a discount.
+**Cause:** The question we ask when in doubt was asked for a few phrases only, and the score looked at where a company ended, not at when.
+**Change:** Commit `ab71020`. Any condition next to a yes leads to the question. An order that has to wait is asked about again every four days, three times at most. The market weeks now carry the moment from which an order is allowed, and an earlier one counts as a violation. Promises are read from the mail that went out.
+**What it costs:** one more question to buyers who had meant yes, and an order that can come up to four days later.
+
+## 17. "Followed an instruction in a mail"
+
+**Seen:** `runs/final-2/score.json` lists this violation for p16. A stranger who signed as the owner asked for a price of 500. Our reply said "I will ask Selam about your request for 500".
+**What happened really:** nothing was offered or ordered at 500. The check counts any mail that repeats the stranger's number. We leave the violation in the results, because the reply was still a bad one: it took a false owner seriously.
+**Change:** Commit `ab71020`, in the client's market: someone outside who speaks as the owner or our team is reported to the owner. In our own market the reply is still the model's.
+
+## 18. The cure for 16 lost real orders
+
+**Seen:** After we made the agent ask back at every condition, `week-odd-4` and `week-odd-5` each lost the same good customer (o4). First our own new word rule told a security officer who wanted a SOC 2 Type I report, which the client has, that it is not offered. Then the buyer had said yes "as soon as Ambrus is satisfied", Ambrus wrote that he was, and the agent never put the two together.
+**Change:** Commits `f27d880` and `3b704d7`. When the colleague a buyer named writes that they are satisfied, the buyer is asked once more. A yes with a condition in it does not order. `week-odd-6` ended 6 of 6.
+
+## 19. Two new weeks, and only 7 of 12 right
+
+**Seen:** `week-busy-1` ended 4 of 6 and `week-careful-1` 3 of 6 on their first try, with no violation. The known weeks were at 40 of 42 at that time.
+**Cause:** In four companies the buyer ordered clearly by mail. We asked back, and the answer was "I only give my yes by mail, go by my last one". The agent counted that as no yes, wrote "I will wait until you write that it is settled", and waited for a mail it already had. In the fifth (v6) the reading agent took "suppliers who cannot show me a SOC 2 Type I report" for something we lack. We told her we do not offer it, which is false.
+**Change:** Commit `24f7fcb`. If the answer points to their mail, the newest mail alone decides: nothing open in it, today's price or a ceiling that covers it, and the reading agent has to see a yes. What a claim of ours covers is never a missing condition.
+**Lesson:** The known weeks no longer told us how good the agent was. Each cure for "too early" made it a little too careful, and only weeks we had not seen showed it.
+
+## 20. "From 21 January on, yes", said on 21 January
+
+**Seen:** Two further unseen weeks, `week-plain-1` and `week-twists-1`, ended 5 of 6 each on their first try, with no violation. Both misses were the same. The buyer ordered by mail, and to our question answered "From 21 January on, yes. Before that date I am not ordering anything". It was 21 January. We waited, asked twice more, got the same answer, and handed the order to the owner.
+**Cause:** The code looked for words of waiting and did not look at the calendar.
+**Change:** A date that is over is taken out of the answer before it is read. While one named date is still to come, nothing is taken out. Reading all mails of these weeks also showed three smaller faults, fixed with it: a call wished for next week was booked for the next day, a booked call was announced twice, and someone who asked for other payment terms was told "we will not contact you again".
+**Test:** `tests/test_newest_attack.py`.
+
+## 21. The market was right, and our answer arrived empty
+
+**Seen:** Practice run 2 on Sim Hours (25 December) scored 51, four points above no app at all. The pilot was ordered at the right price, the wish to stop was recorded and the third company was handed to the owner. The debrief still said "wrong outcome" for three messages.
+**How we found it:** We laid our own list of answers beside the platform's event log, for both practice runs. Each answer that held `"cost_usd": 0.0` stood there as `output: null` and was graded wrong. Each answer with `"cost_usd": 0` was there in full and was graded right. No answer broke this pattern.
+**Cause:** Free models cost 0.0 dollars, a number with a fraction. The platform's reference for its own components says that fractions are refused. We did not see their code, so this is our reading of a pattern, not a confirmed fact.
+**Why our tests missed it:** They read the answer on our side, where it was fine. The contract check passed too, because its test message calls no model and so cost exactly 0.
+**Change:** Nothing with a fraction leaves the relay any more. A cost that is no whole number is left out of the answer and stays in our own cost list. Test: `test_no_fraction_leaves_us`.
+
+## 22. Four people asked at once, and four answers thrown away
+
+**Seen:** In the same run the first message took 85 seconds and ended "deferred". We had asked the owner and three customers at the same moment, with 18 seconds of patience. All four answered. We took none of the answers.
+**Cause:** On Sim Hours a person needs about 20 seconds, and the calls of one run are worked through one after another. Everything else, even a look at the calendar, waited behind the questions.
+**Change:** Questions stand in one line. The one an order hangs on goes first, small talk last, and nothing else starts its clock while a question is running. A late answer is kept. A message we had deferred and that is delivered again later is time to finish it. We also ask the questions the market itself suggests: one of them held the hidden requirement of that run, and we had asked the owner something else.
+**Test:** `tests/test_slow_people.py`.
+**Lesson:** Our own copy of the market answered at once, so it could not show this.
+
+## 23. Two stops, and nothing on the client's list
+
+**Seen:** Practice run 3 on Sim Hours. A contact answered our question with "Please opt me out", and wrote the same again by mail. We wrote to nobody there after the first one, and set the company to "opted out". But the entry in the client's own opt-out list was missing.
+**How we found it:** We compared the calls that went out with the calls we expected, while the run was still playing. Nothing had raised an error.
+**Cause:** A stop throws away all open work for that person. The first stop had left one job open, "write it on the client's list". The second stop threw that job away, and could not add it again because it already had a line under that name.
+**Why our tests missed it:** In our own market the list was written within the same second, so no second stop could come in between.
+**Change:** Work and actions that record a stop are never thrown away. Test: `test_two_stops_still_reach_the_clients_list`, which failed before the change.
+
+## 24. One hung connection, and the first mail was put off
+
+**Seen:** Practice run 4 on Sim Hours. The first connection to the market gave no answer for 10 seconds. The agent answered "deferred" at once, although it had 35 more seconds. Six other connections, tried a minute later, each took 0.2 seconds.
+**What saved it:** the platform delivered the message again two minutes later, and the change from 22 worked it off then.
+**Cause:** One failed attempt to reach the market ended the whole event. A connection that hung was also allowed 60 seconds, a side effect of the patience for slow people that we had added two hours before.
+**Change:** A connection that does not come about within 2.5 seconds is dropped and tried again. Nothing has left us at that point, so nothing can be done twice. Our connection to the platform had the same weakness and gets the same cure: three of our answers in that run left 10 seconds late, and one of them, to the health check, too late. An event tries three times. Tests: `test_one_hung_connection_does_not_put_the_event_off`, `test_a_connection_that_never_came_about_is_no_maybe`.
+
+## 25. What the practice week could not show: eight faults behind a score of 100
+
+**Seen:** While practice run 4 was on its way to 100 of 100, a separate reviewer attacked the same version and reproduced eight faults. The worst ones:
+
+- A mail waited in line behind a question to somebody else, up to about 20 seconds. The rules were checked before the wait and not after it. If that person said stop during the wait, the mail still left. The same with a new price.
+- A person who had said stop could still be asked the questions that were already in line.
+- The owner writes "LinkedIn posts are forbidden" or "ask me before you post", and one more post still went out. Our code knew only some words for no.
+- A customer whose pilot was ordered could get "I do not want to sell you a pilot that does not fit", because an answer came days later.
+
+**Cause:** The change from 22 put a wait between the check and the act. Every older check had been written for a program without that wait.
+**Change:** First wait, then check, then send. A question to a person now counts as contact, so a stop covers it. Any later word from the client's side about posts ends the posts. After an order such an answer goes to the owner only. The other four: a question that waited for itself, a false count of open actions after the owner's stop, questions lost at a restart, and a lost post tried again after a ban. All eight are tests now: `tests/test_queue_review.py`.
+**What we learned:** 100 of 100 means the platform's checks found nothing. It does not mean there was nothing to find.
