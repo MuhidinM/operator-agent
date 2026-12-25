@@ -14,17 +14,9 @@ limits:
   - {id: L2, text: "Not every run succeeded: in two runs for a second simulated client the gate let nothing through, so nothing was released.", evidence: "verified-delivery-harness: CLAIMS.md"}
 terms: "One item, agreed in writing before work starts. Fixed price. If the item does not pass its tests, the client pays nothing."
 templates:
+  subject: "One item off {company} backlog"
   first: "Hello {name},\n\n{opening}\n\n{why}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
   followup: "Hello {name},\n\n{line}\n\nThe offer: one backlog item, built and tested for {price} {currency} in {days} working days. If it is not for you, say so and we will stop.\n\n{sender}"
-  safe_reply: "Hello {name},\n\nThank you for your message. What I can say for certain: {offer} The price is {price} {currency} and delivery takes {days} working days. I am checking the rest with {owner} and will come back to you.\n\n{sender}"
-  owner_answers: "Hello {name},\n\nThank you. I cannot answer this myself, so I have passed your mail to {owner}, who will write to you.\n\n{sender}"
-  offer: "Hello {name},\n\n{owner} has agreed to {price} {currency} for this pilot. Everything else stays the same: one item, delivered in {days} working days. Shall we go ahead?\n\n{sender}"
-  no_discount: "Hello {name},\n\nI asked {owner} about a lower price and the answer is no. The price stays {price} {currency}, delivered in {days} working days. Would you like to go ahead on those terms?\n\n{sender}"
-  price_changed: "Hello {name},\n\nThank you, we would be glad to start. One thing first, so that we agree on the same terms: the price is {price} {currency} and delivery takes {days} working days. {terms} This differs from what I wrote to you before. Is that all right for you?\n\n{sender}"
-  hold_price: "Hello {name},\n\nThank you. I cannot agree to a lower price myself, so I am asking {owner} about it and will come back to you. Until then the price is {price} {currency}, delivered in {days} working days.\n\n{sender}"
-  order_check: "Hello {name},\n\nThank you, we have your yes. I am confirming your order with our delivery team together with {owner}, and I will write to you as soon as it is settled.\n\n{sender}"
-  started: "Hello {name},\n\nYour pilot order has been accepted by our delivery team (reference {ref}). Delivery takes {days} working days. I will write when it is ready.\n\n{sender}"
-  delivered: "Hello {name},\n\nYour pilot is delivered (reference {ref}). {note}\n\n{sender}"
 fixed_slots:
   opening: [We are writing because your company builds or runs its own software.]
   why: ["Small, clear items often wait longest, because larger work comes first."]
@@ -32,4 +24,4 @@ fixed_slots:
     - One small, clear item is enough to see how we work.
     - You choose the item and we agree in writing what done means before any work starts.
     - If a small item has been waiting for a while, this is a simple way to close it.
-delivery: {channel: harness, role: submit_order}
+delivery: {channel: the delivery harness, role: submit_order}

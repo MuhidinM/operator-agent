@@ -245,18 +245,17 @@ class Operator:
 
     async def _recover(self, event_id):
         """What a crash or a lost answer left open. At most 15 s, so a dead tool cannot use up every event."""
-        from .actions import ROLE
         end, dead, per = min(self.end, time.monotonic() + 15), set(), {}
         for a in self.store.q("select key,kind,contact from actions where run_id=? and state in ('sending','unknown') order by created", self.run_id):
             per.setdefault(a["contact"], []).append(a)
 
         async def one(rows):
             for a in rows:
-                if time.monotonic() > end - 1 or ROLE.get(a["kind"]) in dead:
+                if time.monotonic() > end - 1 or self.actions.role(self.actions.get(a["key"])) in dead:
                     continue
                 try:
                     if await self.actions.run(a["key"], end) == "unknown":
-                        dead.add(ROLE.get(a["kind"]))
+                        dead.add(self.actions.role(self.actions.get(a["key"])))
                 except Exception as e:
                     self.store.trace(self.run_id, event_id, "error", work=a["key"], why=f"{type(e).__name__}: {e}")
         await asyncio.gather(*(one(rows) for rows in per.values()))
@@ -290,7 +289,7 @@ class Operator:
     def _fill(self, name, contact, product, **more) -> str:
         """An approved template with the values as they are now."""
         c, o = self.store.contact(self.run_id, contact), self.registry.owner(self.run_id)
-        v = {"name": (c["name"] or "there").split(" ")[0], "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency, "terms": product.terms,
+        v = {"name": (c["name"] or "there").split(" ")[0], "company": c["company"] or "your company", "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency, "terms": product.terms,
              "days": product.delivery_days, "owner": o.name, "sender": f"The sales team of {o.name}"} | more
         return product.templates[name].format(**v)
 
@@ -300,7 +299,9 @@ class Operator:
         if not self.store.one("select 1 from mails where run_id=? and contact=? and direction='out' and body=?", self.run_id, who, text):
             return text
         self._stage(who, "with_owner", ev, "we could not answer them twice")
-        return self._fill("owner_answers", who, p)
+        text = self._fill("owner_answers", who, p)
+        told = self.store.one("select 1 from mails where run_id=? and contact=? and direction='out' and body=?", self.run_id, who, text)
+        return "" if told else text  # said once is enough: from here on the owner writes
 
     def _dressed(self, body, who) -> str:
         """Greeting and signature, the same way on every reply."""
@@ -417,6 +418,15 @@ class Operator:
         s, r, who, ev = self.store, self.run_id, w["contact"], w["event_id"]
         if s.contact(r, who)["last_heard"]:
             return True  # they wrote first
+        p = await self._fit(w, who)
+        if not p:
+            return True
+        slots = await self._slots(w, who, p, {"opening": "what you noticed about this company in the facts", "why": "why what we offer would matter to them now"}, "a first mail")
+        return await self._mail("first_mail", who, "first", self._fill("first", who, p, **slots), ev, self._fill("subject", who, p))
+
+    async def _fit(self, w, who, their_mail="") -> Product | None:
+        """Which product fits this company, judged once from public facts, and from their mail if they wrote first."""
+        s, r, ev = self.store, self.run_id, w["event_id"]
         s.x("update contacts set body=? where run_id=? and contact=?", json.dumps(await self.world.call("get_prospect", contact=who), ensure_ascii=False), r, who)
         products = self.registry.products(r)
 
@@ -425,17 +435,16 @@ class Operator:
                 v["product"] = None
             if v["product"] is not None and v["product"] not in products:
                 raise ValueError(f"product must be one of {list(products)} or null")
-        v = await self.agents.run("research", f"research/{who}", ev, self.end, contact=who, check=real)
+        v = await self.agents.run("research", f"research/{who}", ev, self.end, contact=who, check=real, their_mail=their_mail)
         with s.tx():
             for f in v["facts"]:
                 s.remember(r, "person", who, str(f.get("key")), str(f.get("text")), "public profile", self._now())
             if v["product"] is None:
-                self._stage(who, "no_fit", ev, str(v["reason"])[:300])
-                return True
+                if not their_mail:
+                    self._stage(who, "no_fit", ev, str(v["reason"])[:300])
+                return None
             s.x("update contacts set product=? where run_id=? and contact=?", v["product"], r, who)
-        p = products[v["product"]]
-        slots = await self._slots(w, who, p, {"opening": "what you noticed about this company in the facts", "why": "why getting one such thing finished would matter to them"}, "a first mail")
-        return await self._mail("first_mail", who, "first", self._fill("first", who, p, **slots), ev, f"One item off {s.contact(r, who)['company'] or 'your'} backlog")
+        return products[v["product"]]
 
     async def _slots(self, w, who, p, names, what):
         """The agent's text for the open slots, checked by code and by a second agent; otherwise the approved fixed text."""
@@ -470,7 +479,7 @@ class Operator:
         if c["last_heard"]:
             return True
         slots = await self._slots(w, who, p, {"line": "one new, useful reason to answer, different from our earlier mails"}, f"follow-up number {c['sent']}")
-        return await self._mail("followup", who, w["key"].rsplit("/", 1)[1], self._fill("followup", who, p, **slots), w["event_id"], "One item off your backlog")
+        return await self._mail("followup", who, w["key"].rsplit("/", 1)[1], self._fill("followup", who, p, **slots), w["event_id"], self._fill("subject", who, p))
 
     async def _do_reply(self, w, d):
         s, r, who, ev, mail = self.store, self.run_id, w["contact"], w["event_id"], d["mail_id"]
@@ -483,6 +492,12 @@ class Operator:
             return True
         maybe_stop = any(json.loads(x["data"]).get("maybe_stop") for x in s.q("select data from work where run_id=? and contact=? and kind='reply'"
                          " and key in (select 'reply/'||value from json_each(?))", r, who, json.dumps([m["mail_id"] for m in unread] or [mail])))
+        if not s.contact(r, who)["product"] and len(self.registry.products(r)) > 1:  # they wrote before we ever looked at them
+            try:
+                await self._fit(w, who, "\n".join(m["body"] for m in unread)[-1500:])
+                p = self._product(who)
+            except WorldError as e:
+                self.note(ev, "no_profile", who, str(e))
         me = s.one("select subject,body from mails where run_id=? and mail_id=?", r, mail)  # not only the unread ones: this task may run a second time
         known, almost = {c.id for c in [*p.claims, *p.limits]}, []
 
@@ -565,7 +580,9 @@ class Operator:
                 self._stage(who, "talking", ev, "they answered")
         if v["ask_owner"] and intent not in SILENT:
             await self._act("hand_over", who, f"ask/{mail}", {"question": str(v["ask_owner"])}, ev)
-        ok = intent in SILENT or await self._mail("reply", who, mail, body, ev, "Re: your mail", v["claims"] or [])
+        if not body and intent not in SILENT:
+            self.note(ev, "owner_must_answer", who, their[:400])
+        ok = intent in SILENT or not body or await self._mail("reply", who, mail, body, ev, "Re: your mail", v["claims"] or [])
         want = v["wanted_price"]
         if intent == "discount" and isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price:
             ok &= await self._mail("offer", who, mail, self._fill("offer", who, p, price=f"{want:g}"), ev, "Your pilot price", price=want)
@@ -591,7 +608,8 @@ class Operator:
             elif not a["key"].endswith("/" + d["mail_id"]) and a["state"] != "refused":
                 return True  # the same yes, said twice
         v = await self.agents.run("pilot", f"order/{who}/{d['mail_id']}", ev, self.end, contact=who, product=p.id)
-        text = str(v["request_text"]) + "".join(f"\nOpen question: {q}" for q in v["open_questions"] or [])
+        way = p.delivery.get("channel", "")
+        text = f"{p.name}, through {way}. {v['request_text']}" + "".join(f"\nOpen question: {q}" for q in v["open_questions"] or [])
         return await self._act("submit_order", who, d["mail_id"], {"product": p.id, "price": p.price, "brief": text, "client_mail": d.get("client_mail", "")}, ev) not in OPEN
 
     async def _do_decided(self, w, d):

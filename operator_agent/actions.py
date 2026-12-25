@@ -54,6 +54,14 @@ class Actions:
         until = json.loads(r["body"]).get("expires_at")  # the market's token is dead after this, so we stop writing
         return bool(until and 0 < when(until) < time.time())
 
+    def role(self, a) -> str:
+        """Which tool does this. A pilot goes where its product entry says; a market without that tool gets it through its delivery desk."""
+        if a["kind"] == "submit_order":
+            p = self.registry.products(self.run_id).get(a["payload"].get("product"))
+            wanted = p.delivery.get("role") if p else None
+            return wanted if wanted and self.world.tool(wanted) else "submit_order"
+        return ROLE.get(a["kind"], "")
+
     def facts(self, a) -> Facts:
         s, r = self.store, self.run_id
         c = s.contact(r, a["contact"]) if a["contact"] else None
@@ -123,7 +131,8 @@ class Actions:
 
     async def _send(self, key, maybe, end) -> str:
         a = self.get(key)
-        role, keyed = ROLE[a["kind"]], self.world.takes_key(ROLE[a["kind"]])
+        role = self.role(a)
+        keyed = self.world.takes_key(role)
         if maybe and a["tries"] >= GIVE_UP:
             return await self._settle(a, "tried at several events, no clear answer")
         if maybe and not keyed:

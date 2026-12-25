@@ -1,0 +1,27 @@
+# Built with the test half of the Week 2 delivery harness. The price is invented; every figure comes from that repository's files.
+id: test-safety-net
+name: Test Safety Net
+offer: We add automated tests around one risky part of your product, written from your own description of how it should behave.
+fits: Companies that release their own software where one part keeps breaking after changes, or that have nobody to test it. Not for regulated medical devices or hardware.
+price: 800
+currency: USD
+delivery_days: 3
+claims:
+  - {id: C1, text: "For a simulated client, each of the 13 agreed rules has at least one test that names it.", evidence: "verified-delivery-harness: evidence/coverage/halden-trail.md"}
+  - {id: C2, text: "In one small trial, reading the client's own words gave the right answer 3 of 3 times, and reading our written rules 0 of 3.", evidence: "verified-delivery-harness: evidence/trials/two-readers.md"}
+limits:
+  - {id: L1, text: "Tests do not catch everything: in practice runs our checks caught 68 of 156 bugs that we planted on purpose.", evidence: "verified-delivery-harness: CLAIMS.md, known gap 6"}
+  - {id: L2, text: "All runs so far were simulated clients, not real companies.", evidence: "verified-delivery-harness: CLAIMS.md"}
+terms: "One part of the product, agreed in writing before work starts. Fixed price. If the tests do not run in your own project, the client pays nothing."
+templates:
+  subject: "Tests for one risky part of {company}"
+  first: "Hello {name},\n\n{opening}\n\n{why}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
+  followup: "Hello {name},\n\n{line}\n\nThe offer: tests around one risky part of your product for {price} {currency} in {days} working days. If it is not for you, say so and we will stop.\n\n{sender}"
+fixed_slots:
+  opening: [We are writing because your company releases its own software.]
+  why: ["Some parts of a product are harder to change safely than others."]
+  line:
+    - You choose the part, and you describe in your own words how it should behave.
+    - The tests stay in your own project, so your team can run and change them.
+    - One part is enough to see whether this helps you.
+delivery: {channel: the delivery harness, role: submit_order}

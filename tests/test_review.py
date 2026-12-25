@@ -328,7 +328,7 @@ def test_a_stop_in_another_envelope_reaches_the_right_person(rig, go, payload):
         (payload.get("mail") or payload)["body"] = "Please take me off your list."
         await r.deliver({"event_id": "s1", "kind": "mail.received", "virtual_now": DAY.format(5), "payload": payload})
         assert r.market.state["p01"]["stage"] == "opted_out"
-        assert len(r.store.q("select 1 from contacts")) == 8
+        assert len(r.store.q("select 1 from contacts")) == len(r.market.prospects)
     go(f())
 
 

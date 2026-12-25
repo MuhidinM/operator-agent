@@ -9,6 +9,7 @@ roles:
   request_approval: [approvals_request, request_approval, approval_request, approvals_create]
   book_meeting: [calendar_book, book_meeting, calendar_create_event, calendar_book_call, book_call]
   submit_order: [delivery_submit_order, submit_order, delivery_order, delivery_submit]
+  create_task: [tasks_create, create_task, task_create, owner_tasks_create]   # the owner's own task list, a second way to deliver
   order_status: [delivery_order_status, order_status, delivery_status, delivery_get_order]
   ask_person: [ask_person, world_ask]
 args:

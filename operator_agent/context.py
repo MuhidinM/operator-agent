@@ -94,6 +94,9 @@ class Context:
         b = json.loads(c["body"] or "{}")
         return json.dumps({k: v for k, v in b.items() if k not in ("email", "stage", "do_not_contact")}, ensure_ascii=False)
 
+    def _their_mail(self, contact, product, limit):
+        return ""
+
     def _memory(self, contact, product, limit):
         return self._facts("person", contact, limit)
 

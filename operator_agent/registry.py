@@ -82,6 +82,9 @@ class Registry:
         self.store, self.folder = store, Path(folder)
         read = lambda sub, cls: {m.id: m for m in (cls(**yaml.safe_load(p.read_text(encoding="utf-8"))) for p in sorted((self.folder / sub).glob("*.yaml")))}
         self.owners, self._products, self.agents = read("owners", Owner), read("products", Product), read("agents", AgentSpec)
+        shared = yaml.safe_load((self.folder / "templates.yaml").read_text(encoding="utf-8"))
+        for p in self._products.values():
+            p.templates = shared | p.templates
         self.owner_id = owner or next(iter(self.owners))
 
     # ---- the owner's changes: one row per change, newest virtual time wins, whatever order they arrive in

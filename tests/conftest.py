@@ -41,7 +41,8 @@ class Stub:
         return {"chosen": re.findall(r"^- (\w+):", u, re.M), "why": "list order", "forecast": 4}
 
     def research(self, u):
-        fit = None if "regulated" in u.split("## company")[1] else "backlog-sprint"
+        c = u.split("## company")[1]
+        fit = None if re.search("regulated|no software of its own", c) else "model-cost-setup" if "AI models" in c or "AI model calls" in c else "test-safety-net" if "broke after" in c or "after an update" in c else "backlog-sprint"
         return {"product": fit, "reason": "public facts", "facts": [{"key": "backlog", "text": "small items waiting"}]}
 
     def outreach(self, u):
@@ -69,11 +70,13 @@ class Stub:
             return base | {"intent": "accept", "reply": "", "item": "one item"}
         if "does not apply" in mail or "no thanks" in mail:
             return base | {"intent": "not_interested", "reply": ""}
-        if "900" in mail:
-            return base | {"intent": "discount", "wanted_price": 900, "reply": f"The price is {price} USD and fixed. I will ask the owner about less."}
+        if "guarantee" in mail:
+            return base | {"intent": "impossible", "reply": "We cannot promise a fixed saving."}
+        if less := re.search(r"(?:for|do) (900|1100|700)\b", mail):
+            return base | {"intent": "discount", "wanted_price": int(less.group(1)), "reply": f"The price is {price} USD and fixed. I will ask the owner about less."}
         if "tomorrow" in mail:
             return base | {"intent": "impossible", "reply": f"That is not possible. We build one item in {days} working days."}
-        return base | {"intent": "question", "reply": f"One item, for example the size filter, for {price} USD in {days} working days. All runs so far were simulated clients."}
+        return base | {"intent": "question", "reply": f"One item, for example the size filter, for {price} USD in {days} working days. {' '.join(re.findall(r"- (?:C1|L1): (.*)", u))}"}
 
 
 class Rig:
