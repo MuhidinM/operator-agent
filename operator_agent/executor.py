@@ -14,7 +14,7 @@ from .agents import Agents
 from .client_market import ClientMarket, _money
 from .llm import BadAnswer, ModelError
 from .mailtext import new_part, split_hidden, wanted_price, wants_forgetting, wants_stop
-from .policy import amounts, loose_talk, percents, repeats, taken_from, text_problems
+from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
 
@@ -52,6 +52,7 @@ def unwrap(p: dict) -> dict:
     return p
 
 
+TOLD = re.compile(r"\byou(?:r team)? (?:have |also )?(?:told|said|mentioned|wrote|shared|explained)\b", re.I)
 TALK = re.compile(r"\b(call|meet|meeting|demo|talk|chat|speak|discuss|calendar|slot)\b", re.I)
 
 
@@ -535,6 +536,16 @@ class Operator(ClientMarket):
                 v["product"] = None
             if v["product"] is not None and v["product"] not in products:
                 raise ValueError(f"product must be one of {list(products)} or null")
+            need = {k: t for k, t in (v["need"] if isinstance(v["need"], dict) else {}).items() if k in products and isinstance(t, str) and t.strip().lower() not in ("", "null", "none")}
+            out = v["excluded_by"] if isinstance(v["excluded_by"], str) and v["excluded_by"].strip().lower() not in ("", "null", "none") else None
+            facts = profile + " " + their_mail
+            for t in [*need.values(), *([out] if out else [])]:
+                if not quoted(t, facts):
+                    raise ValueError(f"'{t}' does not stand in the facts; copy words exactly, or use null")
+            if v["product"] is None and not out:
+                raise ValueError("a company may only be turned down for words in the facts; excluded_by is empty, so choose the closest product")
+            if v["product"] is not None and need and v["product"] not in need:
+                raise ValueError(f"the facts state a need for {list(need)}, not for {v['product']}")
         v = await self.agents.run("research", f"research/{who}", ev, self.end, contact=who, check=real, their_mail=their_mail)
         with s.tx():
             for n, f in enumerate(v["facts"] if isinstance(v["facts"], list) else []):
@@ -563,6 +574,8 @@ class Operator(ClientMarket):
                 raise ValueError(f"not allowed in a slot: {bad}")
             if p.name.lower() in text.lower():
                 raise ValueError("do not describe our product; write only about them")
+            if TOLD.search(text) and not self.store.one("select 1 from memory where run_id=? and scope='person' and subject=? and key='in their words'", self.run_id, who):
+                raise ValueError("they never told us anything: this is from public facts, so do not write that they said it")
             if again := repeats(text, earlier):
                 raise ValueError(f"the template or an earlier mail already says '{again}'; write about something else")
         task, note = f"Fill the slots of {what}: {json.dumps(names)}", ""

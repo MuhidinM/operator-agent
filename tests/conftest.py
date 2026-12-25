@@ -44,7 +44,7 @@ class Stub:
     def research(self, u):
         c = u.split("## company")[1]
         fit = None if re.search("regulated|no software of its own", c) else "model-cost-setup" if "AI models" in c or "AI model calls" in c else "test-safety-net" if "broke after" in c or "after an update" in c else "backlog-sprint"
-        return {"product": fit, "reason": "public facts", "facts": [{"key": "backlog", "text": "small items waiting"}]}
+        return {"need": {}, "excluded_by": None if fit else re.search("regulated|no software of its own", c).group(0), "product": fit, "reason": "public facts", "facts": [{"key": "backlog", "text": "small items waiting"}]}
 
     def outreach(self, u):
         names = json.loads(re.search(r"\{.*?\}", u.split("## task")[1], re.S).group(0))

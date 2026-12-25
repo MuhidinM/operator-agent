@@ -111,6 +111,16 @@ def taken_from(fact: str, source: str) -> bool:
     return not f or len(f & stems(source)) >= 0.7 * len(f)
 
 
+def quoted(words: str, source: str) -> bool:
+    """Do these words stand in one sentence of the source, in this order? Words between them may be left out, nothing may be added."""
+    flat = lambda t: re.findall(r"\w+", t.lower().replace("\\n", " "))
+    for sentence in [source, *re.split(r"(?<=[.!?])\s", source)][1:]:
+        rest = iter(flat(sentence))
+        if flat(words) and all(w in rest for w in flat(words)):
+            return True
+    return bool(flat(words)) and " ".join(flat(words)) in " ".join(flat(source))
+
+
 def loose_talk(text: str) -> str | None:
     """Words that have no place in the free slots of a mail. Too strict for whole replies, where "feel free to ask" is fine."""
     m = re.search(r"\b(free|guarantee\w*|discounts?|cheap\w*|half price|today|tomorrow|overnight|same[\s-]day|within \w+ (?:hours?|days?)|in \w+ (?:hours?|days?)"

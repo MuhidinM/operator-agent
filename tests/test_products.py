@@ -107,11 +107,21 @@ def test_facts_must_come_from_the_profile():
 def test_facts_given_as_plain_sentences_do_not_stop_the_work(rig, go):
     """Seen 2 times in 70 with the real model (evals/fit/three-products.json)."""
     from conftest import Stub
-    r = rig(llm=Stub({"research": {"product": "backlog-sprint", "reason": "fits", "facts": ["Runs a booking site for freight.", "Public roadmap shows 11 small items waiting."]}}))
+    r = rig(llm=Stub({"research": {"need": {}, "excluded_by": None, "product": "backlog-sprint", "reason": "fits", "facts": ["Runs a booking site for freight.", "Public roadmap shows 11 small items waiting."]}}))
 
     async def f():
         await r.open()
         await r.deliver(tick())
         assert really_sent(r, "p01")
         assert len(r.store.q("select 1 from memory where subject='p01' and replaced_by is null")) == 2
+    go(f())
+
+
+def test_we_never_claim_they_told_us_what_we_read(rig, go):
+    r = rig(llm=__import__("conftest").Stub({"outreach": {"slots": {"opening": "You told us that small items are waiting."}}}))
+
+    async def f():
+        await r.open()
+        await r.deliver(tick(1))
+        assert really_sent(r, "p01") and not any("told us" in m for p in r.market.state for m in really_sent(r, p))
     go(f())

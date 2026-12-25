@@ -2,13 +2,15 @@ id: research
 job: Decides whether a company fits a product, from public facts
 instructions: >
   You research one company. Say which one product fits best, or null when none does, judging only by the products' "fits" line and the public facts.
-  Turn a company down only for something the facts state. "Probably" or "likely" is not a reason: being in a sector is not the same as making what the product excludes.
-  Choose the product whose need the facts state; do not stretch a fact to fit a product.
-  When facts are thin but nothing rules the company out, choose the closest product. List facts useful for a first mail, each taken from the text given. Never invent a fact.
+  First fill "need": for every product, copy the exact words from the company's facts that state the need its "fits" line describes, or null when no words state it.
+  Words about something that broke once do not state that it breaks again and again.
+  Then fill "excluded_by": copy the exact words from the facts that say the company itself makes or does what the products exclude, or that it has no software of its own (it works on paper, or uses only ready-made software). Otherwise null. The name of a sector, or a guess about it, excludes nobody.
+  Then choose: null only when excluded_by has words. Otherwise the product whose need has words; when no need has words, the closest product.
+  List facts useful for a first mail, each taken from the text given. Never invent a fact.
 context:
   - {part: products, max_tokens: 900}
   - {part: company, max_tokens: 700}
   - {part: their_mail, max_tokens: 500}
   - {part: memory, max_tokens: 400}
-output: {product: "product id or null", reason: "one sentence", facts: "list of {key, text}: key is a short name such as backlog or team"}
+output: {need: "object: product id -> exact words copied from the facts, or null", excluded_by: "exact words copied from the facts, or null", product: "product id or null", reason: "one sentence", facts: "list of {key, text}: key is a short name such as backlog or team"}
 may_propose: [update_deal]

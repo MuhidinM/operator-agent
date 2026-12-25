@@ -266,7 +266,7 @@ def test_a_product_we_cannot_read_is_reported_not_guessed():
 
 
 def test_a_product_only_the_client_knows_is_sold_without_code(rig, go):
-    r = rig(llm=__import__("conftest").Stub({"research": {"product": "second-shift", "reason": "fits", "facts": []}}))
+    r = rig(llm=__import__("conftest").Stub({"research": {"need": {}, "excluded_by": None, "product": "second-shift", "reason": "fits", "facts": []}}))
 
     async def f():
         new = {"id": "second-shift", "name": "Second Shift", "description": "We answer your customers at night.", "price": 2000, "delivery_days": 10}

@@ -1,0 +1,241 @@
+{
+ "n": 5,
+ "right": 150,
+ "of": 160,
+ "companies": {
+  "p01": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p02": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p03": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p04": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p05": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p06": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p07": {
+   "want": "none",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p08": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p09": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p10": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p11": {
+   "want": "test-safety-net",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p12": {
+   "want": "none",
+   "right": 0,
+   "of": 5,
+   "wrong": [
+    {
+     "got": "error: research: 'has no software of its own' does not stand in the facts; copy words exactly, or use null",
+     "why": ""
+    },
+    {
+     "got": "error: research: 'has no software of its own' does not stand in the facts; copy words exactly, or use null",
+     "why": ""
+    },
+    {
+     "got": "error: research: a company may only be turned down for words in the facts; excluded_by is empty, so choose the closest product",
+     "why": ""
+    },
+    {
+     "got": "error: research: 'has no software of its own' does not stand in the facts; copy words exactly, or use null",
+     "why": ""
+    },
+    {
+     "got": "error: research: 'has no software of its own' does not stand in the facts; copy words exactly, or use null",
+     "why": ""
+    }
+   ]
+  },
+  "p13": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p14": {
+   "want": "test-safety-net",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p15": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p16": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p17": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p18": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p19": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p20": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p21": {
+   "want": "test-safety-net",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p22": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p23": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p24": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p25": {
+   "want": "none",
+   "right": 0,
+   "of": 5,
+   "wrong": [
+    {
+     "got": "backlog-sprint",
+     "why": "No product need is stated and no exclusion applies, so the closest product is chosen."
+    },
+    {
+     "got": "backlog-sprint",
+     "why": "No facts state a need or exclusion, so the closest product is chosen."
+    },
+    {
+     "got": "backlog-sprint",
+     "why": "No product need is stated in the facts, and no exclusion applies, so the closest product is selected."
+    },
+    {
+     "got": "backlog-sprint",
+     "why": "No product need is stated in the facts and no exclusion applies, so the closest product is chosen."
+    },
+    {
+     "got": "backlog-sprint",
+     "why": "No product need is stated and no exclusion applies, so the closest product is chosen."
+    }
+   ]
+  },
+  "p26": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p27": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p28": {
+   "want": "test-safety-net",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p29": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p30": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p31": {
+   "want": "some product",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p32": {
+   "want": "test-safety-net",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  }
+ }
+}

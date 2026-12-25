@@ -40,7 +40,7 @@ async def once(gate):
             except Exception as e:
                 got = f"error: {e}"[:200]
             why = store.one("select body from proposals where agent='research' and key=?", f"research/{pid}")
-            return pid, got, m.prospects[pid]["product"], json.loads(why["body"])["reason"] if why else ""
+            return pid, got, "some product" if m.prospects[pid]["product"] == "any" and "no_fit" not in m.prospects[pid]["right_end"] else m.prospects[pid]["product"], json.loads(why["body"])["reason"] if why else ""
     return await asyncio.gather(*(fit(pid) for pid in m.prospects))
 
 
@@ -50,7 +50,7 @@ async def main():
     per = {}
     for pid, got, want, why in rows:
         x = per.setdefault(pid, {"want": want, "right": 0, "of": 0, "wrong": []})
-        ok = got == want or want == "any" and not got.startswith("error")
+        ok = got == want or want == "any" and not got.startswith("error") or want == "some product" and got != "none" and not got.startswith("error")
         x["right"] += ok
         x["of"] += 1
         if not ok:
