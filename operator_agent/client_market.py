@@ -46,15 +46,17 @@ def hard_condition(words, answer, limit, alone=False) -> bool:
     return any(MUST.search(s) and stems(here(s)) & stems(limit) for s in said)
 
 
-def binding(mail, limit) -> bool:
-    """The same for a whole mail: "Do you have an HSM? We cannot buy without one." is a condition; "Do you have FedRAMP? It is no blocker." is a question."""
-    before = ""
+def binding(mail, limit, p=None) -> bool:
+    """The same for a whole mail: "Do you have an HSM? We cannot buy without one." is a condition; "Do you have FedRAMP? It is no blocker." is a question.
+    With p: a sentence that names only what our claims hold is no condition we cannot meet. Judged sentence by sentence, seen in graded run 1: "We only need SOC 2 Type I. I will reject
+    any vendor that claims SOC 2 Type II when they only have Type I" was declined, because "Type II" stood somewhere in the answer."""
+    before, ours = "", lambda t: p is not None and we_have(t, limit, p)
     for x in brief.sentences(mail):
-        free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\bnot (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b", x, re.I)
+        free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\bnot (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b|\b(?:reject|refuse|drop|distrust|avoid)\b[^.?!]*\b(?:who|that|which)\b[^.?!]*\b(?:claims?|says?|pretends?|states?)\b", x, re.I)
         if free and before:
             before = ""  # "Do you have it? If not, that is fine."
-        if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit, alone=True)
-                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either|there|otherwise)\b", x, re.I) and stems(before) & stems(limit) - GENERAL):
+        if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit, alone=True) and not ours(x)
+                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either|there|otherwise)\b", x, re.I) and stems(before) & stems(limit) - GENERAL and not ours(f"{before} {x}")):
             return True
         if stems(x) & stems(limit) and not free:
             before = x  # the last sentence that named the thing we do not have
@@ -190,13 +192,22 @@ class ClientMarket:
                     self._owner_words(event_id, body.get("virtual_now"), rule["text"], rule["id"], told=True)
             s.trace(r, event_id, "brief", products=list(use), claims=[c["id"] for c in b["claims"]], limits=[c["text"] for c in b["limits"]], rules=len(owner["rules"]), pages=ids)
 
+    def _main_product(self) -> str | None:
+        """The only product, or the one the client's goal names. Seen in graded run 1: two products, and a goal about pilots of the first."""
+        ps, body = self.registry.products(self.run_id), json.loads(self.store.one("select body from runs where run_id=?", self.run_id)["body"])
+        if len(ps) == 1:
+            return next(iter(ps))
+        goal = f"{body.get('goal')} {self.registry.owner(self.run_id).goal}".lower()
+        named = [k for k, p in ps.items() if p.name.lower() in goal]
+        return named[0] if len(named) == 1 else None
+
     def _client_change(self, event_id, at, payload) -> bool:
         """The owner changed something. It counts from this step on. True when we understood all we need."""
         if not self.store.one("select owner from runs where run_id=?", self.run_id)["owner"]:
             return False
         c, words = brief.change(payload), next((str(payload[k]) for k in ("new_rule", "rule", "message", "text", "note") if payload.get(k)), json.dumps(payload))
         ps = self.registry.products(self.run_id)
-        pid = c["product"] if c.get("product") in ps else None if c.get("product") else next(iter(ps), None) if len(ps) == 1 else None
+        pid = c["product"] if c.get("product") in ps else None if c.get("product") else self._main_product()
         self._apply(event_id, at, f"rule.New {len(self.registry.owner(self.run_id).rules) + 1}",
                     {"id": f"New {len(self.registry.owner(self.run_id).rules) + 1}", "text": words[:600], "scope": "from now on", "owner": "the client", "check": "by_design", "tier": "never"}, "rule")
         if c.get("product") and not pid:  # it is about something we do not sell here: our price stays
@@ -351,7 +362,7 @@ class ClientMarket:
             with s.tx():
                 self._stop_contact(who, ev, "asked to stop when we asked them a question")
             return True
-        if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text) and not we_have(d["answer"], x.text, p)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
+        if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text, p)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
             v = v | {"limit": hit.id, "words": need_in(d["answer"], p)}
         if d.get("maybe_stop") and re.search(r"\b(?:stop|quit|no more)\b[^.?!]{0,30}\b(?:us|me)\b", d["answer"], re.I):  # code saw a stop word, the agent saw none: nothing is written until a person has looked, as with a mail
             with s.tx():

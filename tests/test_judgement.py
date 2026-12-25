@@ -181,3 +181,16 @@ def test_a_no_that_rests_on_a_mistake_is_answered(rig, go, text, answered):
     go(play(r, (2, M_, mail("q5_cto", text))))
     assert any("We do hold" in m["text"] for m in r.market.sent if m["to"] == "q5_cto") == answered
     assert (r.front.operators["r1"].store.contact("r1", "q5_cto")["stage"] != "lost") == answered
+
+
+PRIYA = ("We only need SOC 2 Type I, TLS 1.3 / AES-256 encryption, deterministic CI gating and an immutable audit log (ev-soc2-type1, ev-ci-gate, ev-audit-log). "
+         "We do NOT need FedRAMP, but I will reject any vendor that claims SOC 2 Type II when they only have Type I.")  # an answer from graded run 1, only a type of person, no real one
+
+
+@pytest.mark.parametrize("answer, declined", [(PRIYA, False), ("We need a SOC 2 Type I report. I refuse every supplier who claims to have FedRAMP and does not.", False),
+                                              ("We need SOC 2 Type I and an audit log. We must also have a HIPAA BAA.", True), ("We need a SOC 2 report. It must be Type II.", True)])
+def test_what_they_need_is_judged_sentence_by_sentence(rig, go, answer, declined):
+    r = rig(kind=Companies, llm=M(), data=quiet(q3_sec={"asks": answer}))
+    go(play(r, (2, "tick", {"day": 2})))
+    said = [m for m in r.market.talk if m["kind"] == "asked directly" and answer[:20] in str(m)]
+    assert said and any("do not offer that today" in m["text"] for m in r.market.sent if m["to"] == "q3_sec") == declined

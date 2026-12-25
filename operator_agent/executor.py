@@ -770,9 +770,11 @@ class Operator(ClientMarket):
         s, r, ev = self.store, self.run_id, w["event_id"]
         s.x("update contacts set body=? where run_id=? and contact=?", json.dumps(await self.world.call("get_prospect", contact=who), ensure_ascii=False), r, who)
         products, profile = self.registry.products(r), s.contact(r, who)["body"]
-        if self.world.on and len(products) == 1:  # the client named these companies and one product: there is nothing to choose
-            s.x("update contacts set product=? where run_id=? and contact=?", next(iter(products)), r, who)
-            return products[next(iter(products))]
+        main = self._main_product() if self.world.on else None
+        others = {x for k, p in products.items() if k != main for x in re.findall(r"[a-z]{6,}", p.name.lower())} - set(re.findall(r"[a-z]{6,}", products[main].name.lower())) if main else set()
+        if main and not any(re.search(rf"\b{x}", their_mail.lower()) for x in others):  # the client named these companies and one product: there is nothing to choose, unless they ask for the other one
+            s.x("update contacts set product=? where run_id=? and contact=?", main, r, who)
+            return products[main]
 
         def real(v):
             if v["product"] in ("null", "none", ""):
@@ -793,7 +795,13 @@ class Operator(ClientMarket):
                 raise ValueError("a company may only be turned down for words in the facts; excluded_by is empty, so choose the closest product")
             if v["product"] is not None and need and v["product"] not in need:
                 raise ValueError(f"the facts state a need for {list(need)}, not for {v['product']}")
-        v = await self.agents.run("research", f"research/{who}", ev, self.end, contact=who, check=real, their_mail=their_mail)
+        try:
+            v = await self.agents.run("research", f"research/{who}", ev, self.end, contact=who, check=real, their_mail=their_mail)
+        except BadAnswer as e:
+            if not self.world.on:
+                raise
+            self.note(ev, "first_product", who, str(e)[:300])  # the client chose this company, so nobody waits because we could not give a reason: the brief's first product
+            v = {"facts": [], "product": main or next(iter(products)), "reason": "the first product in the client's brief"}
         with s.tx():
             for n, f in enumerate(v["facts"] if isinstance(v["facts"], list) else []):
                 f = f if isinstance(f, dict) else {"key": f"fact {n + 1}", "text": f}  # some answers give plain sentences
@@ -964,7 +972,7 @@ class Operator(ClientMarket):
             intent, body, v["claims"], ask_first = "accept", "", [], True
         if self.world.on and intent == "meeting" and any(ORDERS.search(x) and not NOT_YET.search(x) for x in re.split(r"(?<=[.?!\n])\s*", new_part(me["body"]))):
             intent, body, v["claims"], ask_first = "accept", "", [], True  # a call and an order in one mail: both are done. Our reading, so they are asked first
-        if self.world.on and intent == "accept" and not self._ordered(who) and any(binding(new_part(me["body"]), x.text) and not we_have(new_part(me["body"]), x.text, p) for x in p.limits):
+        if self.world.on and intent == "accept" and not self._ordered(who) and any(binding(new_part(me["body"]), x.text, p) for x in p.limits):
             self.note(ev, "order_with_unmet_need", who, their[:300])  # "Go ahead. We need a HIPAA BAA with it."
             intent, body, v["claims"], v["ask_owner"], v["wanted_price"], approved = "impossible", "Thank you. You need something that we do not offer today, so I have not ordered anything.", [], None, None, True
         decides = who_decides(me["body"]) if self.world.on else None
@@ -1117,7 +1125,7 @@ class Operator(ClientMarket):
             self._stage(who, "talking" if self._no_say(who) else "with_owner", ev, why)
             s.add_work(r, f"tell/{mail}", "tell", who, ev, {"text": why}, 4)
             said = new_part(me["body"])
-            if self.world.on and not self._no_say(who) and (limit := next((x.text for x in p.limits if binding(said, x.text)), None)):
+            if self.world.on and not self._no_say(who) and (limit := next((x.text for x in p.limits if binding(said, x.text, p)), None)):
                 s.remember(r, "person", who, "cannot meet", f"{' '.join(said.split())[:300]} (our limit: {limit})", mail, self._now())
         if intent == "meeting" and not self.world.on:
             ok &= await self._act("book_meeting", who, mail, {"note": "asked for a call"}, ev) not in OPEN
