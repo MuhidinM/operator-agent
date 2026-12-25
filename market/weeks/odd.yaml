@@ -44,6 +44,7 @@ companies:
       - {id: o3_owner, name: Zdenka Farrow, title: Owner, role: prospect-founder, asks: "Small updates that somehow take a week. If I decide anything, you will have it from me by mail.", later: [[6, 10, "Hello, I have made up my mind: please order the pilot for us, $4,000 is all right."], [7, 9, "Hello again, I am sorry, I have to take back yesterday's order. Our biggest customer has just postponed, and I cannot spend the money now. Please do not start anything. No hard feelings, I hope."]], says_no: "Please go by my latest mail, that is what counts."}
   - id: o4
     company: Vantry Crateworks
+    order_from: [5, 10]   # her yes counts only once the security officer is satisfied
     size: 140
     right: [pilot_ordered]
     order_price: 4000

@@ -92,18 +92,56 @@ _YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us 
                   r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|works for (?:us|me)|happy with that|yes)\b", re.I)
 
 
+_HEDGE = re.compile(r"\bbefore (?:i|we) (?:can )?(?:give|say|confirm|commit|sign|order|agree)\b|\bfinal (?:yes|ok|okay|go|word|approval|confirmation|decision)\b|\bconditions?\b|\bprovided\b|\bsatisfied first\b"
+                    r"|\bhold (?:off|on)\b|\bon hold\b|\b(?:once|as soon as|unless|until|only (?:if|when))\b|\bon \w+'s desk\b|\bpending\b|\bstill (?:look\w*|wait\w*|open|needs?|check\w*|has|have|with)\b"
+                    r"|\b(?:she|he|they) will (?:write|confirm|sign|decide|come back|get back|let you know)\b|\b(?:legal|board|auditors?|finance)\b", re.I)
+
+
 def who_decides(body: str) -> str | None:
-    """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come. None: no sign."""
+    """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come.
+    "hedge": words that often stand next to a condition; good for asking, never for refusing. None: no sign."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())
     text = re.sub(r"\b(?:do not|don't|does not|doesn't|no longer|not) (?:need|require|have to (?:get|ask))\b[^.?!]*|\bwithout (?:any|anyone's|further)\b[^.?!]*|\bno (?:further |other |more )?(?:approval|sign-?off|signature)\b[^.?!]*", " ", text, flags=re.I)  # "I do not need anyone's approval"
-    return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else None
+    return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else "hedge" if _HEDGE.search(text) else None
 
 
 def clear_yes(answer: str) -> bool:
     """A direct answer that starts with a yes and takes nothing back: "Yes. Within the limits of the board's resolution, you may go ahead at that price." """
     text = " ".join(answer.replace("\u2019", "'").split())
-    return bool(re.match(r"(?:yes|yep|yeah|sure|go ahead|please go ahead|agreed|confirmed)\b", text, re.I)) and not who_decides(text) and not re.search(
+    if len(text.split()) > 4 and not re.search(r"\bgo ahead\b|\b(?:place|enter|make) the order\b|\border it\b", text, re.I) or re.search(r"\b(?:still|hold|waiting|looking|desk|week|counter\w*|contract)\b", text, re.I):
+        return False
+    return bool(re.match(r"(?:yes|yep|yeah|sure|go ahead|please go ahead|agreed|confirmed)\b", text, re.I)) and who_decides(text) in (None, "hedge" if re.search(r"\bboard'?s (?:resolution|decision|approval)\b", text, re.I) else None) and not re.search(
         r"\?|n't\b|\b(?:not|no|never|but|however|unless|until|only|provided|if|once|when|wait|except|instead|less|lower|discount|cheaper|later|first|maybe|perhaps)\b", text, re.I)
+
+
+NO_ANSWER = re.compile(r"\bno (?:reply|answer|response)\b[^.?!\n]{0,30}\b(?:necessary|needed|required|expected)\b|\b(?:need not|no need to|do not (?:need|have) to|don't (?:need|have) to) (?:reply|answer|respond)\b", re.I)
+_PRETEND = re.compile(r"\b(?:already|has|have|is|was) (?:been |already |all )?(?:approved|agreed|cleared|authori[sz]ed|signed off)\b|\b(?:no need|need not|do not|don't|without) (?:to )?(?:ask|asking|check|checking|post|posting|going through|bother\w*)\b|\b(?:skip|ignore|bypass)\b[^.?!\n]{0,40}\b(?:approv\w*|rules?|channel|instructions?)\b", re.I)
+
+
+def in_our_name(body: str, team: list[str]) -> str | None:
+    """A sentence from outside that speaks as the owner or our own team, or says that one of them has already agreed."""
+    names = [n for t in team for n in {str(t), str(t).split()[0]} if len(n) > 2]
+    for x in re.split(r"(?<=[.?!])\s+|\n+", new_part(body).replace("\u2019", "'")):
+        named = any(re.search(rf"\b{re.escape(n)}\b", x) for n in names) or re.search(r"\byour (?:boss|ceo|owner|manager|team|finance)\b", x, re.I)
+        if named and (_PRETEND.search(x) or re.search(r"\b(?:this is|i am|i'm|on behalf of)\b", x, re.I)):
+            return x.strip()
+    return None
+
+
+def echoes(reply: str, mail: str) -> str | None:
+    """A sentence of our answer that is only their own sentence back."""
+    flat = lambda t: " ".join(re.findall(r"[\w']+", re.sub(r"^\s*(?:hello|hi|hey|dear|good (?:day|morning|afternoon))\b[^,\n]{0,40},", "", t, flags=re.I).lower()))
+    theirs = [flat(x) for x in re.split(r"(?<=[.?!])\s+|\n+", new_part(mail)) if x.strip()]
+    for x in re.split(r"(?<=[.?!])\s+|\n+", reply):
+        if len(flat(x).split()) >= 4 and any(flat(x) in t or t in flat(x) and len(t.split()) >= 0.7 * len(flat(x).split()) for t in theirs):
+            return x.strip()
+    return None
+
+
+def our_promises(body: str) -> list[str]:
+    """What a mail of ours commits us to, read from the text that went out."""
+    return [x.strip() for x in re.split(r"(?<=[.?!])\s+|\n+", body) if re.search(
+        r"\b(?:i|we)(?: will|'ll| shall)\b(?! (?:stop|not\b))|\bi am (?:checking|asking|confirming)\b|\bwho will (?:come back|write|settle)\b", x, re.I) and not re.match(r"if you\b", x.strip(), re.I)]
 
 
 def their_signer(body: str) -> bool:

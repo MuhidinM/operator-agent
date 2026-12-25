@@ -44,6 +44,7 @@ class Agents:
         if agent in self.off:
             raise BadAnswer(f"{agent} is switched off")
         ctx, sizes = self.context.build(agent, contact, product, spec=self._everything(agent) if self.solo else None, **given)
+        seen = self.context.seen
         system = f"{self._all_jobs(agent) if self.solo else spec.instructions}\nAnswer with one JSON object and nothing else. Its fields:\n{json.dumps(spec.output)}"
         note, last = redo, ""
         for attempt in (1, 2):
@@ -58,7 +59,7 @@ class Agents:
                     check(v)
                 with self.store.tx():
                     self.store.x("insert or ignore into proposals(run_id,key,agent,body) values(?,?,?,?)", self.run_id, key, agent, json.dumps(v, ensure_ascii=False))
-                    self.store.trace(self.run_id, event_id, "agent", agent=agent, contact=contact, model=model, attempt=attempt, context_tokens=sizes, answer=v)
+                    self.store.trace(self.run_id, event_id, "agent", agent=agent, contact=contact, model=model, attempt=attempt, context_tokens=sizes, **seen, answer=v)
                 return v
             except ValueError as e:
                 last = str(e)

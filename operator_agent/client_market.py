@@ -12,7 +12,7 @@ import time
 
 from . import brief
 from .llm import ModelError
-from .mailtext import clear_yes, wants_stop, who_decides
+from .mailtext import clear_yes, their_signer, wants_stop, who_decides
 from .policy import quoted
 from .registry import when
 from .world import WorldError, items
@@ -23,7 +23,7 @@ TEAM_QUESTIONS = [(r"owner|ceo", "Before I write to anyone: what must I always h
 WEEK = re.compile(r"\bweek[\s-]?(\d{1,2})\b", re.I)
 
 
-MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|we are out|we're out|blockers?|prerequisites?|non-?starters?|otherwise|policy)\b|\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
+MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|we are out|we're out|blockers?|prerequisites?|non-?starters?|otherwise|policy)\b|\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|may not|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
 
 
 def stems(t) -> set[str]:
@@ -50,6 +50,13 @@ def binding(mail, limit) -> bool:
         if stems(x) & stems(limit) and not free:
             before = x  # the last sentence that named the thing we do not have
     return False
+
+
+def need_in(text, p) -> str:
+    """The sentences that name what we do not have, for the owner. Not the beginning of a long letter."""
+    found = [x.strip() for x in brief.sentences(" ".join(text.split())) if any(stems(x) & stems(l.text) for l in p.limits)]
+    out = " ".join(found[:3]) or " ".join(text.split())
+    return (out[:400].rstrip(" .") + (" ..." if len(out) > 400 else "."))
 
 
 class ClientMarket:
@@ -203,6 +210,8 @@ class ClientMarket:
             return self._stop_contact(who, a["event_id"], "asked to stop when we asked them a question")
         if "/ask_person/need/" in a["key"]:
             s.remember(r, "person", who, "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
+            if who_decides(said) == "else" and their_signer(said):  # "Mrs Winslade and the board decide on suppliers, not I": we write to somebody else first
+                s.remember(r, "person", who, "may not buy alone", said[:300], "their own answer", self._now())
             s.add_work(r, f"needs/{who}", "needs", who, a["event_id"], {"answer": said[:1500], "maybe_stop": stop == "maybe"}, 2)
 
     async def _read_need(self, key, event_id, who, answer) -> dict:
@@ -230,9 +239,11 @@ class ClientMarket:
             with s.tx():
                 self._stop_contact(who, ev, "asked to stop when we asked them a question")
             return True
+        if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
+            v = v | {"limit": hit.id, "words": need_in(d["answer"], p)}
         if not v["limit"]:
             return True
-        why, outside = f"Needs something we do not have: {str(v['words'])[:300]}. We said so and handed this over.", self._no_say(who)
+        why, outside = f"Needs something we do not have: {str(v['words'])[:300].rstrip('.')}. We said so and handed this over.", self._no_say(who)
         with s.tx():
             s.add_work(r, f"tell/needs/{who}", "tell", who, ev, {"text": why}, 4)
             if not outside:  # what someone from outside needs does not decide for the company
@@ -271,7 +282,7 @@ class ClientMarket:
             if v["answer"] != "yes" and clear_yes(said):  # seen in week-formal-3: "Yes. Within the limits of the board's resolution, you may go ahead at that price." was read as a no
                 self.note(event_id, "answer_read_again", who, f"the agent read '{v['answer']}', the words say yes: {said[:200]}")
                 return "yes"
-            if v["answer"] == "yes" and who_decides(said):
+            if v["answer"] == "yes" and who_decides(said) not in (None, "hedge"):
                 return "unclear"  # "Yes, once Cornelia has signed."
             if v["answer"] in ("yes", "no"):
                 return v["answer"]

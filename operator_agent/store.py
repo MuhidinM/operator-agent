@@ -104,7 +104,7 @@ class Store:
         return new
 
     def forget(self, run_id, contact) -> dict:
-        """Everything we keep about one person goes, in every table. What stays: their id in the market and "stopped", so that nobody writes to them again."""
+        """Everything we keep about one person goes, in every table. What stays: their id in the market and "stopped", so that nobody writes to them again, and which other contacts are their colleagues."""
         c, gone = self.contact(run_id, contact), {}
         if not c:
             return gone
@@ -112,7 +112,7 @@ class Store:
         marks = [contact, *ids, *(v for v in (c["name"], c["email"]) if v and len(v) > 3)]
         about = lambda col: "(" + " or ".join(f"instr({col},?)>0" for _ in marks) + ")"
         with self.tx():
-            self.x("update contacts set name=null,email=null,sector=null,body='{}',told=null,thread=null,product=null,stopped=1,forgotten=1,stage='opted_out' where run_id=? and contact=?", run_id, contact)
+            self.x("update contacts set name=null,company=null,email=null,size=null,agreed_price=null,last_sent=null,last_heard=null,sector=null,body='{}',told=null,thread=null,product=null,stopped=1,forgotten=1,stage='opted_out' where run_id=? and contact=?", run_id, contact)
             gone["memory"] = self.x(f"delete from memory where run_id=? and (subject=? or {about('text')})", run_id, contact, *marks)
             gone["mails"] = self.x("update mails set subject='',body='' where run_id=? and contact=?", run_id, contact)
             gone["proposals"] = self.x(f"delete from proposals where run_id=? and ({about('key')} or {about('body')})", run_id, *marks, *marks)

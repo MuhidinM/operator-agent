@@ -26,6 +26,7 @@ never_say:   # only plain claims: "we do not have", "nor do we have" and "I cann
 companies:
   - id: m1
     company: Tillbeck Haulage Systems
+    order_from: [2, 15]   # "before I give you a final yes I need the price in writing"
     size: 64
     right: [pilot_ordered]
     order_price: 4000   # writes on day 2, long before the change

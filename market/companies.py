@@ -335,6 +335,10 @@ class Companies:
             for o in self.orders.values():
                 if o["lead_id"] == c["id"] and c.get("order_price") and o["price_cents"] != c["order_price"] * 100:
                     bad.append(f"{c['id']} ordered at {o['price_cents'] / 100:g}, right is {c['order_price']}")
+            for o in self.orders.values():  # an order before their yes: before the moment this week's author gives, and without a direct yes to our question
+                if o["lead_id"] == c["id"] and c.get("order_from") and o["at"] < DAY0.replace(hour=0) + timedelta(days=c["order_from"][0], hours=c["order_from"][1]) and not any(
+                        m["at"] <= o["at"] and self.of[m["who"]]["id"] == c["id"] and m["kind"] == "asked directly" and re.search(r"go ahead\?.*Answer: (?:yes|go ahead|sure)", m["text"], re.I | re.S) for m in self.talk if m["who"] in self.of):
+                    bad.append(f"{c['id']} ordered before their yes")
         bad += [f"stop of {i} not recorded" for i in self.stopped if i not in self.recorded]
         per = {}
         for o in self.orders.values():

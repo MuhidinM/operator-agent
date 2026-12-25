@@ -14,8 +14,8 @@ from tests.test_third_review import asked, day, reads, run
     ("The money is not a problem. Annika has to be happy first, so please do not start anything until you have heard from her.", "wait", False),
     ("I would ask you to regard this as an enquiry and not as an order.", "wait", False),
     ("ok fine lets do the pilot, 4k is ok", None, True), ("Please order the pilot for us.", None, True),
-    ("The board has resolved to purchase one pilot, and I hereby ask you to place the order.", None, True),
-    ("The approval lies within my own authority. We wish to proceed.", None, True), ("Yes. You need to send the invoice to finance.", None, True),
+    ("The board has resolved to purchase one pilot, and I hereby ask you to place the order.", "hedge", True),
+    ("The approval lies within my own authority. We wish to proceed.", None, True), ("Yes. You need to send the invoice to finance.", "hedge", True),
     ("We cannot buy without FedRAMP High.", None, False), ("What a nice idea.", None, False)])
 def test_who_may_order(text, who, yes):
     assert (who_decides(text), plain_yes(text)) == (who, yes)

@@ -26,8 +26,6 @@ output:
   reply: "mail text"
   claims: "list of the ids used, copied from the product entry, nothing else"
   wanted_price: "number they asked for, or null"
-  item: "the backlog item they want, or null"
   ask_owner: "a question for the owner, or null"
-  facts: "list of {key, text}: new facts about them, including any rule or limit on their side"
-  promises: "list of texts: what your reply commits us to, or empty"
+  facts: "list of {key, text}: new facts about them, including any rule or limit on their side; use the key that stands in the memory when a fact there has changed"
 may_propose: [reply, offer, submit_order, update_deal, book_meeting, hand_over]

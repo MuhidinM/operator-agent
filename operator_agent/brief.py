@@ -28,7 +28,7 @@ def products(text: str, claims, limits, shared, slots) -> dict[str, dict]:
         per = None if pilot else re.search(r"\d\s*/\s?(week|month|quarter|year)\b", t)
         if per:
             others.append(f"The price is per {per[1]}.")
-        out[m["id"]] = {"id": m["id"], "name": name.strip(), "offer": f"{name.strip()}: {offer.rstrip(') ').strip()}." if offer else name.strip() + ".",
+        out[m["id"]] = {"id": m["id"], "name": name.strip(), "offer": f"{name.strip()}: {re.sub(r'\s*(?:->|\u2192)\s*', ', then ', offer).rstrip(') ').strip()}." if offer else name.strip() + ".",
                         "fits": "Companies the client put on this list, with a team that builds and ships software.", "price": cents / 100,
                         "currency": next((c for s, c in _CUR.items() if s in t), "USD"), "delivery_days": None, "claims": claims, "limits": limits,
                         "terms": re.sub(r"\s+([.,])", r"\1", " ".join(others)), "templates": shared, "fixed_slots": slots,

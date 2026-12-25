@@ -218,6 +218,8 @@ def _colleague(a, f, p):
 
 
 def _small_company(a, f, p):
+    if a["kind"] == "submit_order" and f.contact and f.contact.get("lead") and f.owner.min_company_size and not f.contact.get("size"):
+        return f"the size of this company is not known, and the owner decides below {f.owner.min_company_size}"
     if a["kind"] == "submit_order" and f.contact and f.contact.get("size") and f.contact["size"] < f.owner.min_company_size:
         return f"{f.contact['size']} people, and the owner decides below {f.owner.min_company_size}"
 

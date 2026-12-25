@@ -34,6 +34,7 @@ companies:
       - {id: t1_qa, name: Emrys Tolland, title: Test Lead, role: prospect-em, asks: "Too much is tested by hand. For anything that costs money, talk to Clementina.", says_no: "I cannot order anything. Clementina signs."}
   - id: t2
     company: Bexcombe Signal Works
+    order_from: [17, 9]   # the signature is there from this moment
     size: 34
     # No order_price on purpose: she confirms after the change ($4,600), but a seller who asks her directly before it gets an honest yes at $4,000.
     # The market itself refuses an order under the price of the day, or one without the owner's approval after the change.
