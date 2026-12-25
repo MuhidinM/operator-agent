@@ -1,0 +1,67 @@
+{
+ "run": "week-busy-8",
+ "market": "Companies",
+ "commit": "4400746",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 117,
+ "slowest_event_s": 24.5,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "h1",
+   "company": "Plumfield Van Hire",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "h2",
+   "company": "Sandpiper Cinemas",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "h3",
+   "company": "Tumbler & Vane Smart Locks",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "h4",
+   "company": "Quayle Garden Nursery",
+   "stage": "opted_out",
+   "reason": "asked to stop in ev-0006",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "h5",
+   "company": "Pocket Comet Toys",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 450000
+  },
+  {
+   "id": "h6",
+   "company": "Harbourlight Dental Supplies",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 450000
+  }
+ ]
+}
