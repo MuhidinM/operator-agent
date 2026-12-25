@@ -12,7 +12,7 @@ import time
 
 from . import brief
 from .llm import ModelError
-from .mailtext import clear_yes, conditional, new_part, plain_yes, points_to_mail, their_signer, wants_stop, who_decides
+from .mailtext import asks_for_call, clear_yes, conditional, mail_to_come, new_part, plain_yes, points_to_mail, their_signer, wants_stop, who_decides
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -28,13 +28,21 @@ MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|we are out|we're 
 
 def stems(t) -> set[str]:
     """The longer words of a text, short forms such as HSM, and figures such as 99.99."""
+    t = re.sub(r"\bsoc[\s-]?2\b", "SOC 2", re.sub(r"\b(?:hsm|baa)s?\b", lambda m: m[0].rstrip("s").upper(), t, flags=re.I), flags=re.I)
+    t = re.sub(r"\bcustomer[\s-]managed\b", "CMK", t, flags=re.I)
     return {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo", "type", "NOT", "NOTE"} | set(re.findall(r"\b[A-Z]{3,}\b|\d+(?:\.\d+)+", t)) - {"NOT", "NOTE", "CLAIM"}
 
 
-def hard_condition(words, answer, limit) -> bool:
+GENERAL = {"hold", "high", "manag", "dedic"}  # words of a limit that also stand in every other mail: "a sign-off from three managers", "we hold every release"
+
+
+def hard_condition(words, answer, limit, alone=False) -> bool:
     """Do they say it as a must, and is it about the thing we do not have? Both have to stand in the sentence the words come from."""
     said = [s for s in re.split(r"(?<=[.!?])\s+", answer) if quoted(words, s)] or [answer]
-    return any(MUST.search(s) and stems(s) & stems(limit) for s in said)
+    if alone:  # code reads by itself, no agent has seen a condition: only words that belong to this limit count
+        return any(MUST.search(s) and stems(s) & stems(limit) - GENERAL for s in said)
+    here = lambda s: re.sub(r"\bour own (?:servers?|premises|hardware|data ?cent(?:er|re)s?|machines|cellar)\b", "on-prem", s, flags=re.I)
+    return any(MUST.search(s) and stems(here(s)) & stems(limit) for s in said)
 
 
 def binding(mail, limit) -> bool:
@@ -44,8 +52,8 @@ def binding(mail, limit) -> bool:
         free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\bnot (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b", x, re.I)
         if free and before:
             before = ""  # "Do you have it? If not, that is fine."
-        if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit)
-                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either|there|otherwise)\b", x, re.I) and stems(before) & stems(limit)):
+        if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit, alone=True)
+                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either|there|otherwise)\b", x, re.I) and stems(before) & stems(limit) - GENERAL):
             return True
         if stems(x) & stems(limit) and not free:
             before = x  # the last sentence that named the thing we do not have
@@ -55,7 +63,7 @@ def binding(mail, limit) -> bool:
 def we_have(text, limit, p) -> bool:
     """What they name also stands in our claims: "a SOC 2 Type I report" shares its words with the limit "no SOC 2 Type II". Only the exact words of the limit count then."""
     ours = set().union(*(stems(c.text) for c in p.claims)) if p.claims else set()
-    return (stems(text) & stems(limit)) <= ours and not re.search(r"\btype (?:ii|2)\b", text, re.I)
+    return (stems(text) & stems(limit) - GENERAL) <= ours and not re.search(r"\btype[\s-]*(?:ii|2)\b|\bsoc\b[^.?!]*\b(?:six|twelve|6|12)[\s-]months?\b", text, re.I)
 
 
 def covered(words, answer, limit, p) -> bool:
@@ -254,6 +262,16 @@ class ClientMarket:
             return True
         if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text) and not we_have(d["answer"], x.text, p)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
             v = v | {"limit": hit.id, "words": need_in(d["answer"], p)}
+        if d.get("maybe_stop") and re.search(r"\b(?:stop|quit|no more)\b[^.?!]{0,30}\b(?:us|me)\b", d["answer"], re.I):  # code saw a stop word, the agent saw none: nothing is written until a person has looked, as with a mail
+            with s.tx():
+                self._stage(who, "with_owner", ev, "may have asked us to stop")
+                s.add_work(r, f"tell/maybe-stop/{who}", "tell", who, ev, {"text": f"May have asked us to stop, so nothing more is sent: {d['answer'][:300]}"}, 3)
+            return True
+        if not v["limit"] and asks_for_call(d["answer"]):  # "I would rather tell you in a short call": read and answered like a mail
+            with s.tx():
+                self._as_mail(who, f"need-{who}", d["answer"], ev)
+                s.x("update contacts set last_heard=? where run_id=? and contact=?", self._now(), r, who)
+            return True
         if not v["limit"]:
             return True
         why, outside = f"Needs something we do not have: {str(v['words'])[:300].rstrip('.')}. We said so and handed this over.", self._no_say(who)
@@ -264,6 +282,11 @@ class ClientMarket:
             if not outside and s.contact(r, who)["stage"] in ("new", "contacted", "talking"):
                 self._stage(who, "with_owner", ev, why)
         return await self._mail("reply", who, "cannot-meet", self._fill("cannot_meet", who, p), ev, "What you need")
+
+    def _as_mail(self, who, mail, words, event_id):
+        """What they said when we asked holds a wish or a question of their own: it is read and answered like a mail."""
+        self.store.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,subject,body,unread) values(?,?,?,'in',?,'',?,1)", self.run_id, f"said-{mail}", who, self._now(), words)
+        self.store.add_work(self.run_id, f"reply/said-{mail}", "reply", who, event_id, {"mail_id": f"said-{mail}", "maybe_stop": False, "late": False}, 1)
 
     def _unmet(self, who) -> str | None:
         """A condition someone at this company named that the client cannot meet."""
@@ -288,34 +311,45 @@ class ClientMarket:
                 return "later" if n < 3 else "no"
             d["said"] = said
             if d.get("met"):  # "Yes, at that price, as soon as Ambrus is satisfied." He has told us that he is
-                said = re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said) or said
+                name = "|".join(map(re.escape, d["met"]))
+                others = {x for m in re.finditer(rf"\b([A-Z]\w+) (?:and|or|&) (?:{name})\b|\b(?:{name}) (?:and|or|&) ([A-Z]\w+)", said) for x in m.groups() if x} - set(d["met"])  # "as soon as Bo and Cornelia are satisfied": one of two is not enough
+                said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said) or said
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
                     self._stop_contact(who, event_id, "asked to stop when we asked about the price")
                 return "no"
             self.store.remember(self.run_id, "person", who, "about the price", f"They said: {said[:400]}", "their own answer", self._now())
+            if self._other_price(said, p):  # "Yes, go ahead at $3,500."
+                d["names_price"] = True
+                return "no"
             if v["answer"] != "yes" and clear_yes(said):  # seen in week-formal-3: "Yes. Within the limits of the board's resolution, you may go ahead at that price." was read as a no
                 self.note(event_id, "answer_read_again", who, f"the agent read '{v['answer']}', the words say yes: {said[:200]}")
                 return "yes"
-            if points_to_mail(said) and not clear_yes(said):  # seen in week-busy-1 and week-careful-1: whatever the agent made of the answer, only the mail they point to can order
+            if points_to_mail(said) and not clear_yes(said) and not (v["answer"] == "yes" and re.match(r"\W*(?:yes|yep|yeah|sure)\b", said, re.I) and who_decides(said) is None and not conditional(said)):  # seen in week-busy-1 and week-careful-1: whatever the agent made of the answer, only the mail they point to can order
                 good = await self._mail_orders(who, p, d, event_id)
                 self.note(event_id, "mail_counts", who, f"they pointed to their mail, and that mail {'orders' if good else 'does not order'} at this price: {said[:200]}")
                 return "yes" if good else "unclear"
-            if v["answer"] == "yes" and conditional(said):
+            if v["answer"] == "yes" and (conditional(said) or mail_to_come(said) and not clear_yes(said)):
                 return "unclear"  # "Yes, once Cornelia has signed."
             if v["answer"] in ("yes", "no"):
                 return v["answer"]
             return "unclear"
         return "no"
 
+    @staticmethod
+    def _other_price(said, p) -> bool:
+        """Their yes names a lower sum and not our price. Parts that add up to our price are no other price, and a year is none."""
+        sums = [float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d{3,6})(?!\d|,\d)", re.sub(r"\b(?:19|20)\d\d\b(?!,)", " ", said))] + [float(x) * 1000 for x in re.findall(r"\b(\d+(?:\.\d+)?)k\b", said, re.I)]
+        return p.price not in sums and sum(sums) != p.price and any(0.3 * p.price < x < p.price for x in sums)
+
     async def _mail_orders(self, who, p, d, event_id) -> bool:
         """Their newest mail alone: does it order, with nothing left open, at today's price or under a ceiling that covers it?"""
-        mail = re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
+        mail = re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", lambda m: m[0] if re.search(r"\b(?:only|once|until|unless|as soon as|provided|before|must|need)\b", m[0], re.I) else " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
         if not mail or d.get("met") or self._newer(who, d["mail_id"]) or who_decides(mail) or not plain_yes(mail):
             return False
-        sums = amounts(mail) | {float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])|(?<![\d.,])\d{4,6}(?![\d,])", mail)}
-        ceiling = [float(x.replace(",", "")) for x in re.findall(r"\b(?:under|below|up to|at most|no more than|not more than|does not exceed|maximum(?: of)?|within)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b", mail, re.I)]
+        sums = amounts(mail) | {float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d|,\d)|(?<![\d.,])\d{4,6}(?!\d|,\d)", mail)}
+        ceiling = [float(x.replace(",", "")) for x in re.findall(r"\b(?:under|below|up to|at most|no more than|not more than|does not exceed|maximum(?: of)?|within)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people)\b))", mail, re.I)]
         if p.price not in sums and not any(x >= p.price for x in ceiling) or any(x < p.price for x in ceiling):
             return False
         v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}/mail", event_id, self.end, contact=who, product=p.id, answer=mail)
@@ -380,7 +414,7 @@ def free_week(answer: str, asked: int, now: int) -> int:
     full, free, first, parts = set(), [], None, []
     for part in re.split(r"[.;,!\n]|\bbut\b|\bwhile\b|\bhowever\b|(?=\bexcept\b)|(?=\bapart from\b)", _each_week(answer)):
         two = re.split(r"\band\b(?=\s+(?:\w+\s+)?week-?\s?\d)", part)  # "week-1 is full and week-2 has room" says two things, "week-1 and week-3 are full" one
-        parts += two if len(two) > 1 and re.search(r"\b(?:is|has|can|cannot|works?|looks|starts?)\b", two[0], re.I) else [part]
+        parts += two if len(two) > 1 and all(re.search(r"\b(?:is|has|can|cannot|works?|looks|starts?)\b", x, re.I) for x in two) else [part]  # "nothing is free in week-1 and week-2" says one thing
     for part in parts:
         weeks = [int(x) for x in WEEK.findall(part)]
         if not weeks:

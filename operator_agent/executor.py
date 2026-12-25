@@ -14,7 +14,7 @@ from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .client_market import ClientMarket, _money, binding, free_week, need_in
 from .llm import BadAnswer, Busy, ModelError
-from .mailtext import NO_ANSWER, asks, echoes, in_our_name, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
+from .mailtext import NO_ANSWER, asks, asks_for_call, call_part, echoes, in_our_name, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -80,13 +80,14 @@ def unwrap(p: dict) -> dict:
 
 
 TOLD = re.compile(r"\byou(?:r team)? (?:have |also )?(?:told|said|mentioned|wrote|shared|explained)\b", re.I)
-SETTLED = re.compile(r"\b(?:satisfied|happy with|fine (?:with|for|from|by)|no (?:objections?|concerns?)|approved?|signed|agreed?|cleared|all (?:that )?i needed|go ahead|ok(?:ay)? (?:from|for|with))\b", re.I)
+SETTLED = re.compile(r"\b(?:satisfied|happy with|fine (?:with|for|from|by)|no (?:objections?|concerns?)|approved?|(?:i|we) (?:have )?signed|(?:i|we) agree|^\W*agreed|cleared|all (?:that )?i needed|go ahead|ok(?:ay)? (?:from|for|with))\b", re.I)
+REFUSED = re.compile(r"\b(?:leave it(?! (?:open|with|to|until|there))|(?:not|n't) (?:want|interested|go ahead|going ahead|do it)|no longer (?:want|need)|(?:will|'ll) pass|more than (?:we|i) (?:have|can)|forget it|too (?:much|expensive|high) for us)\b", re.I)
 PROBLEM = re.compile(r"\b(?:releas\w*|tests?|tested|testing|fix\w*|hot-?fix\w*|chang\w*|break\w*|broke\w*|manual\w*|by hand|review\w*|deploy\w*|rollbacks?|bugs?|errors?|outages?|build\w*|merg\w*|wait\w*|code|slow\w*|late)\b", re.I)
 NUMBERS = {w: n for n, w in enumerate("one two three four five six seven eight nine ten".split(), 1)}
 IF_NO = re.compile(r"\bif (?:the answer is |it is |it'?s |that is |that'?s )?(?:a )?(?:no|not)\b(?![^.?!\n]*\b(?:go ahead|order|start|proceed|take it|buy it)\b)[^.?!\n]*\b(?:(?:leave|drop|skip|forget) (?:it|this|that)|leave things|pass on|not buy|look elsewhere|go elsewhere)\b", re.I)
 ORDERS = re.compile(r"\b(?:ready|please|want|would like|we'd like|let us|let's)\b[^.?!\n]{0,40}(?<!\bin )\border\b", re.I)
 NOT_YET = re.compile(r"\b(?:not|before|until|if|unless|once|after|maybe|later)\b|n't\b", re.I)
-TALK = re.compile(r"\b(call|meet(?! (?:that|this|your|it|the|these|those)\b)|meeting|demo|talk|chat|speak|discuss|calendar|slot)\b", re.I)
+TALK = re.compile(r"\b(call|meet(?! (?:that|this|your|it|the|these|those)\b)|meeting|demo|talk|chat|speak|discuss|calendar|slot|zoom|phone|(?:give me|give us) a ring)\b", re.I)
 
 
 class Operator(ClientMarket):
@@ -590,6 +591,12 @@ class Operator(ClientMarket):
                     and not s.one("select 1 from contacts where run_id=? and lead=? and (stopped=1 or stage in ('with_owner','lost'))", r, c["lead"]):
                 s.add_work(r, f"order/{who}/{d['mail']}/again-{tries + 1}", "order", who, event_id, {"mail_id": f"{d['mail']}-again-{tries + 1}", "client_mail": d["text"], "ask_first": True, "doubt": "open", "again": True}, 5)
 
+    @staticmethod
+    def _is_settled(body) -> bool:
+        """"I have checked everything and I am satisfied, there is no problem for me." """
+        text = re.sub(r"\b(?:not|n't) need (?:anything|any more)\b[^.?!]*", " ", new_part(body).replace("\u2019", "'"), flags=re.I)
+        return bool(SETTLED.search(text)) and not re.search(r"n't\b|\bnot\b|\bno\b(?! (?:objections?|concerns?|problems?|issues?|further|more|open))|\b(?:once|until|before|as soon as|if|unless)\b", text, re.I)
+
     def _condition_met(self, who, mail, event_id) -> bool:
         """A colleague said yes "as soon as Ambrus is satisfied", and this is Ambrus, who is: the colleague is asked once more, and that condition no longer counts."""
         s, r, c = self.store, self.run_id, self.store.contact(self.run_id, who)
@@ -599,7 +606,8 @@ class Operator(ClientMarket):
                      r, c["lead"], who) if c["lead"] and names else []:
             d = json.loads(m["text"])
             if any(re.search(rf"\b{re.escape(n)}\b", str(d["text"])) for n in names) and not self._ordered(m["subject"]) and not self._unmet(m["subject"]):
-                s.add_work(r, f"order/{m['subject']}/{mail}/met", "order", m["subject"], event_id, {"mail_id": f"{mail}-met", "client_mail": d["text"], "ask_first": True, "again": True, "met": names}, 3)
+                s.add_work(r, f"order/{m['subject']}/{mail}/met", "order", m["subject"], event_id, {"mail_id": f"{mail}-met", "client_mail": d["text"], "ask_first": True, "again": True, "met": [*names, *(d.get("met") or [])]}, 3)
+                s.x("update memory set text=? where run_id=? and scope='system' and subject=? and key='order waits' and replaced_by is null", json.dumps(d | {"met": [*names, *(d.get("met") or [])]}), r, m["subject"])
                 found = True
         return found
 
@@ -896,10 +904,10 @@ class Operator(ClientMarket):
         if v["intent"] == "stop" and not maybe_stop and all(only_a_no(m["body"]) for m in unread or [me]):  # seen in final-3 and no-checker-1: "No thanks." read as a wish never to hear from us
             v["intent"] = "not_interested"
         words_ = new_part(me["body"]).replace("\u2019", "'")
-        if self.world.on and v["intent"] == "stop" and not maybe_stop and CALL.search(words_) and not re.search(r"\b(?:not|never|stop|no|remove|unsubscribe)\b|n't\b", words_, re.I):  # seen in week-mixed-5: "I would rather hear about it than read about it. Can we have a short call?"
+        if self.world.on and v["intent"] == "stop" and not maybe_stop and asks_for_call(words_) and not re.search(r"\b(?:stop|unsubscribe|remove|refrain|spare|cease|never|leave (?:me|us)|no more)\b|(?:\bnot|n't) (?:write|contact|mail|e-?mail|send|bother)\b", words_, re.I):  # seen in week-mixed-5: "I would rather hear about it than read about it. Can we have a short call?"
             v["intent"], v["reply"], v["claims"] = "meeting", "", []
         body, intent = str(v["reply"] or "").strip(), v["intent"]
-        wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(new_part(me["body"])) or intent == "meeting" and TALK.search(me["body"])))
+        wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(call_part(me["body"])) or intent == "meeting" and TALK.search(call_part(me["body"]))))
         if d.get("late") and intent not in ("question", "stop") and not maybe_stop and self._decided_later(who, mail):
             with s.tx():
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, mail)
@@ -1014,7 +1022,7 @@ class Operator(ClientMarket):
                 self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
             if intent == "accept":
                 s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": booked + answer, "ask_first": ask_first, "doubt": decides}, 3)
-            elif self.world.on and intent in ("question", "unclear") and SETTLED.search(new_part(me["body"])) and not re.search(r"n't\b|\bnot\b|\bno\b(?! (?:objections?|concerns?|further|more|open))|\b(?:once|until|before|as soon as|if|unless)\b", new_part(me["body"]).replace("\u2019", "'"), re.I):
+            elif self.world.on and intent in ("question", "unclear") and self._is_settled(me["body"]):
                 self._condition_met(who, mail, ev)
             elif intent == "not_interested" and not taken_back:
                 self._stage(who, "talking" if self._no_say(who) else "lost", ev, "they said no")
@@ -1088,6 +1096,7 @@ class Operator(ClientMarket):
 
     def _newer(self, who, mail) -> list[str]:
         """What they wanted in the mails they wrote after this one."""
+        mail = re.sub(r"(?:-again-\d+|-met)$", "", mail)  # our own repeated question: what counts is the mail behind it
         me = self.store.one("select at,seq from mails where run_id=? and mail_id=?", self.run_id, mail)
         if not me:
             return []
@@ -1152,23 +1161,30 @@ class Operator(ClientMarket):
                 if said != "yes" and not d.get("doubt") and not d.get("again") and re.search(r"\b(?:not yet|check|first|until|ask|soon|later|wait|when|once|\w+day|next)\b", str(d.get("said") or ""), re.I) and "?" not in str(d.get("said")):
                     d["doubt"] = "open"  # put off, not refused
                 words_ = str(d.get("said") or "")
-                if said != "yes" and not d["mail_id"].startswith("said-") and ("?" in words_ or lower_price(words_, self.registry.products(r)[p.id].price)) and not s.contact(r, who)["stopped"]:
+                if said != "yes" and not d["mail_id"].startswith("said-") and ("?" in words_ or d.get("names_price") or asks_for_call(words_) or lower_price(words_, self.registry.products(r)[p.id].price)) and not s.contact(r, who)["stopped"]:
                     # they answered with a price or a question of their own: it is read and answered like a mail
                     with s.tx():
-                        s.x("insert or ignore into mails(run_id,mail_id,contact,direction,at,subject,body,unread) values(?,?,?,'in',?,'',?,1)", r, f"said-{d['mail_id']}", who, self._now(), words_)
-                        s.add_work(r, f"reply/said-{d['mail_id']}", "reply", who, ev, {"mail_id": f"said-{d['mail_id']}", "maybe_stop": False, "late": False}, 1)
+                        self._as_mail(who, d["mail_id"], words_, ev)
                     return True
+                if said != "yes" and REFUSED.search(words_.replace("\u2019", "'")) and not who_decides(words_):  # seen in week-small-7: "No, that is more than we have left. We will leave it for this year." was asked twice more
+                    if s.contact(r, who)["stage"] not in CLOSED:
+                        self._stage(who, "lost", ev, f"they said no when we named the price: {words_[:200]}")
+                    s.x("update memory set replaced_by=id where run_id=? and scope='system' and subject=? and key='order waits' and replaced_by is null", r, who)
+                    return await self._mail("reply", who, f"declined/{d['mail_id']}", self._fill("declined", who, p), ev, "Your pilot")
                 if said == "yes":  # whoever has to agree has agreed
                     s.x("update memory set replaced_by=id where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, who)
                 if s.contact(r, who)["stopped"]:
                     return True
-                if said != "yes" and not d.get("again") and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
+                if said != "yes" and not d.get("again") and not re.match(r"\W*(?:no|not)\b", words_, re.I) and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
                     return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("settled", who, p), ev, "Your pilot")
         if told != self._terms(p):
             if d.get("again"):
                 return True  # still not settled: nothing new to write
             if self.world.on and (d.get("doubt") or who_decides(d.get("said", ""))):
                 s.remember(r, "system", who, "order waits", json.dumps({"mail": d["mail_id"], "text": d.get("client_mail")}), d["mail_id"], self._now())
+                early = [m for m in s.q("select m.mail_id,m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, c["lead"], who) if self._is_settled(m["body"])] if c["lead"] else []
+                if any([self._condition_met(m["contact"], m["mail_id"], ev) for m in early]):
+                    return True  # the colleague this hangs on had written before: they are asked once more, now
             if self.world.on and (why := who_decides(d.get("said", "")) or d.get("doubt")):  # the price is not what is open: somebody else has to agree
                 if c["stage"] in ("new", "contacted", "lost", "no_fit"):
                     self._stage(who, "talking", ev, "a colleague has to approve" if why == "else" else "they want it, and something has to be settled first")

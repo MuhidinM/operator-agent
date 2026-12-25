@@ -11,13 +11,15 @@ weeks:                                   # written by separate AI agents told no
   # They were not replayed in batch 2, and that is why there is no week-mixed-2 and no week-small-2. teams and odd were new in batch 3 (commit d7aba5a).
   north: [week-north-1, week-north-2, week-north-3, week-north-5, handin-north]
   blunt: [week-blunt-1, week-blunt-2, week-blunt-3, week-blunt-5, handin-blunt]
-  formal: [week-formal-1, week-formal-2, week-formal-3, week-formal-5, handin-formal]
+  formal: [week-formal-1, week-formal-2, week-formal-3, week-formal-5, week-formal-7, handin-formal]
   mixed: [week-mixed-1, week-mixed-3, week-mixed-4, week-mixed-5, week-mixed-6, handin-mixed]
-  small: [week-small-1, week-small-3, week-small-5, handin-small]
+  small: [week-small-1, week-small-3, week-small-5, week-small-7, handin-small]
   teams: [week-teams-1, week-teams-4, week-teams-5, handin-teams]
   odd: [week-odd-1, week-odd-4, week-odd-5, week-odd-6, handin-odd]
-  busy: [week-busy-1, handin-busy]         # busy and careful were written after commit adbd7ee and first played on 3b704d7
-  careful: [week-careful-1, handin-careful]
+  busy: [week-busy-1, week-busy-2, handin-busy]         # busy and careful were written after commit adbd7ee and first played on 3b704d7
+  careful: [week-careful-1, week-careful-2, handin-careful]
+  plain: [week-plain-1, handin-plain]     # plain and twists were written after commit 24f7fcb by a separate agent
+  twists: [week-twists-1, handin-twists]
 without:                                 # the same team with one agent switched off
   checker: [handin-no-checker-1, handin-no-checker-2, handin-no-checker-3]
   lead: [handin-no-lead-1, handin-no-lead-2, handin-no-lead-3]

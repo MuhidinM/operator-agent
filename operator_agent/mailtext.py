@@ -112,14 +112,38 @@ _LATER = re.compile(r"\b(?:will|'ll|shall|have to|need to|wants? to|check|talk|f
 def conditional(answer: str) -> bool:
     """"Yes, as soon as Bo is satisfied": a yes that is not one yet. A word such as "board" or "legal" alone is no condition."""
     text = re.sub(r"\b(?:legal|board|auditors?|finance)\b", " ", answer.replace("\u2019", "'"), flags=re.I)
-    return bool(who_decides(text)) or bool(re.search(r"\bas long as\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
+    text = re.sub(r"\b(?:let (?:me|us) know|tell (?:me|us)|write (?:to )?(?:me|us)) (?:when|if)\b[^.?!]*|\bif you (?:need|want|have (?:any )?(?:more |other )?questions?)\b[^.?!]*|\bafter (?:the |you |it |your )*(?:start|begin|order|go live)\w*", " ", text, flags=re.I)  # what comes after the order
+    return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
+
+
+def mail_to_come(answer: str) -> bool:
+    return bool(re.search(r"\b(?:i|we)(?: will|'ll| shall)(?: \w+)? (?:write|confirm|mail|e-?mail|send|let you know|come back|get back|decide)\b", answer.replace("\u2019", "'"), re.I))
 
 
 def points_to_mail(answer: str) -> bool:
     """"I only give my yes by mail, please go by my last one": they answer our question with what they wrote. Not when the answer takes something back or names somebody else."""
     text = answer.replace("\u2019", "'")
+    if re.match(r"\W*(?:no|not yet|please wait|wait)\b", text, re.I) or mail_to_come(text):
+        return False  # "I will confirm it by mail tomorrow": a mail that is still to come
     return bool(re.search(r"\b(?:by|in|per) (?:e-?)?mail\b|\b(?:last|latest|my) (?:e-?)?mail\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
         and not re.search(r"\b(?:cancel\w*|took (?:it )?back|take (?:it |that )?back|chang\w+ (?:my|our) minds?|(?:not|n't) (?:want|interested|need)|too (?:much|expensive|high)|withdr\w+)\b", text, re.I)
+
+
+_NO_CALL = re.compile(r"(?:\b(?:no|not(?! (?:before|until))|never|cannot|without|rather than|instead of)\b|n't\b)[^.?!,;\n]{0,60}\b(?:call|calls|meeting|demo|phone|zoom)\b", re.I)
+_WHY_NOT = re.compile(r"\b(?:why (?:don't|not)|(?:can't|couldn't|shouldn't) we)\b", re.I)
+
+
+def call_part(body: str) -> str:
+    """The mail without the sentences that refuse a call: "I do not have time for a call. How do you check a change?" """
+    return " ".join(x for x in re.split(r"(?<=[.?!\n])\s*", new_part(body).replace("\u2019", "'")) if not _NO_CALL.search(x) or _WHY_NOT.search(x))
+
+
+def asks_for_call(body: str) -> bool:
+    """Do they ask us for a call, in so many words? Not a call with another supplier, and not one they may set up themselves one day."""
+    return any(re.search(r"\b(?:call|demo|zoom|phone|a ring)\b", x, re.I)
+               and re.search(r"\b(?:can|could|may|shall|should) (?:we|you|i)\b|\blet(?:'s| us)\b|\b(?:would|'d) (?:like|love|prefer|rather)\b|\bplease (?:call|ring|phone|set up|arrange|book)\b|\b(?:and|just) call me\b|\bnot (?:before|until) (?:we|i) (?:have |had )*[^.?!]*\bcall\b|\beasier (?:on|by|over) the phone\b|\?\s*$", x, re.I)
+               and not re.search(r"\b(?:another|other) (?:supplier|vendor|company)\b|\bourselves\b", x, re.I)
+               for x in re.split(r"(?<=[.?!\n])\s*", call_part(body)))
 
 
 def simple_order(body: str) -> bool:
@@ -142,7 +166,7 @@ def clear_yes(answer: str) -> bool:
     if len(text.split()) <= 4 and not re.fullmatch(r"(?:(?:yes|yep|yeah|sure|please|go ahead|agreed|confirmed|i can|we can|that is fine|that's fine|fine|do it|of course|ok|okay|i do|i approve)[,.!;]*\s*)+", text, re.I):
         return False  # "Yes, Marta does."
     return bool(re.match(r"(?:yes|yep|yeah|sure|go ahead|please go ahead|agreed|confirmed)\b", text, re.I)) and who_decides(text) in (None, "hedge" if re.search(r"\bboard'?s (?:resolution|decision|approval)\b", text, re.I) else None) and not re.search(
-        r"\?|n't\b|\b(?:not|no|never|but|however|unless|until|only|provided|if|once|when|wait|except|instead|less|lower|discount|cheaper|later|first|maybe|perhaps)\b", text, re.I)
+        r"\?|n't\b|\b(?:not|no|never|but|however|unless|until|only|provided|if|once|when|wait|except|instead|less|lower|discount|cheaper|later|first|maybe|perhaps|assuming|subject to|decide|think about|(?:send|tell|show) (?:me|us))\b", text, re.I)
 
 
 NO_ANSWER = re.compile(r"^\s*(?:automatic reply|auto-?reply|out of (?:the )?office)\b|\bno (?:reply|answer|response)\b[^.?!\n]{0,30}\b(?:necessary|needed|required|expected)\b|\b(?:need not|no need to|do not (?:need|have) to|don't (?:need|have) to) (?:reply|answer|respond)\b", re.I)
@@ -212,6 +236,8 @@ def wants_stop(subject: str, body: str, more_words=()) -> str | None:
     if re.search(r"\b(?:e-?mail|mail|write|writing|message)\b[^.!?]{0,30}\b(?:better|instead|works|fine|prefer\w*)\b|\bprefer\w* (?:e-?)?mails?\b", flat, re.I):
         flat = re.sub(r"\b(?:do not|don't|never|stop) call(?:ing)? (?:me|us)\b", " ", flat, flags=re.I)  # no calls, but mail is welcome
     if any(CLEAR.search(t) or AT_START.search(t) for t in (flat, subject)):
+        if asks_for_call(flat) and re.search(r"\bmail\w*|\be-?mail\w*|\bwrit\w+", flat, re.I) and not re.search(r"\b(?:unsubscribe|opt|remove|delete|list|never)\b", flat, re.I):
+            return "maybe"  # "Please don't email me about this, can we have a call instead?": no mail, but no stop for ever either
         return "clear"
     if ANYWHERE.search(flat) or ANYWHERE.search(subject):
         return "maybe"

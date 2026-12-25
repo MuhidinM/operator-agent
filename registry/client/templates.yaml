@@ -19,6 +19,7 @@ delivered: "Hello {name},\n\nYour {product} pilot is live (reference {ref}).{not
 needs_buyer: "Hello {name},\n\nThank you for your message. A pilot has to be ordered by someone at {company} who can approve it, so I have not ordered anything. We can start as soon as one of them says yes.{extra}\n\n{sender}"
 order_taken_back: "Hello {name},\n\nThank you for telling me. The pilot for {company} is already ordered, and I cannot take an order back myself. I have told {owner} what you wrote, who will settle it with you.\n\n{sender}"
 wanted_again: "Hello {name},\n\nThank you, that is good news. The pilot is still ordered, and I have told {owner} that you want it after all.\n\n{sender}"
+declined: "Hello {name},\n\nThank you for telling me. I have not ordered anything, and we leave it at that. If it becomes useful for you later, just write to me.\n\n{sender}"
 settled: "Hello {name},\n\nThank you. I will settle the rest with your colleague.\n\n{sender}"
 noted: "Hello {name},\n\nThank you for letting me know. If you have a question about the pilot, just write to me.\n\n{sender}"
 price_moved: "Hello {name},\n\nThe price has changed since we last wrote to you about it. The pilot price in force now is {money}. Would you like to go ahead at that price?\n\n{sender}"
