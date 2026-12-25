@@ -267,22 +267,84 @@ def asks_for_call(body: str) -> bool:
                for x in re.split(r"(?<=[.?!\n])\s*", call_part(body)))
 
 
+def wants_new_call(body: str) -> bool:
+    """After a booked call is over: do they want another one from us? Not "it was good to have the call", "engineers on call" or "a call with our board"."""
+    noun = r"(?:call|meeting|demo|zoom|phone|talk|speak|chat|meet)"
+    for x in re.split(r"(?<=[.?!\n])\s*", re.sub(r"(?<!hop )(?<!jump )(?<!get )\bon[- ]call\b", " ", call_part(body), flags=re.I)):
+        if not re.search(rf"\b{noun}\b", x, re.I) or re.search(r"\b(?:another|other) (?:supplier|vendor|company)\b|\bourselves\b", x, re.I):
+            continue
+        if re.search(rf"\b(?:call|meeting|demo|talk|chat)\b[^.?!]{{0,30}}\b(?:last (?:week|time|month)|yesterday|ago)\b|\b(?:before|after|for|during|at|in|have|had) (?:a |the |our |my |we have a )?(?:\w+ )?(?:call|meeting|demo) with (?:our|my|their) (?![^.?!]*\byou\b)", x, re.I):
+            continue
+        if re.search(r"\b(?:can|could|may|shall|should|when is|when will) (?:we|you|i|our|the)\b|\blet(?:'s| us)\b|\b(?:would|'d) (?:still |also )?(?:like|love|prefer|rather|be (?:good|great|nice|helpful|useful))\b|\b(?:i|we) (?:still |also )?(?:want|need|wish)\b|\b(?:happy|glad|free|available|ready|time) (?:to|for)\b"
+                     r"|\b(?:missed|re-?schedul\w*|postpone)\b|\b(?:how|what) about\b|\bplease\b|\b(?:and|just) call me\b|\beasier (?:on|by|over) the phone\b|^\W*(?:book|schedule|set up|arrange)\b", x, re.I) \
+                or re.search(rf"\b(?:a|an|another|new) (?:\w+ ){{0,2}}{noun}\b[^.?!]*\?", x, re.I):
+            return True
+    return False
+
+
 def simple_order(body: str) -> bool:
     """Short, plain, and nothing in it that could still be open. Every other yes is asked back: one question costs less than an order that nobody wanted yet."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())
     return len(text.split()) <= 30 and who_decides(text) is None and not _LATER.search(text)
 
 
-_IF_GRANTED = re.compile(r"\b(?:if|as long as|provided(?: that)?|once|as soon as|when|should) (?:that|this|it|you|the price|the discount|your (?:boss|manager|owner|management))(?:'s| is| are| can| could| would)? ?(?:be )?(?:all right|alright|ok(?:ay)?|fine|possible|acceptable|agree[sd]?|approve[sd]?|accept\w*|works?|do(?:able| that| it| this)?|say yes|confirm\w*|grant\w*|offer (?:that|this|it))\b(?: (?:with|for|by|to|from) (?:you|your (?:side|boss|management)))?,?|\b(?:if so|if yes),?", re.I)
+_IF_GRANTED = re.compile(r"\b(?:if|as long as|provided(?: that)?|once|as soon as|when|should) (?:that|this|it|you|the price|the discount|the \d+ ?% off|your (?:boss|manager|owner|management))(?:'s| is| are| can| could| would)? ?(?:be )?(?:all right|alright|ok(?:ay)?|fine|possible|acceptable|(?:not a|no) problem|agree[sd]?|approve[sd]?|accept\w*|works?|do(?:able| that| it| this)?|says? yes|confirm\w*|grant\w*|offer (?:that|this|it))\b(?: (?:with|for|by|to|from) (?:you|your (?:side|boss|owner|management))\b)?,?(?! *(?:and|or|but|unless|for|with)\b)|\b(?:if so|if yes|in that case)\b,?|\bif you can\b(?=, )", re.I)
+_NEED_NOT = re.compile(r"\b(?:(?:you )?(?:do not|don't|needn't|need not) (?:need to |have to )?|(?:there is )?no need to |without )(?:check|ask|come back|write|confirm)(?:ing)?(?: (?:with|to|me|us|again|back|first|before))*\b", re.I)
+_START = r"(?:the |our |your )?(?:start(?:ing)? )?(?:week|date)"
+_TELL_START = re.compile(rf"\b(?:just |please |then |and )*(?:send|tell|give) (?:me|us) {_START}\b", re.I)
+_PILOT = r"(?:the |our |your |a |this )?pilot\b"
+_DO_ORDER = re.compile("|".join([
+    r"\b(?:take|treat|consider|regard|count|see) (?:this|it|that)(?: (?:mail|e-?mail|message))? as (?:our|my|an|the) (?:\w+ )?order\b", r"\bconsider (?:it|this|the pilot) (?:as )?(?:ordered|an order|our order)\b",
+    rf"\b(?:place|enter|make) (?:the|our|an) order\b(?: for {_PILOT})?", rf"\border (?:it|one|{_PILOT})", rf"\bbook (?:it|us in|{_PILOT})", r"\bput us down\b(?! as\b)(?: for (?:it|the pilot|one))?",
+    rf"\bgo ahead\b(?: with (?:it|that|this|the order|{_PILOT}))?(?! with\b)", rf"\b(?:start|begin) (?:with )?{_PILOT}", r"\b(?:it is|it's|you have|this is) (?:an|our|the) order\b", r"\b(?:we have|it is|it's) a deal\b", r"\bwe(?: are|'re) in\b"]), re.I)
+_WISH = re.compile(rf"\b(?:would like|'d like|want|would love|(?:are|is|am|would be|'re|'m) (?:ready|happy|glad|keen)) to (?:go ahead|(?:order|buy|book|take|try|run|start|begin|do|have|go ahead)(?: with)? (?:it|this|{_PILOT}))", re.I)
+_KNOWN = frozenset("""i we you your our us me my the a an this that it its is are am was be been would could can will shall do does done did have has had like love want wish get give make for to of at in on by so and but or
+    just then please only really very quite too bit little slightly over above under within great good nice glad happy fine ok okay perfect sure yes thanks thank price prices cost costs budget limit maximum discount off less lower cheaper reduction percent dollars usd
+    amount total pilot list full high expensive tight interested ready keen start begin right away straight immediately now today week date hello hi well as team company small possible works work sounds looks which when such s d m re ll ve""".split()) - {"when", "or"}
+_CLOSER = r"(?:(?:best|kind|warm|many) (?:regards|wishes|thanks)|regards|best|cheers|sincerely|thanks|thank you)"
 
 
-def orders_if_granted(body: str) -> bool:
-    """"Could you give us 10% off? If that is all right with you, please take this as our order": once the owner agrees, nothing is left to ask. Not when anything else is open."""
-    text = " ".join(new_part(body).replace("\u2019", "'").split())
-    said = re.search(r"(?<!not )(?<!n't )(?<!never )\b(?:take|treat|consider|regard|count|see) (?:this|it|that)(?: (?:mail|e-?mail|message))? as (?:our|my|an|the) (?:\w+ )?order\b", text, re.I) \
-        or _IF_GRANTED.search(text) and re.search(r"\b(?:please |then |just )(?:place|enter|make) (?:the|our|an) order\b|\b(?:please|then|just) (?:go ahead|order (?:it|one|the pilot)|put us down|book (?:it|us in))\b|\b(?:it is|it's|you have|this is) (?:an|our|the) order\b|\byou (?:do not|don't|needn't|need not) (?:need to |have to )?(?:check|ask|come back)\b", text, re.I)
-    rest = re.sub(r"\b(?:you )?(?:do not|don't|needn't|need not) (?:need to |have to )?(?:check|ask|come back)\b[^.?!,;]*", " ", _IF_GRANTED.sub(" ", text), flags=re.I)
-    return bool(said) and who_decides(rest) is None and not conditional(rest)
+def _sentences_of(body: str) -> list[str]:
+    """The mail in sentences, without greeting and signature."""
+    lines = [x.strip() for x in new_part(body).replace("\u2019", "'").splitlines() if x.strip()]
+    small = re.compile(r"\b(?:not|no|only|first|before|after|until|once|if|unless|needs?|must|wait|hold|signs?|approv\w*)\b", re.I)
+    closer = re.compile(rf"{_CLOSER}\W*", re.I)
+    named = lambda x: len(x.split()) <= 9 and not small.search(x) and all(re.match(r"[A-Z&(\u2013\u2014-]", w) or w in ("of", "and", "the") for w in x.split())
+    while len(lines) > 1 and (closer.fullmatch(lines[-1]) or named(lines[-1]) and (lines[-2][-1] in ".!?" or closer.fullmatch(lines[-2]) or named(lines[-2]))):
+        lines.pop()
+    text = re.sub(r"^(?:hello|hi|dear|good (?:morning|afternoon))(?: [\w.-]+){0,3}[,!]\s*", "", " ".join(lines), flags=re.I)
+    text = re.sub(rf"(?<=[.!?]) (?i:{_CLOSER}),? [A-Z][\w-]*(?: [A-Z][\w-]*){{0,2}}\W*$", "", text)
+    return [x for x in re.split(r"(?<=[.!?;])\s+", text) if x]
+
+
+def _nothing_else(sentence: str, names=()) -> bool:
+    """Only words about the pilot, its price, the order and the start week. One word we do not know ("training", "contract", "Bo", "not") and something else may be open."""
+    if re.fullmatch(r"(?:if (?:anything|something) is (?:still )?(?:unclear|missing)|if you have (?:any )?(?:more |other )?questions?),? (?:please |just )*(?:call|ask|tell|ring|mail|write to) (?:me|us)\W*", sentence, re.I):
+        return True
+    x = sentence
+    for n in names:
+        x = re.sub(rf"\b{re.escape(n)}\b", " ", x, flags=re.I)
+    x = re.sub(r"^one more thing\W+", "", x, flags=re.I)
+    if re.search(r"\b(?:week|start|begin)\b", x, re.I) and not re.search(r"\b(?:pay|spend|order|order it)\b", x, re.I):
+        x = re.sub(rf"\b(?:any week )?(?:(?:from|after|on|in|of) )?(?:the )?(?:week[- ]?\d{{1,2}}|\d{{1,2}}(?:st|nd|rd|th)(?: of)?(?: (?:{'|'.join(_MONTHS)}))?|\d{{1,2}} (?:{'|'.join(_MONTHS)})|(?:{'|'.join(_MONTHS)}) \d{{1,2}}|next week)\b", " ", x, flags=re.I)
+    for rx in (_IF_GRANTED, _NEED_NOT, _TELL_START, _WISH, _DO_ORDER, re.compile(r"\bas soon as (?:possible|you can)\b|\bthank(?:s| you) for (?:the|your) (?:\w+ )?(?:mail|message|answer|reply|offer)\b", re.I)):
+        x = rx.sub(" ", x)
+    x = re.sub(r"\b(?:pay|spend)(?= (?:only |at most |up to )?[$\u20ac\u00a3]?\d{3}| [$\u20ac\u00a3]\d)|\bup to(?= [$\u20ac\u00a3]?\d)|\b(?:five|ten|fifteen|twenty|\d+(?:\.\d+)?)[ -]?(?:%|per ?cent\b)|(?:[$\u20ac\u00a3] ?|\busd )?\b\d{1,3}(?:,\d{3})+\b|(?:[$\u20ac\u00a3] ?|\busd )\d+(?:\.\d+)?\b|\b\d{3,6}\b", " ", x, flags=re.I)
+    return all(w in _KNOWN for w in re.findall(r"[^\W_]+(?:'t\b)?", x.lower()))
+
+
+def only_a_price_wish(body: str, names=()) -> bool:
+    return all(_nothing_else(x, names) for x in _sentences_of(body))
+
+
+def orders_if_granted(body: str, names=()) -> bool:
+    """"Could you give us 10% off? If that is all right with you, please take this as our order": once the owner agrees, nothing is left to ask. Every sentence has to be one we know, so anything else in the mail leads to the usual question."""
+    said = _sentences_of(body)
+    if not said or not only_a_price_wish(body, names):
+        return False
+    orders = [x for x in said if not x.endswith("?") and _DO_ORDER.search(_WISH.sub(" ", x)) and not re.search(r"\b(?:would|could|might|may)\b", _IF_GRANTED.sub(" ", x), re.I)]
+    granted = any(_IF_GRANTED.search(x) for x in said)
+    return any(granted or re.search(r"\bas (?:our|my|an|the) (?:\w+ )?order\b", x, re.I) for x in orders) or granted and any(_NEED_NOT.search(x) and _TELL_START.search(x) for x in said)
 
 
 def asks(body: str) -> bool:

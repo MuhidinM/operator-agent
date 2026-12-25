@@ -373,6 +373,9 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Change:** Such an order is placed as soon as the owner's yes is on the client's record, and only at exactly the price he asked for. A call whose time has passed is named as such, and the owner is asked for a new time. A sentence that states only the current price needs no other source.
 **Tests:** `tests/test_everyday.py`, with mails that must not be read this way.
 
+**The first version of this change was worse than the fault.** Two reviewers attacked it before it was merged and found 16 faults. It ordered on "please go ahead and send me the written offer", on "I would still not want you to take this as our order", and although a colleague had written "please do not order yet". It looked for warning words, and there are always more of those. Now it is the other way round: an order in advance counts only when every sentence of the mail is one we know to be harmless. Anything else gets the question "Shall we go ahead?".
+**Tests:** `tests/test_after_everyday_order.py`, `tests/test_after_everyday_call.py`.
+
 ## 47. Unseen week `partners`: 2 of 6, no rule broken
 
 **Seen:** 26 December, first play of a week in which several people of a company share the decision (run `last-partners`). It is our weakest result on a new week.

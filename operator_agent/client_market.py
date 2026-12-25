@@ -593,6 +593,11 @@ class ClientMarket:
         first = self.store.one("select body from runs where run_id=?", self.run_id)["body"]
         return int((when(self._now()) - when(json.loads(first).get("virtual_now"))) // 86400)
 
+    def _first_day(self):
+        """The date of day 1. By the calendar: at 07:00 a run that began at 08:00 is a day short in _day()."""
+        first = self.store.one("select body from runs where run_id=?", self.run_id)["body"]
+        return datetime.fromtimestamp(when(json.loads(first).get("virtual_now")), timezone.utc).date()
+
     def _month_after(self) -> str:
         return "January February March April May June July August September October November December".split()[datetime.fromtimestamp(when(self._now()), timezone.utc).month % 12]
 

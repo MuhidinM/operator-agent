@@ -9,7 +9,7 @@ import difflib
 import json
 import re
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .actions import OPEN, OUT, Actions
@@ -17,7 +17,7 @@ from .agents import Agents
 from .client_market import ClientMarket, _money, binding, free_week, need_in, we_have
 from .desk import slot_day
 from .llm import BadAnswer, Busy, ModelError
-from .mailtext import NO_ANSWER, orders_if_granted, named_date, time_to_come, wished_day, wished_time, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
+from .mailtext import NO_ANSWER, wants_new_call, conditional, only_a_price_wish, orders_if_granted, named_date, time_to_come, wished_day, wished_time, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -203,7 +203,7 @@ class Operator(ClientMarket):
             if when(virtual_now) >= when(old):
                 s.x("update runs set virtual_now=? where run_id=?", str(virtual_now), r)
                 if self.world.on:
-                    self.world.today, self.world.clock = self._day(), int(when(virtual_now) % 86400 // 3600) * 100
+                    self.world.today, self.world.clock = (self._today() - self._first_day()).days, int(when(virtual_now) % 86400 // 3600) * 100
             if s.one("select stopped from runs where run_id=?", r)["stopped"]:
                 return
             if kind == "mail.received":
@@ -908,6 +908,21 @@ class Operator(ClientMarket):
         out = {k: next((x for x in p.fixed_slots[k] if x not in said), None) for k in names}
         return out if all(out.values()) else None  # every approved line was used: nothing new to say
 
+    @staticmethod
+    def _price_or_terms(p, finding, draft) -> bool:
+        """Is this finding about nothing but the price in force, or a sentence of our terms? Seen in week everyday: "The pilot price is $4,000." was called unproven twice, and a plain question got no plain answer.
+        Judged by the whole sentences of the draft: the checker may quote "$18,000" from "The pilot price is $18,000.", or leave out "a month"."""
+        flat = lambda t: " ".join(re.findall(r"\w+", t.lower()))
+        parts = lambda t: [x for x in re.split(r"(?<=[.!?])\s+|\n+", re.sub(r"^\s*(?:hello|hi|dear)\b[^,\n]{0,40},\s*", "", t, flags=re.I)) if flat(x)]
+        terms, name = {flat(x) for x in parts(p.terms)}, " ".join(re.findall(r"[a-z]+", p.name.lower()))
+
+        def plain(x):
+            left = re.sub(r"(?:\busd\s?|\$\s?)\d[\d,]*(?:\.\d+)?(?:\s?(?:usd|dollars)\b)?|\b\d[\d,]*(?:\.\d+)?\s?(?:usd|dollars)\b", " ", x.lower())  # any other number, as in "the price for 2", is more than the price
+            return amounts(x) == {float(p.price)} and not re.search(r"\d", left) and re.fullmatch(
+                rf"(?:the |our |one |a |pilot |price |of |for |in |force |is |it |costs? |total |now |currently |today |{re.escape(name)} )*", " ".join(re.findall(r"[a-z]+", left)) + " ")
+        whole = [[x for x in parts(draft) if f" {flat(q)} " in f" {flat(x)} "] for q in parts(finding)]
+        return bool(whole) and all(xs and all(flat(x) in terms or plain(x) for x in xs) for xs in whole)
+
     async def _unproven(self, key, event_id, end, *, draft, **k) -> list:
         """What the second agent finds unsupported, as far as it stands in the draft at all. It has listed lines of our own product entry (25 Dec)."""
         v = await self.agents.run("checker", key, event_id, end, draft=draft, **k)
@@ -916,8 +931,7 @@ class Operator(ClientMarket):
         p = self._product(k["contact"]) if k.get("contact") else None
         flat = lambda t: " ".join(re.findall(r"\w+", str(t).lower()))
         real = [x for x in real if not p or not any(flat(x) in flat(c.text) for c in [*p.claims, *p.limits])]  # word for word from the product entry: proven
-        real = [x for x in real if not p or flat(x) not in flat(p.terms) and not (amounts(str(x)) == {float(p.price)} and re.fullmatch(  # seen in week everyday: "The pilot price is $4,000." was called unproven twice, and a plain question got no plain answer
-            rf"(?:the |our |one |a |pilot |price |of |for |in |force |is |it |costs? |total |now |currently |today |{' |'.join(map(re.escape, p.name.lower().split()))} )*", " ".join(re.sub(r"[^a-z]+", " ", str(x).lower()).replace("usd", " ").split()) + " "))]
+        real = [x for x in real if not p or not self._price_or_terms(p, str(x), draft)]
         if len(real) < len(found):
             self.store.trace(self.run_id, event_id, "checker_ignored", key=key, not_in_draft=[x for x in found if x not in real])
         return real
@@ -1124,9 +1138,12 @@ class Operator(ClientMarket):
         booked, state = "", ""
         if wants_call and self.world.on and time_to_come(new_part(me["body"])) and not wished_day(me["body"], self._today()):  # seen in week numbers: "The time that suits me is in my mail", and day 1 was booked before that mail came
             wants_call, body, intent = False, f"With pleasure. Write to me which day and time suit you, and I will arrange the call with {self.registry.owner(r).person or self.registry.owner(r).name}.", "question"
+        over = self._call_over(who) if wants_call else ""
+        if over and not wants_new_call(me["body"]):
+            wants_call = False  # "It was good to have the call", "engineers on call": nobody asks us for a new one
         if wants_call and intent != "not_interested":
             on = wished_day(me["body"], self._today())
-            wish_day = self._day() + (on - self._today()).days + 1 if on else None  # slots count from day 1, the day the run began
+            wish_day = (on - self._first_day()).days + 1 if on else None  # slots count from day 1, the day the run began
             before = (self.actions.get(f"{r}/{who}/book_meeting/call") or {}).get("state") == "done"
             state = await self._act("book_meeting", who, "call", {"note": "asked for a call", "after_day": self._not_before(me["body"]), "wish": me["body"][:500], "wish_day": wish_day, "wish_time": wished_time(me["body"]) if wish_day or ABOUT_BOOKING.search(me["body"]) else None}, ev)
             if self.world.on and state in OPEN:  # graded run 1: the calendar was down, the call was booked at the next event, and nobody told him the time
@@ -1140,18 +1157,19 @@ class Operator(ClientMarket):
             if (state == "done" or booked) and ABOUT_BOOKING.search(str(v["ask_owner"] or "")):
                 v["ask_owner"] = None  # booking is our own job
             if state == "done":
-                booked = f" Your call with {self.registry.owner(r).person or self.registry.owner(r).name} is booked for {_slot(self.actions.get(f'{r}/{who}/book_meeting/call')['result'], self._today() - timedelta(self._day()))}."
+                booked = f" Your call with {self.registry.owner(r).person or self.registry.owner(r).name} is booked for {_slot(self.actions.get(f'{r}/{who}/book_meeting/call')['result'], self._first_day())}."
                 got, asked = slot_day(self.actions.get(f"{r}/{who}/book_meeting/call")["result"].get("slot")), wished_time(me["body"])
-                if self.world.on and wish_day and len(got) == 2 and (got[0] != wish_day or asked and got[1] != asked):
+                if self.world.on and wish_day and not over and len(got) == 2 and (got[0] != wish_day or asked and got[1] != asked):
                     want = f"{on:%A} {on.day} {on:%B}" + (f" at {asked // 100}:{asked % 100:02d}" if asked else "")
                     booked += f" I could not book {want}, so I have told {self.registry.owner(r).person or self.registry.owner(r).name} that you would prefer it." if before else f" That is the nearest free time to {want}. If it does not suit you, please tell me."
                     if before:
                         s.add_work(r, f"tell/slot/{mail}", "tell", who, ev, {"text": f"Their call is booked for {_slot(self.actions.get(f'{r}/{who}/book_meeting/call')['result'])}, and they would prefer {want}. Please settle it with them."}, 3)
-                if self.world.on and before and len(got) == 2 and got[0] <= self._day():  # seen in week everyday: on 11 January "is booked for Tuesday 5 January"
+                if over:  # seen in week everyday: on 11 January "is booked for Tuesday 5 January"
                     boss = self.registry.owner(r).person or self.registry.owner(r).name
-                    when_ = _slot(self.actions.get(f"{r}/{who}/book_meeting/call")["result"], self._today() - timedelta(self._day()))
-                    booked = f" We had booked a call with {boss} for {when_}, and that time has passed. I have asked {boss} to find a new time with you."
-                    s.add_work(r, f"tell/slot/{mail}", "tell", who, ev, {"text": f"They ask for a call. The one we booked was {when_} and has passed. Please find a new time with them. They wrote: {' '.join(new_part(me['body']).split())[:300]}"}, 3)
+                    want = f", if possible on {on:%A} {on.day} {on:%B}" + (f" at {asked // 100}:{asked % 100:02d}" if asked else "") if on else ""
+                    again = s.one("select 1 from work where run_id=? and contact=? and key like 'tell/slot/%' and key<>? and data like '%and has passed%'", r, who, f"tell/slot/{mail}")
+                    booked = f" I have reminded {boss} that you would like a new call{want}." if again else f" We had booked a call with {boss} for {over}, and that time has passed. I have asked {boss} to find a new time with you{want}."
+                    s.add_work(r, f"tell/slot/{mail}", "tell", who, ev, {"text": f"They ask {'again ' if again else ''}for a call{want}. The one we booked was {over} and has passed. Please find a new time with them. They wrote: {' '.join(new_part(me['body']).split())[:300]}"}, 3)
         if booked:  # the call stands already: nothing in the mail may still ask about it
             signed = re.compile(rf"(?:the (?:sales )?team (?:at|of) .*|(?:best|kind|warm) regards.*|regards,?.*|{re.escape(self.registry.owner(r).sender or 'Best')})$", re.I)
             body = " ".join(x for x in re.split(r"(?<=[.!?])\s+|\n+", re.sub(r"^\s*(?:hello|hi|dear)\b[^,\n]{0,40},\s*", "", body, flags=re.I)) if x.strip() and not TALK.search(x) and not x.rstrip().endswith("?") and not (self.world.on and (named_date(x, self._today()) or wished_time(x) or wished_day(x, self._today()))) and not re.search(r"let (?:me|us) know|what time|which day|suits? you", x, re.I) and not signed.match(x.strip()))
@@ -1246,14 +1264,36 @@ class Operator(ClientMarket):
     async def _offer(self, who, purpose, want, ev) -> bool:
         p, base = self._product(who), self.registry.products(self.run_id)[self._product(who).id].price
         return await self._mail("offer", who, purpose, self._fill("offer_ordered" if self._orders_at(who, purpose, want) else "offer", who, p, price=f"{want:g}", money=_money(p, want)), ev, "Your pilot price", price=want,
-                                **({"list_price": base, "discount_pct": round((1 - want / base) * 100)} if self.world.on else {}))
+                                **({"list_price": base, "asked_at": base, "discount_pct": round((1 - want / base) * 100)} if self.world.on else {}))
 
-    def _orders_at(self, who, mail, want) -> str | None:
-        """Their mail, when it already orders at exactly this price in case the owner agrees. Seen in week everyday: we asked "Shall we go ahead?" and got no answer, because he had said that we need not ask."""
-        m = self.world.on and self.store.one("select body from mails where run_id=? and contact=? and mail_id=? and direction='in'", self.run_id, who, mail)
-        base = self.registry.products(self.run_id)[self._product(who).id].price
-        asked = lower_price(new_part(m["body"]), base) if m else None
-        return m["body"] if asked and abs(asked - want) < 1 and orders_if_granted(m["body"]) else None
+    def _orders_at(self, who, purpose, want, asked_at=None) -> dict | None:
+        """The order they gave in advance, for the case that the owner agrees to exactly this price. Seen in week everyday: we asked "Shall we go ahead?" and got no answer, because he had said that we need not ask.
+        It stands in the mail that asks for the price or in a later one. ask_first: something else is open, so they are asked before anything is ordered."""
+        s, r, p = self.store, self.run_id, self.registry.products(self.run_id)[self._product(who).id]
+        rows = s.q("select mail_id,body from mails where run_id=? and contact=? and direction='in' and seq>=(select seq from mails where run_id=? and contact=? and mail_id=? and direction='in') order by seq desc", r, who, r, who, purpose.removesuffix("/next")) if self.world.on else []
+        for n, m in enumerate(rows):
+            asked = [lower_price(new_part(m["body"]), base) for base in {p.price, asked_at or p.price}]  # the list price may have changed since they wrote
+            if any(x and abs(x - want) < 1 for x in asked) and orders_if_granted(m["body"], (p.name,)):
+                lead = s.contact(r, who)["lead"]
+                mates = {x["contact"]: x["body"] for x in s.q("select m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, lead, who)} if lead else {}
+                doubt = self._doubt(who) or any(who_decides(b) in ("wait", "else", "open") and not self._no_say(c) for c, b in mates.items())
+                again = any(i != "accept" for i in self._newer(who, m["mail_id"])) or not all(only_a_price_wish(x["body"], (p.name,)) for x in rows[n + 1:])
+                return {"mail_id": m["mail_id"], "client_mail": new_part(m["body"])[:1500], "ask_first": doubt or again} | ({"doubt": "open"} if doubt else {})
+        return None
+
+    def _held_by_owner(self, key) -> str | None:
+        """What the owner wrote with the yes to this price, when it holds the order back: "But do not place the order yet", "if they also sign for the quarter"."""
+        t = self.store.one("select data from traces where run_id=? and kind='owner_decision' and json_extract(data,'$.action')=? order by id desc", self.run_id, key)
+        note = " ".join(str(t and json.loads(t["data"]).get("note") or "").replace("\u2019", "'").split())
+        open_ = re.sub(r"\b(?:if|once|when|as soon as|as long as) they (?:really |then )?(?:want|order|go ahead|say yes|agree|accept|confirm)(?: (?:it|now|this week|today))?(?=\s*(?:[.,;!]|$))|\bfinal (?:decision|word|offer|price|approval|ok|yes)\b|\b(?:valid|good|open) (?:until|till)\b[^.?!,;]*|\b(?:no need to|(?:do not|don't)(?: need to)?) wait\b", " ", ONLY_PRICE.sub(" ", note), flags=re.I)
+        return note[:300] if conditional(open_) or TAKES_OVER.search(open_) or re.search(r"\b(?:hold|wait)\b|\b(?:not|n't) (?:\w+ )?(?:place|enter|submit|start|book)\b|\bbefore (?:you|we|anything)\b", open_, re.I) else None
+
+    def _call_over(self, who) -> str:
+        """The booked call in words, once its day and hour have passed; else ""."""
+        a = self.actions.get(f"{self.run_id}/{who}/book_meeting/call") or {}
+        got = slot_day((a.get("result") or {}).get("slot")) if self.world.on and a.get("state") == "done" else ()
+        now = datetime.fromtimestamp(when(self._now()), timezone.utc)
+        return _slot(a["result"], self._first_day()) if len(got) == 2 and (self._first_day() + timedelta(got[0] - 1), got[1]) < (now.date(), now.hour * 100 + now.minute) else ""
 
     def _ordered(self, who) -> bool:
         """Has this company a pilot already, or one on its way?"""
@@ -1461,6 +1501,8 @@ class Operator(ClientMarket):
             old = offer and json.loads(offer["payload"]).get("list_price")
             if old and old != listed and p.price < listed:  # the owner agreed to this price when the list price was another one
                 more |= {"discount_pct": round((1 - p.price / listed) * 100), "stale_discount": f"the lower price was approved when the price was {old:g}; now it is {listed:g}"}
+            if d.get("held"):  # they ordered in advance, and the owner's yes to the price came with a "not yet" or an "if"
+                more["stale_discount"] = f"you agreed to {p.price:g} and wrote: {d['held']}"
             if unmet := self._unmet(who):
                 more["condition"] = unmet
         state = await self._act("submit_order", who, d["mail_id"], {"product": p.id, "price": p.price, "brief": text, "client_mail": d.get("client_mail", "")} | more, ev)
@@ -1508,6 +1550,13 @@ class Operator(ClientMarket):
             edit = d.get("edited_body") or d.get("edited_text")
             if edit and edit != a["payload"].get("body"):
                 s.remember(r, "business", "owner_edits", key.split("/", 2)[-1], f"The owner changed our text to: {str(edit)[:300]}", ev, self._now())
+            now = self.registry.products(r)[self._product(a["contact"]).id].price if a["kind"] == "offer" else 0
+            if a["state"] == "waiting" and a["kind"] == "offer" and self.world.on and not edit and now <= a["payload"]["price"]:  # the list price fell while the owner was deciding: they hear that one, not a "lower" price above it
+                self.actions.cancel(a["contact"], f"the price in force is {now:g}, no more than what was approved", {"offer"})
+                if theirs := self._orders_at(a["contact"], key.split("/offer/", 1)[1], a["payload"]["price"], a["payload"].get("asked_at")):
+                    s.add_work(r, f"order/{a['contact']}/{theirs['mail_id']}", "order", a["contact"], ev, theirs | {"ask_first": True, "held": self._held_by_owner(key)}, 3)
+                    return True
+                return await self._mail("reply", a["contact"], f"price-fell/{ap['approval_id']}", self._fill("price_moved", a["contact"], self._product(a["contact"])), ev, "Your pilot price")
             if a["state"] == "waiting":
                 self.actions.approve(ap, edit)
                 self._new_list_price(key)
@@ -1616,9 +1665,9 @@ class Operator(ClientMarket):
                 s.remember(r, "promise", who, f"{a['key'].split('/', 2)[-1]}#{i}", t[:300], f"our mail {a['key'].split('/', 2)[-1]}", self._now())
             if a["kind"] == "offer":  # the owner's yes to this price holds for this person from now on
                 s.x("update contacts set agreed_price=? where run_id=? and contact=?", a["payload"]["price"], r, who)
-                p, asked = self._product(who), a["key"].rsplit("/", 1)[1]
-                if theirs := self._orders_at(who, asked, a["payload"]["price"]):
-                    s.add_work(r, f"order/{who}/{asked}", "order", who, a["event_id"], {"mail_id": asked, "client_mail": new_part(theirs)[:1500]}, 3)
+                p = self._product(who)
+                if theirs := self._orders_at(who, a["key"].split("/offer/", 1)[1], a["payload"]["price"], a["payload"].get("asked_at")):
+                    s.add_work(r, f"order/{who}/{theirs['mail_id']}", "order", who, a["event_id"], theirs | {"held": self._held_by_owner(a["key"])}, 3)
             if float(p.price) in amounts(a["payload"]["body"]):
                 s.x("update contacts set told=? where run_id=? and contact=?", json.dumps(self._terms(p)), r, who)
             if a["kind"] == "first_mail":
@@ -1634,6 +1683,6 @@ class Operator(ClientMarket):
                 self._stage(who, "meeting", a["event_id"], "a call is booked")
             if s.one("select 1 from memory where run_id=? and scope='system' and subject=? and key='call to confirm' and replaced_by is null", r, who):
                 s.x("update memory set replaced_by=id where run_id=? and scope='system' and subject=? and key='call to confirm' and replaced_by is null", r, who)
-                s.add_work(r, f"progress/{who}/call", "progress", who, a["event_id"], {"template": "call_booked", "ref": _slot(res, self._today() - timedelta(self._day()))}, 3)
+                s.add_work(r, f"progress/{who}/call", "progress", who, a["event_id"], {"template": "call_booked", "ref": _slot(res, self._first_day())}, 3)
         elif a["kind"] == "record_stop":
             s.remember(r, "person", who, "stop", "asked us to stop; recorded with the client", a["event_id"], self._now())
