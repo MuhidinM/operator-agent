@@ -418,7 +418,7 @@ class ClientMarket:
             if d.get("met"):  # "Yes, at that price, as soon as Ambrus is satisfied." He has told us that he is
                 name = "|".join(map(re.escape, d["met"]))
                 others = {x for m in re.finditer(rf"\b([A-Z]\w+) (?:and|or|&) (?:{name})\b|\b(?:{name}) (?:and|or|&) ([A-Z]\w+)", said) for x in m.groups() if x} - set(d["met"])  # "as soon as Bo and Cornelia are satisfied": one of two is not enough
-                said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said) or said
+                said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said, flags=re.I) or said
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():

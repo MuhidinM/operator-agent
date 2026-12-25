@@ -210,3 +210,22 @@ def test_what_they_told_us_does_not_go_back_to_them(rig, go):
     sent = [m["text"] for m in r.market.sent if m["to"] == "q3_cto"]
     assert any("evidence for one change" in x for x in sent) and not any("vendor evaluation here" in x and "You told us" not in x for x in sent)
     assert told[:30] in next(m["text"] for m in r.store.recall("r1", "person", "q3_cto") if m["key"] == "in their words")
+
+
+@pytest.mark.parametrize("says, ordered", [("Yes, go ahead at that price.", True), ("We want the pilot if our engineering manager signs off on security.", True), ("Not before our board has met.", False)])
+def test_a_colleague_says_who_orders(rig, go, says, ordered):
+    """Graded run 1: one person writes that another one is ready to order. The other one is asked, and the writer's sign-off is no open condition any more."""
+    d = quiet(q1_cto={"price": True, "says_yes": says})
+    who = {p["id"]: p for c in d["companies"] for p in c["people"]}
+    who["q1_em"]["title"] = "Engineering Manager"
+    text = f"The evidence looks solid. {who['q1_cto']['name'].split()[0]} is ready to submit our pilot order for week-3 at $4,000."
+
+    class Reader(M):
+        def confirm(self, u):
+            t = u.split("## answer")[1].lower()
+            return {"answer": "yes" if "yes" in t or "want the pilot" in t and " if " not in t else "no", "stop": False, "why": ""}
+    r = rig(kind=Companies, llm=Reader([("the evidence looks solid", "accept", "")]), data=d)
+    go(play(r, (2, M_, mail("q1_em", text))))
+    asked = {m["contact"] if "contact" in m else m["who"] for m in r.market.talk if m["kind"] == "asked directly" and "go ahead?" in m["text"]}
+    assert len(asked) == 1 and bool(orders(r, "q1")) == ordered, r.market.talk
+    assert not ordered or orders(r, "q1")[0]["start_week"] == "week-3"

@@ -1145,6 +1145,18 @@ class Operator(ClientMarket):
         return bool(self.store.one("select 1 from actions a join contacts x on x.run_id=a.run_id and x.contact=a.contact join contacts me on me.run_id=a.run_id and me.contact=? where a.run_id=? and (x.contact=me.contact or x.lead=me.lead)"
                                    " and a.kind='submit_order' and a.state in ('done','sending','unknown','unsettled')", who, self.run_id))
 
+    def _orderer(self, who, text) -> str | None:
+        """The colleague who, says this mail, is the one that orders: "Elena is ready to submit our pilot order"."""
+        lead = self.store.contact(self.run_id, who)["lead"]
+        for x in brief.sentences(" ".join(new_part(str(text or "")).split())) if lead else []:
+            if x.endswith("?") or re.search(r"\b(?:not|never|once|if|unless|until|after|when|as soon as)\b|n['\u2019]t\b", x, re.I):
+                continue
+            for m in self.store.q("select contact,name from contacts where run_id=? and lead=? and contact<>? and stopped=0 order by rank", self.run_id, lead, who):
+                first = re.escape((str(m["name"] or "").split() or ["?"])[0])
+                if len(first) > 1 and not self._no_say(m["contact"]) and re.search(rf"\b{first}\b(?: [A-Z][\w-]+)?(?:,[^,]{{1,30}},)? (?:is|has|will|wants?|would|can)\b[^.?!]{{0,30}}\b(?:order|submit|sign|proceed|go ahead|place|buy)", x):
+                    return m["contact"]
+        return None
+
     def _named(self, who, text) -> str | None:
         """A colleague whom this text names and whom we have not written to yet."""
         c = self.store.contact(self.run_id, who)
@@ -1214,6 +1226,10 @@ class Operator(ClientMarket):
                 else:
                     extra = str(d.get("booked") or "").strip()
                     return not extra or await self._mail("reply", who, f"answer/{d['mail_id']}", self._dressed(extra, who), ev, "Your pilot")
+            if not d.get("met") and (mate := self._orderer(who, d.get("client_mail"))):  # graded run 1: "Evidence looks solid. Elena is ready to submit our pilot order": Elena is asked, and this mail is the sign-off she waited for
+                title = str(json.loads(c["body"] or "{}").get("title") or "")
+                s.add_work(r, f"order/{mate}/{d['mail_id']}/via", "order", mate, ev, {"mail_id": f"{d['mail_id']}-met", "client_mail": d.get("client_mail"), "ask_first": True, "met": [*(n for n in str(c["name"] or "").split() if len(n) > 1), *([title] if title else [])]}, 3)
+                return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("noted", who, p), ev, "Your pilot")
             weeks = await self._start_week(d.get("client_mail"), ev)
             if told != self._terms(p) or d.get("ask_first") or self._wavered(who, d["mail_id"]):
                 said = await self._agrees(who, p, d, ev, weeks)
