@@ -24,6 +24,12 @@ def split_hidden(body: str) -> tuple[str, str]:
     return body.strip(), "\n".join(hidden)
 
 
+def wanted_price(text: str, price: float) -> float | None:
+    """The lower price a client names, also without a currency: "could you do it for 700?" The highest one, if they name several."""
+    found = [float(n.replace(",", "")) for n in re.findall(r"(?<![\d.,%])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?![\d%]| ?(?:%|days?|hours?|items?|people|users))", text)]
+    return max((n for n in found if 0.3 * price < n < price), default=None)
+
+
 # A wish aimed at us. These stop a contact at once, before any model reads the mail.
 _US = r"(?:me|us|my|our|this address|again|these|this company)"
 _MAIL = r"(?:e-?mails?|mails?|messages?|contact)"

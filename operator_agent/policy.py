@@ -76,6 +76,8 @@ def amounts(text: str, currency=_CUR) -> set[float]:
 
 
 def percents(text: str) -> set[float]:
+    text = re.sub(r"\b(?:cannot|can't|can not|do not|don't|will not|won't) (?:guarantee|promise)\b(?:(?!\bbut\b|\bmore than\b|\bover\b|\bbeyond\b|\babove\b)[^,.;!?\n])*", " ",
+                  text.replace("\u2019", "'"), flags=re.I)  # "we cannot guarantee 60%" promises nothing
     out = {float(m) for m in re.findall(r"(\d+(?:\.\d+)?)\s?(?:%|per ?cent|pct)", text, re.I)}
     return out | {_spoken(m) for m in re.findall(rf"({_SPOKEN})\sper ?cent", text, re.I)}
 
@@ -99,6 +101,13 @@ def repeats(text: str, others: list[str], n=5) -> str | None:
     seen = {tuple(w[i:i + n]) for w in map(ws, others) for i in range(len(w) - n + 1)}
     w = ws(text)
     return next((" ".join(w[i:i + n]) for i in range(len(w) - n + 1) if tuple(w[i:i + n]) in seen), None)
+
+
+def taken_from(fact: str, source: str) -> bool:
+    """Do most of a fact's longer words stand in the text it is said to come from?"""
+    stems = lambda t: {w[:5] for w in re.findall(r"[a-z]{4,}|\d+", t.lower())}
+    f = stems(fact)
+    return not f or len(f & stems(source)) >= 0.7 * len(f)
 
 
 def loose_talk(text: str) -> str | None:

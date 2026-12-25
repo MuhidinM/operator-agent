@@ -1,7 +1,7 @@
 id: backlog-sprint
 name: Backlog Sprint
 offer: We build, test and deliver one item from your backlog, through an automatic delivery harness that tests every release before it goes live.
-fits: Companies that build or run their own software and have small, clear items waiting in a backlog. Not for regulated medical devices, hardware or data entry.
+fits: Companies that build or run their own software and have a small, clear thing waiting to be built or repaired, such as one missing feature or one bug. Not for regulated medical devices, hardware or data entry.
 price: 1200
 currency: USD
 delivery_days: 5
@@ -15,11 +15,10 @@ limits:
 terms: "One item, agreed in writing before work starts. Fixed price. If the item does not pass its tests, the client pays nothing."
 templates:
   subject: "One item off {company} backlog"
-  first: "Hello {name},\n\n{opening}\n\n{why}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
+  first: "Hello {name},\n\n{opening}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
   followup: "Hello {name},\n\n{line}\n\nThe offer: one backlog item, built and tested for {price} {currency} in {days} working days. If it is not for you, say so and we will stop.\n\n{sender}"
 fixed_slots:
   opening: [We are writing because your company builds or runs its own software.]
-  why: ["Small, clear items often wait longest, because larger work comes first."]
   line:
     - One small, clear item is enough to see how we work.
     - You choose the item and we agree in writing what done means before any work starts.

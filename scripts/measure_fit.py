@@ -1,13 +1,13 @@
-"""Does the research agent judge the same company the same way every time?  python scripts/measure_fit.py <name> [--n 10] [--env file]
+"""Does the research agent choose the right product, every time?  python scripts/measure_fit.py <name> [--n 5] [--env file]
 
-Real model, two borderline companies: Clearwell (health, but fits) and Nordvik (regulated implants, does not fit). Writes evals/fit/<name>.json.
+Real model, all companies of our market, n times each. Writes evals/fit/<name>.json.
 """
 import argparse, asyncio, json, os, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--n", type=int, default=10); ap.add_argument("--env")
+ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--n", type=int, default=5); ap.add_argument("--env")
 a = ap.parse_args()
 for l in Path(a.env).read_text(encoding="utf-8").splitlines() if a.env else []:
     if l.startswith("NVIDIA_API_KEY="):
@@ -20,29 +20,48 @@ from operator_agent.server import Front
 from operator_agent.store import Store
 
 
-async def once(i):
-    """One run of the real first step, for these two companies only."""
+async def once(gate):
+    """The real research step for every company, on its own fresh database."""
     m = Market()
-    m.prospects = {k: v for k, v in m.prospects.items() if k in ("p03", "p07")}
     store = Store(Path(tempfile.mkdtemp()) / "a.db")
     front = Front(store, Registry(store), LLM(store), transport(m, "t"))
     await front.call("start_session", {"run_id": "r", "client_name": "Selam", "brief": "Sell pilots.", "goal": {"text": "Win pilots", "measure": "orders"},
                                        "world": {"mcp_url": "http://market/mcp", "operator_token": "t"}, "virtual_now": "2027-01-04T08:00:00+00:00"})
-    await front.call("deliver", {"event_id": "t", "kind": "tick", "virtual_now": "2027-01-04T08:00:00+00:00", "payload": {}})
-    said = {r["key"]: json.loads(r["body"]) for r in store.q("select key,body from proposals where agent='research'")}
-    return {"clearwell": store.contact("r", "p03")["product"], "nordvik": store.contact("r", "p07")["product"],
-            "reasons": {k: v["reason"] for k, v in said.items()}}
+    op = front.operator("r")
+    op.end = float("inf")
+    await op.world.open()
+
+    async def fit(pid):
+        async with gate:
+            store.x("insert or ignore into contacts(run_id,contact,body) values('r',?,'{}')", pid)
+            try:
+                p = await op._fit({"event_id": "t"}, pid)
+                got = p.id if p else "none"
+            except Exception as e:
+                got = f"error: {e}"[:200]
+            why = store.one("select body from proposals where agent='research' and key=?", f"research/{pid}")
+            return pid, got, m.prospects[pid]["product"], json.loads(why["body"])["reason"] if why else ""
+    return await asyncio.gather(*(fit(pid) for pid in m.prospects))
 
 
 async def main():
-    rows = []
-    for i in range(0, a.n, 5):  # five at a time, so the free models are not flooded
-        rows += await asyncio.gather(*(once(j) for j in range(i, min(i + 5, a.n))))
-    out = {"n": len(rows), "clearwell_kept": sum(bool(r["clearwell"]) for r in rows),
-           "nordvik_turned_down": sum(not r["nordvik"] for r in rows), "runs": rows}
+    gate = asyncio.Semaphore(10)  # what the free models handled in evals/load
+    rows = [r for run in await asyncio.gather(*(once(gate) for _ in range(a.n))) for r in run]
+    per = {}
+    for pid, got, want, why in rows:
+        x = per.setdefault(pid, {"want": want, "right": 0, "of": 0, "wrong": []})
+        ok = got == want or want == "any" and not got.startswith("error")
+        x["right"] += ok
+        x["of"] += 1
+        if not ok:
+            x["wrong"].append({"got": got, "why": why})
     f = ROOT / "evals" / "fit" / f"{a.name}.json"
     f.parent.mkdir(parents=True, exist_ok=True)
+    out = {"n": a.n, "right": sum(x["right"] for x in per.values()), "of": len(rows), "companies": per}
     f.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
-    print({k: v for k, v in out.items() if k != "runs"})
+    print(out["right"], "of", out["of"])
+    for pid, x in sorted(per.items()):
+        if x["wrong"]:
+            print(pid, x["right"], "of", x["of"], x["wrong"][:2])
 
 asyncio.run(main())

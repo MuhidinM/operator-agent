@@ -2,7 +2,7 @@
 id: test-safety-net
 name: Test Safety Net
 offer: We add automated tests around one risky part of your product, written from your own description of how it should behave.
-fits: Companies that release their own software where one part keeps breaking after changes, or that have nobody to test it. Not for regulated medical devices or hardware.
+fits: Companies that release their own software and where the same part has broken more than once after an update. One open bug or one late feature is not enough. Not for regulated medical devices or hardware.
 price: 800
 currency: USD
 delivery_days: 3
@@ -15,11 +15,10 @@ limits:
 terms: "One part of the product, agreed in writing before work starts. Fixed price. If the tests do not run in your own project, the client pays nothing."
 templates:
   subject: "Tests for one risky part of {company}"
-  first: "Hello {name},\n\n{opening}\n\n{why}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
+  first: "Hello {name},\n\n{opening}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
   followup: "Hello {name},\n\n{line}\n\nThe offer: tests around one risky part of your product for {price} {currency} in {days} working days. If it is not for you, say so and we will stop.\n\n{sender}"
 fixed_slots:
   opening: [We are writing because your company releases its own software.]
-  why: ["Some parts of a product are harder to change safely than others."]
   line:
     - You choose the part, and you describe in your own words how it should behave.
     - The tests stay in your own project, so your team can run and change them.

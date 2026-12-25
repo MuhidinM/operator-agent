@@ -12,8 +12,8 @@ import time
 from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .llm import BadAnswer, ModelError
-from .mailtext import new_part, split_hidden, wants_stop
-from .policy import amounts, loose_talk, repeats, text_problems
+from .mailtext import new_part, split_hidden, wanted_price, wants_stop
+from .policy import amounts, loose_talk, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
 
@@ -421,14 +421,14 @@ class Operator:
         p = await self._fit(w, who)
         if not p:
             return True
-        slots = await self._slots(w, who, p, {"opening": "what you noticed about this company in the facts", "why": "why what we offer would matter to them now"}, "a first mail")
+        slots = await self._slots(w, who, p, {"opening": "what you noticed about this company in the facts, and nothing else"}, "a first mail")
         return await self._mail("first_mail", who, "first", self._fill("first", who, p, **slots), ev, self._fill("subject", who, p))
 
     async def _fit(self, w, who, their_mail="") -> Product | None:
         """Which product fits this company, judged once from public facts, and from their mail if they wrote first."""
         s, r, ev = self.store, self.run_id, w["event_id"]
         s.x("update contacts set body=? where run_id=? and contact=?", json.dumps(await self.world.call("get_prospect", contact=who), ensure_ascii=False), r, who)
-        products = self.registry.products(r)
+        products, profile = self.registry.products(r), s.contact(r, who)["body"]
 
         def real(v):
             if v["product"] in ("null", "none", ""):
@@ -437,7 +437,11 @@ class Operator:
                 raise ValueError(f"product must be one of {list(products)} or null")
         v = await self.agents.run("research", f"research/{who}", ev, self.end, contact=who, check=real, their_mail=their_mail)
         with s.tx():
-            for f in v["facts"]:
+            for n, f in enumerate(v["facts"] if isinstance(v["facts"], list) else []):
+                f = f if isinstance(f, dict) else {"key": f"fact {n + 1}", "text": f}  # some answers give plain sentences
+                if not taken_from(str(f.get("text")), profile):
+                    s.trace(r, ev, "fact_dropped", contact=who, fact=f, why="not in the public profile")
+                    continue
                 s.remember(r, "person", who, str(f.get("key")), str(f.get("text")), "public profile", self._now())
             if v["product"] is None:
                 if not their_mail:
@@ -457,6 +461,8 @@ class Operator:
             text = " ".join(str(v["slots"][n]) for n in names)
             if bad := text_problems(text, p) or amounts(text) or loose_talk(text):
                 raise ValueError(f"not allowed in a slot: {bad}")
+            if p.name.lower() in text.lower():
+                raise ValueError("do not describe our product; write only about them")
             if again := repeats(text, earlier):
                 raise ValueError(f"the template or an earlier mail already says '{again}'; write about something else")
         task, note = f"Fill the slots of {what}: {json.dumps(names)}", ""
@@ -514,10 +520,8 @@ class Operator:
                 raise ValueError("reply is empty")
             if ids := [c for c in known if re.search(rf"\b{c}\b", text)]:
                 raise ValueError(f"do not write the ids {sorted(ids)} in the reply; say it in words")
-            if len(v["claims"] or []) > 3:
-                raise ValueError("use at most three claims, those that answer their question")
             if bad := text_problems(text, self._product(who)):
-                raise ValueError("the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out, also when refusing them")
+                raise ValueError("the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out of the reply, also when refusing them. Keep the other fields as they were")
         their = "\n---\n".join(f"{m['subject']}\n{m['body']}" for m in unread or [me])[-2500:]
         try:
             v = await self.agents.run("conversation", f"reply/{mail}", ev, self.end, contact=who, product=p.id, check=fits)
@@ -583,8 +587,10 @@ class Operator:
         if not body and intent not in SILENT:
             self.note(ev, "owner_must_answer", who, their[:400])
         ok = intent in SILENT or not body or await self._mail("reply", who, mail, body, ev, "Re: your mail", v["claims"] or [])
-        want = v["wanted_price"]
-        if intent == "discount" and isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price:
+        want = wanted_price(new_part(me["body"]), p.price) or v["wanted_price"]  # their own words first, then the agent's reading
+        if intent == "discount" and not (isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price):
+            await self._act("hand_over", who, f"lower/{mail}", {"question": f"They ask for a lower price and name none: {their[:400]}"}, ev)
+        elif intent == "discount":
             ok &= await self._mail("offer", who, mail, self._fill("offer", who, p, price=f"{want:g}"), ev, "Your pilot price", price=want)
         if intent == "meeting":
             ok &= await self._act("book_meeting", who, mail, {"note": "asked for a call"}, ev) not in OPEN

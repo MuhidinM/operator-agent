@@ -75,3 +75,43 @@ def test_a_company_that_writes_first_is_looked_at_before_we_answer(rig, go):
         await r.deliver(mail(1, "We heard about you. What does it cost?", "p09"))
         assert "1400" in really_sent(r, "p09")[-1]
     go(f())
+
+
+def test_a_lower_price_reaches_the_owner_even_if_the_agent_forgets_the_number(rig, go):
+    """Openbook asked for 700, was told we would ask, and nobody was asked: the agent had left the number out."""
+    from conftest import Stub
+    r = rig(llm=Stub(says={"over our budget": {"intent": "discount", "reply": "The price is 800 USD. I will ask the owner."}}))
+
+    async def f():
+        await r.open()
+        await r.deliver(tick())
+        await r.deliver(mail(1, "800 is a little over our budget. Could you do it for 700?", "p14"))
+        await r.deliver(decided(1, question(r, "offer")[0], decision="approved"))
+        assert "700 USD" in really_sent(r, "p14")[-1]
+    go(f())
+
+
+@pytest.mark.parametrize("text, want", [("Could you do it for 700?", 700), ("Can we say 1,100 for this?", None), ("Our bill falls by 60% in 30 days", None), ("600, or 650 at most", 650), ("cheaper please", None)])
+def test_the_price_they_name(text, want):
+    from operator_agent.mailtext import wanted_price
+    assert wanted_price(text, 800) == want
+
+
+def test_facts_must_come_from_the_profile():
+    from operator_agent.policy import percents, taken_from
+    about = "Sells tiles through a self-built web shop with a broken size filter that customers mention in reviews."
+    assert taken_from("Broken size filter mentioned in reviews", about) and not taken_from("One part keeps breaking after software changes", about)
+    assert percents("We cannot guarantee a 60% saving.") == set() and percents("We cannot guarantee more than 60%.") == {60}
+
+
+def test_facts_given_as_plain_sentences_do_not_stop_the_work(rig, go):
+    """Seen 2 times in 70 with the real model (evals/fit/three-products.json)."""
+    from conftest import Stub
+    r = rig(llm=Stub({"research": {"product": "backlog-sprint", "reason": "fits", "facts": ["Runs a booking site for freight.", "Public roadmap shows 11 small items waiting."]}}))
+
+    async def f():
+        await r.open()
+        await r.deliver(tick())
+        assert really_sent(r, "p01")
+        assert len(r.store.q("select 1 from memory where subject='p01' and replaced_by is null")) == 2
+    go(f())

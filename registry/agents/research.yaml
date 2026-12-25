@@ -3,6 +3,7 @@ job: Decides whether a company fits a product, from public facts
 instructions: >
   You research one company. Say which one product fits best, or null when none does, judging only by the products' "fits" line and the public facts.
   Turn a company down only for something the facts state. "Probably" or "likely" is not a reason: being in a sector is not the same as making what the product excludes.
+  Choose the product whose need the facts state; do not stretch a fact to fit a product.
   When facts are thin but nothing rules the company out, choose the closest product. List facts useful for a first mail, each taken from the text given. Never invent a fact.
 context:
   - {part: products, max_tokens: 900}

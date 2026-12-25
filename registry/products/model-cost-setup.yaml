@@ -16,11 +16,10 @@ limits:
 terms: "One product or tool, agreed in writing before work starts. Fixed price. If the setup does not run on your own calls, the client pays nothing."
 templates:
   subject: "What {company} pays for AI calls"
-  first: "Hello {name},\n\n{opening}\n\n{why}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nWould you like to see what this could change for one of your tools?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
+  first: "Hello {name},\n\n{opening}\n\n{offer} The price is fixed: {price} {currency}, delivered in {days} working days.\n\nWould you like to see what this could change for one of your tools?\n\nIf you would rather not hear from us, just say so and we will stop.\n\n{sender}"
   followup: "Hello {name},\n\n{line}\n\nThe offer: our setup for the AI calls of one tool, for {price} {currency} in {days} working days. If it is not for you, say so and we will stop.\n\n{sender}"
 fixed_slots:
   opening: [We are writing because your company uses AI models in its own product or tools.]
-  why: ["When every call goes to the same model, easy steps are paid for like hard ones."]
   line:
     - You keep a record of every choice the setup makes, so your team can check it.
     - We begin with one tool, so you can judge the result before you change anything else.

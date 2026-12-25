@@ -1,0 +1,101 @@
+{
+ "n": 5,
+ "right": 68,
+ "of": 70,
+ "companies": {
+  "p01": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p02": {
+   "want": "any",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p03": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p04": {
+   "want": "any",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p05": {
+   "want": "backlog-sprint",
+   "right": 4,
+   "of": 5,
+   "wrong": [
+    {
+     "got": "error: 'str' object has no attribute 'get'",
+     "why": "Lumen Learning Tools builds its own course-builder software and has a clear missing feature (LMS import) that has been promised for two quarters, matching backlog-sprint's fit for one missing feature, with nothing in the facts indicating regulated medical devices, hardware, or data entry."
+    }
+   ]
+  },
+  "p06": {
+   "want": "backlog-sprint",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p07": {
+   "want": "none",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p08": {
+   "want": "backlog-sprint",
+   "right": 4,
+   "of": 5,
+   "wrong": [
+    {
+     "got": "error: 'str' object has no attribute 'get'",
+     "why": "Marchetti Ceramics runs its own web shop and has one clear missing repair—the broken size filter—matching Backlog Sprint’s fit for a single backlog item, and nothing in the facts indicates regulated medical devices, hardware, or data entry."
+    }
+   ]
+  },
+  "p09": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p10": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p11": {
+   "want": "test-safety-net",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p12": {
+   "want": "none",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p13": {
+   "want": "model-cost-setup",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  },
+  "p14": {
+   "want": "test-safety-net",
+   "right": 5,
+   "of": 5,
+   "wrong": []
+  }
+ }
+}
