@@ -159,6 +159,7 @@ def test_the_owner_is_not_asked_the_same_price_twice(rig, go):
     d = data()
     d["decisions"]["q1"] = {"approved": False, "hours": 5000}
     r = rig(kind=Companies, llm=reads(less=("discount", "I will ask the owner.")), data=d)
+    answers(r, "No, that is too much for us.")  # since graded run 1 they are asked directly after a refusal
     no = lambda n, t: ("approval.decided", {"approval_id": f"ap_{n}", "approved": False, "subject": "q1"}, day(t))
     run(go, r, ("mail.received", mail("q1_cto", "Could you do it for 10% less?"), day(0)), ("mail.received", mail("q1_cto", "Better 20% less."), day(1)), no(1, 2), no(2, 3),
         ("mail.received", mail("q1_cto", "Then 25% less?"), day(4)), no(3, 5))
