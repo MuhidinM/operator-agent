@@ -8,7 +8,7 @@ Every company, person and price here is invented. The markets see only the calls
 | `foreign.py` | the same market with other tool, field and stage names |
 | `companies.py`, `companies.yaml` | a copy of the client's market: companies with several people |
 | `practice.yaml` | the client's practice week as we recorded it, with other names |
-| `weeks/` | nineteen more weeks for the client's market, written by separate AI agents told not to open our agent. They share the brief, products and rules pages of `companies.yaml` |
+| `weeks/` | twenty-one more weeks for the client's market, written by separate AI agents told not to open our agent. They share the brief, products and rules pages of `companies.yaml` |
 | `server.py` | puts a market behind the tool protocol (MCP) and plays its days |
 
 **Fields in `prospects.yaml`**
