@@ -1,0 +1,22 @@
+# The exact words behind every claim and limit in registry/products/. Checked against the source files by tests/test_products.py when those repositories are on the machine.
+# repo -> public address, and the commit whose files were quoted
+sources:
+  routed-harness: {url: "https://github.com/MuhidinM/routed-harness", commit: 1d11870}
+  verified-delivery-harness: {url: "https://github.com/MuhidinM/verified-delivery-harness", commit: bef9960}
+backlog-sprint:
+  C1: {repo: verified-delivery-harness, file: runs/run2/debrief.json, quote: "40 of 41 case(s) correct"}
+  C2: {repo: verified-delivery-harness, file: runs/run2/debrief.json, quote: "48 of 48 case(s) exactly once"}
+  C3: {repo: verified-delivery-harness, file: ledger/halden-trail-refund-desk.jsonl, quote: '"stage": "gate"'}
+  L1: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "never proof about a real client"}
+  L2: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "Larkspur runs 2 and 3 released nothing", note: "This line is in the author's working copy; it was not yet pushed on 25 December 2026."}
+test-safety-net:
+  C1: {repo: verified-delivery-harness, file: evidence/coverage/halden-trail.md, quote: "| CO-1 |", note: "The table has 13 rows, R1 to R12 and CO-1, each with at least one test."}
+  C2: {repo: verified-delivery-harness, file: evidence/trials/two-readers.md, quote: "| the client's words | 3 | payables_pay 19400 | right |", note: "3 of 3 right with the client's words, 0 of 3 with our rules."}
+  L1: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "84 of 156 as recorded, 68 by checks that passed at release"}
+  L2: {repo: verified-delivery-harness, file: CLAIMS.md, quote: "never proof about a real client"}
+model-cost-setup:
+  C1: {repo: routed-harness, file: CLAIMS.md, quote: "so routing saved 18% on the same work", note: "The source calls this an estimate."}
+  C2: {repo: routed-harness, file: observations/raw/2026-12-12-replay-0.5.2.jsonl, quote: '"decisions":87,"sameDecision":87', note: "Five lines like this one; the decisions add up to 275 and none changed."}
+  L1: {repo: routed-harness, file: CLAIMS.md, quote: "A, B and Best each passed 1 of 5, the same task"}
+  L2: {repo: routed-harness, file: CLAIMS.md, quote: "Best cost 2.9 times Lightning alone ($0.7074 against $0.2467) for the same one pass"}
+  L3: {repo: routed-harness, file: CLAIMS.md, quote: "Five tasks, one run each"}

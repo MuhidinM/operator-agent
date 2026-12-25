@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 from test_review import decided, question
 from test_week import DAY, mail, really_sent, tick
 
@@ -42,6 +43,17 @@ def test_every_claim_names_a_file_that_exists(p):
         repo, files = c.evidence.split(": ", 1)
         for f in re.findall(r"[\w./-]+\.(?:md|jsonl?)", files):
             assert (REPOS[repo] / f).exists(), f
+
+
+PROOF = yaml.safe_load((HERE.parent / "evidence" / "product-claims.yaml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("p", PRODUCTS.values(), ids=lambda p: p.id)
+def test_every_claim_has_its_quote_in_this_repository(p):
+    assert set(PROOF[p.id]) == {c.id for c in [*p.claims, *p.limits]}
+    for q in PROOF[p.id].values():
+        if REPOS[q["repo"]].exists():
+            assert q["quote"] in (REPOS[q["repo"]] / q["file"]).read_text(encoding="utf-8"), q
 
 
 def test_each_company_gets_its_own_product_through_its_own_channel(rig, go):

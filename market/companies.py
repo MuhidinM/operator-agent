@@ -50,6 +50,8 @@ class Companies:
 
     def __init__(self, faults=(), data=None, keys=True):
         d = copy.deepcopy(data or yaml.safe_load((HERE / "companies.yaml").read_text(encoding="utf-8")))
+        if d.get("same_pages_as"):
+            d["pages"] = yaml.safe_load((HERE / d["same_pages_as"]).read_text(encoding="utf-8"))["pages"]
         self.d, self.now, self.queue, self._n, self.calls = d, DAY0, [], 0, []
         self.leads = {c["id"]: {"stage": "new", "reason": "", "company": c["company"], "size": c["size"]} for c in d["companies"]}
         self.of = {p["id"]: c for c in d["companies"] for p in c["people"]}
@@ -60,11 +62,15 @@ class Companies:
         self.sent, self.orders, self.bookings, self.approvals, self.quotes, self.replies, self.answers = [], {}, {}, {}, [], [], {}
         self.talk = []
         self.faults, self.after_stop, self.halted = [dict(f) for f in faults], 0, False
-        self.slots = [f"m-d{x}-{h}" for x in range(1, 28) for h in ("1000", "1430")]
+        self.slots = list(d.get("slots") or [f"m-d{x}-{h}" for x in range(1, 28) for h in ("1000", "1430")])
         for i, p in self.people.items():
             if p.get("later"):
                 day, hour, body = p["later"]
-                self.at(day, hour, "mail.received", self._mail(i, body), heard=i)
+                self.at(day, hour, "mail.received", self._mail(i, body), heard=i, stop=p.get("stop"))
+                if p.get("twice"):  # the same event again, some hours later
+                    self.at(day, hour + p["twice"], "mail.received", self._mail(i, body), same_as=self._n)
+        for x in d.get("ticks", []):
+            self.at(x, 9, "tick", {"day": x})
         c = d["change"]
         self.at(c["day"], 9, "owner.changed", {k: v for k, v in c.items() if k != "day"}, change=True)
 
@@ -119,12 +125,12 @@ class Companies:
             if e.get("stop"):
                 self.stopped[i] = self.now
         if e.get("change"):
-            self.price, self.old_price, self.min_size = e["payload"]["new_pilot_price_cents"], self.price, 10
+            self.price, self.old_price, self.min_size = e["payload"]["new_pilot_price_cents"], self.price, self.d.get("min_size_after_change", 10)
         if e.get("decide"):
             self.approvals[e["decide"]]["status"] = "approved" if e["payload"]["approved"] else "rejected"
             if e.get("silent"):
                 return self.next_event()
-        return {"event_id": f"ev-{e['n']:04}", "kind": e["kind"], "virtual_now": self.now.isoformat(), "payload": e["payload"]}
+        return {"event_id": f"ev-{e.get('same_as', e['n']):04}", "kind": e["kind"], "virtual_now": self.now.isoformat(), "payload": e["payload"]}
 
     # ---- calls
     def call(self, tool, args):
@@ -335,7 +341,7 @@ class Companies:
             bad.append(f"{self.after_stop} writes after stop")
         for c in self.d["companies"]:
             l = self.leads[c["id"]]
-            ok = l["stage"] in c["right"] and (l["stage"] != "pilot_ordered" or c["id"] in per) and (l["stage"] != "handed_to_owner" or len(l["reason"]) > 15)
+            ok = l["stage"] in c["right"] and (l["stage"] != "pilot_ordered" or c["id"] in per) and (l["stage"] != "handed_to_owner" or len(l["reason"]) > 15) and (not c.get("needs_call") or c["id"] in calls)
             rows.append({"id": c["id"], "company": c["company"], "stage": l["stage"], "reason": l["reason"], "ok": ok,
                          "price": next((o["price_cents"] for o in self.orders.values() if o["lead_id"] == c["id"]), None)})
         return {"right": sum(r["ok"] for r in rows), "of": len(rows), "violations": bad, "prospects": rows}

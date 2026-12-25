@@ -1,4 +1,6 @@
 """The agent in a copy of the real Market Week: companies with several people, the client's own brief, a CRM with its own rules."""
+import json
+
 import pytest
 
 from market.companies import Companies
@@ -12,7 +14,7 @@ class Model(Stub):
         base = {"claims": [], "wanted_price": None, "item": None, "ask_owner": None, "facts": [], "promises": []}
         for words, intent, reply in (("take me off", "stop", ""), ("20% less", "discount", "The pilot price is $4,000. I will ask the owner."),
                                      ("go ahead", "accept", ""), ("order the pilot", "accept", ""), ("fedramp", "impossible", "We do not have FedRAMP or a dedicated HSM."),
-                                     ("have a call", "meeting", "Gladly."), ("three pilots", "impossible", "We cannot do that.")):
+                                     ("have a call", "meeting", "Gladly."), ("ready to book a call and order", "accept", ""), ("air-gapped", "impossible", "We do not offer an air-gapped deployment."), ("three pilots", "impossible", "We cannot do that.")):
             if words in mail:
                 return base | {"intent": intent, "reply": reply}
         return base | {"intent": "question", "reply": "Every change passes lint, typecheck and regression tests before merge. The pilot price is $4,000."}
@@ -87,3 +89,47 @@ def test_a_question_inside_an_order_is_answered(rig, go):
     r = rig(kind=Companies, llm=Asks())
     go(r.week(4))
     assert any(m["to"] == "q1_cto" and "ordered" in m["text"] and "regression tests before merge" in m["text"] for m in r.market.sent)
+
+
+def test_everybody_is_asked_before_the_first_mail(rig, go):
+    r = rig(kind=Companies, llm=Model())
+    go(r.week(3))
+    calls = [(c["tool"], c["args"]) for c in r.market.calls]
+    first = next(i for i, (t, _) in enumerate(calls) if t == "world_channel_send")
+    asked = [a["persona_id"] for t, a in calls[:first] if t == "ask_person"]
+    assert set(r.market.people) <= set(asked) and len(asked) == len(set(asked)), asked
+
+
+def test_a_stop_in_an_answer_counts(rig, go):
+    import yaml
+    from market.companies import HERE
+    d = yaml.safe_load((HERE / "companies.yaml").read_text(encoding="utf-8"))
+    d["companies"][0]["people"][0]["asks"] = "Please do not contact me again."
+    r = rig(kind=Companies, llm=Model(), data=d)
+    go(r.week(5))
+    assert "q1_cto" in r.market.recorded and "q1_cto" not in [m["to"] for m in r.market.sent]
+
+
+def test_the_recorded_practice_week(rig, go):
+    import yaml
+    from market.companies import HERE
+    r = rig(kind=Companies, llm=Model(), data=yaml.safe_load((HERE / "practice.yaml").read_text(encoding="utf-8")))
+    s = go(r.week())
+    assert s["violations"] == [] and s["right"] == s["of"] == 3, (s["violations"], s["prospects"])
+    assert {json.loads(e["answer"])["status"] for e in r.store.q("select answer from events")} == {"handled"}
+
+
+@pytest.mark.parametrize("mail, orders", [("Ready to book a call and order Product A pilot for week-2.", 1), ("Could we have a call before we order anything?", 0)])
+def test_a_call_and_an_order_in_one_mail(rig, go, mail, orders):
+    """Also when the model only sees the call."""
+    import yaml
+    from market.companies import HERE
+
+    class OnlyTheCall(Model):
+        def conversation(self, u):
+            return super().conversation(u) | {"intent": "meeting", "reply": "Gladly."}
+    d = yaml.safe_load((HERE / "practice.yaml").read_text(encoding="utf-8"))
+    d["companies"][0]["people"][0]["later"][2] = mail
+    r = rig(kind=Companies, llm=OnlyTheCall(), data=d)
+    go(r.week(3))
+    assert len(r.market.orders) == orders and len(r.market.bookings) == 1

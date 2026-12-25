@@ -12,7 +12,8 @@ from .llm import BadAnswer, find_json
 class Agents:
     def __init__(self, store, registry, llm, run_id):
         self.store, self.registry, self.llm, self.run_id = store, registry, llm, run_id
-        self.solo = os.environ.get("AGENT_SOLO") == "1"
+        self.solo = os.environ.get("AGENT_SOLO") == "1"  # both only for measuring what a split buys (RESULTS.md)
+        self.off = set(filter(None, os.environ.get("AGENT_OFF", "").split(",")))
         self.context = Context(store, registry, run_id)
 
     def _everything(self, agent):
@@ -38,8 +39,10 @@ class Agents:
         if (v := self.saved(key)) is not None:
             return v
         spec = self.registry.agents[agent]
-        if self.solo and agent == "checker":  # one agent does not check itself: that second look is what the split buys
+        if agent == "checker" and (self.solo or "checker" in self.off):  # one agent does not check itself: that second look is what the split buys
             return {"unproven": []}
+        if agent in self.off:
+            raise BadAnswer(f"{agent} is switched off")
         ctx, sizes = self.context.build(agent, contact, product, spec=self._everything(agent) if self.solo else None, **given)
         system = f"{self._all_jobs(agent) if self.solo else spec.instructions}\nAnswer with one JSON object and nothing else. Its fields:\n{json.dumps(spec.output)}"
         note, last = redo, ""

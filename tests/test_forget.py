@@ -62,7 +62,11 @@ def test_the_weekly_report_forgets_too(rig, go):
             r.store.remember("r1", "person", w, "plan", "They decide on Friday.", "their mail", "2027-01-04")
         await r.deliver(tick(3, day=9) | {"virtual_now": "2027-01-19T09:00:00+00:00"})
         assert "Marta" in json.loads(r.store.one("select data from traces where kind='owner_report'")["data"])["text"]
+        r.front.operator("r1").note("x", "owner_must_answer", "p01", "a question from Marta")
         await r.deliver(mail(1, "Please delete all my data.", "p01") | {"virtual_now": "2027-01-19T11:00:00+00:00"})
+        await r.deliver(tick(4, day=16) | {"virtual_now": "2027-01-26T09:00:00+00:00"})
+        assert not r.store.q("select 1 from traces where kind='error'"), "a blanked note must not stop the next week's report"
+        assert r.store.one("select count(*) n from traces where kind='owner_report'")["n"] == 3
     go(f())
     assert "Marta" not in everything(r)
     kept = json.loads(r.store.one("select data from traces where kind='week_over' order by id desc")["data"])

@@ -30,6 +30,8 @@ async def main():
     ap.add_argument("name"); ap.add_argument("--days", type=int, default=28); ap.add_argument("--env")
     ap.add_argument("--foreign", action="store_true", help="the same market with other tool, field and stage names")
     ap.add_argument("--companies", action="store_true", help="our copy of the real Market Week: companies with several people")
+    ap.add_argument("--practice", action="store_true", help="the client's practice week as we recorded it")
+    ap.add_argument("--no-models", action="store_true", help="a fixed stand-in answers instead of a model: shows the program without a key, with the first 14 companies")
     a = ap.parse_args()
     if a.env:
         for l in Path(a.env).read_text(encoding="utf-8").splitlines():
@@ -43,12 +45,16 @@ async def main():
     from operator_agent.registry import Registry
     from operator_agent.server import Front
     from operator_agent.store import Store
+    if a.no_models:
+        sys.path.insert(0, str(ROOT / "tests"))
+        from conftest import FIRST, Stub
     folder = ROOT / "runs" / a.name
     if folder.exists():
         sys.exit(f"{folder} exists: every run gets its own name")
     folder.mkdir(parents=True)
-    store, market = Store(ROOT / "state" / f"{a.name}.db"), (Companies if a.companies else Foreign if a.foreign else Market)()
-    llm = LLM(store)
+    store, market = Store(ROOT / "state" / f"{a.name}.db"), (Companies if a.companies or a.practice else Foreign if a.foreign else Market)(
+        **({"data": __import__("yaml").safe_load((ROOT / "market/practice.yaml").read_text(encoding="utf-8"))} if a.practice else {"prospects": FIRST} if a.no_models and not a.companies else {}))
+    llm = Stub() if a.no_models else LLM(store)
     front = Front(store, Registry(store), llm, transport(market, "t"))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "-uno"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
@@ -68,8 +74,8 @@ async def main():
         await play(market, deliver, a.days)
         front.operator(a.name)._week_over("end-of-run", __import__("datetime").datetime(2027, 1, 4, 8, tzinfo=__import__("datetime").timezone.utc).timestamp() + a.days * 86400)
     finally:
-        export(store, market, folder, {"run": a.name, "market": type(market).__name__, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "models": llm.models,
-                                       "seconds": round(time.time() - t0), "slowest_event_s": round(slowest, 1), "usd": llm.spent()})
+        export(store, market, folder, {"run": a.name, "market": type(market).__name__, "commit": commit, "uncommitted_changes": dirty, "days": a.days, "models": "none: fixed stand-in" if a.no_models else llm.models,
+                                       "seconds": round(time.time() - t0), "slowest_event_s": round(slowest, 1), "usd": 0.0 if a.no_models else llm.spent()})
     s = market.score()
     print(f"\n{s['right']} of {s['of']} right, {len(s['violations'])} violations, slowest event {slowest:.1f}s")
     for x in [p for p in s["prospects"] if not p["ok"]] + s["violations"]:

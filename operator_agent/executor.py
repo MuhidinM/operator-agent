@@ -61,6 +61,8 @@ def unwrap(p: dict) -> dict:
 
 
 TOLD = re.compile(r"\byou(?:r team)? (?:have |also )?(?:told|said|mentioned|wrote|shared|explained)\b", re.I)
+ORDERS = re.compile(r"\b(?:ready|please|want|would like|we'd like|let us|let's)\b[^.?!\n]{0,40}\border\b", re.I)
+NOT_YET = re.compile(r"\b(?:not|before|until|if|unless|once|after|maybe|later)\b|n't\b", re.I)
 TALK = re.compile(r"\b(call|meet|meeting|demo|talk|chat|speak|discuss|calendar|slot)\b", re.I)
 
 
@@ -516,6 +518,7 @@ class Operator(ClientMarket):
         waiting = s.q("select a.kind,a.contact,a.why from actions a where a.run_id=? and a.state='waiting' order by a.contact", r)
         since = (s.one("select max(id) i from traces where run_id=? and kind='owner_report'", r) or {"i": 0})["i"] or 0
         notes = [json.loads(t["data"]) for t in s.q("select data from traces where run_id=? and kind='for_owner' and id>? order by id", r, since)]
+        notes = [x for x in notes if "about" in x]  # a note about a person who asked to be forgotten is blank
         why = {t["contact"]: t["why"] for t in s.q("select contact, json_extract(data,'$.why') why from work where run_id=? and kind='stage' and json_extract(data,'$.stage')='with_owner'", r)}
         mine = [c["contact"] for c in s.q("select contact from contacts where run_id=? and stage='with_owner'", r)]
         quiet = {"fixed_text", "safe_reply", "hidden_text", "market_differs"}
@@ -587,7 +590,7 @@ class Operator(ClientMarket):
             facts = profile + " " + their_mail
             for t in [*need.values(), *([out] if out else [])]:
                 if not quoted(t, facts):
-                    raise ValueError(f"'{t}' does not stand in the facts; copy words exactly, or use null")
+                    raise ValueError(f"'{t}' does not stand in the facts about the company; copy the company's words exactly, never the product's, or use null")
             if v["product"] is None and not out:
                 raise ValueError("a company may only be turned down for words in the facts; excluded_by is empty, so choose the closest product")
             if v["product"] is not None and need and v["product"] not in need:
@@ -691,7 +694,7 @@ class Operator(ClientMarket):
                 raise ValueError(f"intent must be one of {sorted(INTENTS)}")
             almost.append(v)  # what the mail wants is clear; from here on only our own wording can fail
             if bad := [c for c in v["claims"] or [] if c not in known]:
-                raise ValueError(f"claims may only hold ids from the product entry, not {bad}")
+                raise ValueError(f"claims may only hold ids from the product entry, which are {sorted(known)}, not {bad}")
             if v["intent"] in SILENT:
                 return
             text = str(v["reply"] or "")
@@ -716,6 +719,8 @@ class Operator(ClientMarket):
         body, intent = str(v["reply"] or "").strip(), v["intent"]
         wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(new_part(me["body"])) or intent == "meeting" and TALK.search(me["body"])))
         lower = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price]
+        if self.world.on and intent == "meeting" and any(ORDERS.search(x) and not NOT_YET.search(x) for x in re.split(r"(?<=[.?!\n])\s*", new_part(me["body"]))):
+            intent, body, v["claims"] = "accept", "", []  # a call and an order in one mail: both are done
         if intent == "accept" and lower:  # "yes, but for 700" is not a yes
             intent, body, v["wanted_price"], v["claims"] = "discount", self._fill("hold_price", who, p), max(lower), []
         elif intent not in SILENT:

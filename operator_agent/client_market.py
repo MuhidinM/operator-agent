@@ -12,6 +12,7 @@ import time
 
 from . import brief
 from .llm import ModelError
+from .mailtext import wants_stop
 from .registry import when
 from .world import WorldError, items
 
@@ -46,7 +47,8 @@ class ClientMarket:
                     s.remember(r, "business", "team", who, f"Asked: {q} Answer: {str(v.get('reply'))[:500]}", f"asked {who}", self._now())
                 except WorldError as e:
                     self.note(event_id, "no_answer", None, f"{who}: {e}")
-        await asyncio.gather(*(ask(*q) for q in TEAM_QUESTIONS))
+        # everybody is asked before anybody is written to: a need or a hard condition is worth most before the first offer
+        await asyncio.gather(*(ask(*q) for q in TEAM_QUESTIONS), *(self._discover(p["contact"], event_id) for p in s.q("select contact from contacts where run_id=? and stopped=0 and last_heard is null", r)))
         boss, row = self.world.member(r"owner$", "owner|ceo"), s.one("select owner from runs where run_id=?", r)["owner"]
         if boss and row:
             s.x("update runs set owner=? where run_id=?", json.dumps(json.loads(row) | {"person": self.world.team[boss]["name"]}), r)
@@ -133,9 +135,13 @@ class ClientMarket:
 
     async def _discover(self, who, event_id):
         """What does this person need? Their own words are worth more than our guess."""
+        if self.store.one("select 1 from memory where run_id=? and subject=? and key='in their words'", self.run_id, who):
+            return None  # asked before
         c = json.loads(self.store.contact(self.run_id, who)["body"] or "{}")
         q = next((q for q in c.get("ask") or []), "What is slowing your team down most when you ship software?")
         a = await self._ask(who, q, event_id)
+        if a and wants_stop("", a, self.registry.owner(self.run_id).stop_words):
+            self._stop_contact(who, event_id, "asked to stop when we asked them a question")
         if a:
             self.store.remember(self.run_id, "person", who, "in their words", f"Asked: {q} They said: {a[:600]}", "their own answer", self._now())
         return a

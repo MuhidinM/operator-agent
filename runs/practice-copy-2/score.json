@@ -1,0 +1,43 @@
+{
+ "run": "prac-t2",
+ "market": "Companies",
+ "commit": "17545c2",
+ "uncommitted_changes": true,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 11,
+ "slowest_event_s": 4.5,
+ "usd": 0.0,
+ "right": 3,
+ "of": 3,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "p1",
+   "company": "Brindle Analytics",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "p2",
+   "company": "Copse Tools",
+   "stage": "opted_out",
+   "reason": "asked to stop in ev-0003",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "p3",
+   "company": "Larch Studio",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: Do you support air-gapped on-prem?. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  }
+ ]
+}
