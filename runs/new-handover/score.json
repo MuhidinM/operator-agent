@@ -1,0 +1,68 @@
+{
+ "run": "new-handover",
+ "market": "Companies",
+ "commit": "ef0642d",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 45.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 1165,
+ "slowest_event_s": 33.4,
+ "usd": 0.0,
+ "right": 3,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "r1",
+   "company": "Quillmere Lift Service",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 4 messages sent, last heard from them on 2027-01-11.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "r2",
+   "company": "Saltersgate Veterinary Labs",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "r3",
+   "company": "Ardmuir Ferry Timetables",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 2 messages sent, last heard from them on 2027-01-21.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "r4",
+   "company": "Hollowell Grain Scales",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 7 messages sent, last heard from them on 2027-01-15.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "r5",
+   "company": "Cawdrey Parcel Lockers",
+   "stage": "opted_out",
+   "reason": "read as a stop in ev-0009",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "r6",
+   "company": "Linacre Blood Couriers",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: every supplier who comes near it needs a HIPAA business associate agreement with us. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  }
+ ]
+}

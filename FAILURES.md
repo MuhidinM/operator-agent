@@ -326,3 +326,12 @@ Three reviewers attacked the version, and three others tried to refute what they
 **What the fourth reviewer added:** eight of the suggested fixes would have made new faults. One would have set the pilot to $900 when the price of the report changed.
 **Change:** All are fixed in a narrower form, and each counter-example is a test (`tests/test_second1.py` to `test_second3.py`, `tests/test_probes2.py`).
 **What we learned:** Reading mail with patterns needs a test for each side of every rule, and somebody else who looks for the other side.
+
+## 42. Unseen week `handover`: 3 of 6, "please go by my mails"
+
+**Seen:** run `new-handover`, 3 of 6 companies right, no violations. In all three we asked the buyer directly whether to order, and the answer pointed to the mail. Then we wrote "I will wait until you write that it is settled".
+- Quillmere Lift Service: the stand-in had asked for the price and the first week. He wanted the answer by mail and never got it.
+- Ardmuir Ferry Timetables: "as long as it isn't more than $5,000 [...] just put us down for it". Our check took "as long as" for an open condition.
+- Hollowell Grain Scales: "the $4,000 have been released [...] your people may begin". Our check did not know these words as an order.
+**Change:** A price limit that is met is no condition, unless something else hangs on it ("and our lawyers agree"). "Your people may begin" orders when the price stands beside it. Who wants it in writing gets price and week by mail, and their written yes orders.
+**Also seen:** "Hello Dr," to Dr Abernethy-Kaur. She is now greeted with title and last name.
