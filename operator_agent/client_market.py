@@ -308,20 +308,41 @@ class ClientMarket:
         return f"week-{week}"
 
 
+def _each_week(text: str) -> str:
+    """"weeks 1 and 3" -> "week-1 and week-3"; "weeks 1 to 3" -> every week between; "week-1, week-2 and ..." stays one list."""
+    def spell(m):
+        n = [int(x) for x in re.findall(r"\d+", m[0])]
+        if not re.match(r"weeks", m[0], re.I) and not re.search(r"\b(?:and|or|to|through)\b|[&\u2013]|\d\s*-\s*\d", m[0], re.I):
+            return m[0]  # "not week-2, week-3 works": two statements, not a list
+        if len(n) == 2 and re.search(r"\d\s*(?:to|through|-|\u2013)\s*(?:week[\s-]?)?\d", m[0], re.I) and n[0] < n[1] <= 60:
+            n = list(range(n[0], n[1] + 1))
+        return " and ".join(f"week-{x}" for x in n)
+    return re.sub(r"\bweeks?[\s-]?\d{1,2}(?:\s*(?:,\s*and|,\s*or|,|and|or|&|to|through|-|\u2013)\s*(?:weeks?[\s-]?)?\d{1,2}\b(?!\s*(?:%|pilots?|days?|teams?|slots?|at\b)))+", spell, text, flags=re.I)
+
+
+_TAKEN = re.compile(r"\b(full|booked|not|no|none|nothing|never|nobody|neither|nor|cannot|unavailable|closed|committed|taken|gone|reserved|busy|blocked|impossible|unable|fully|sold out|over|past)\b|n['\u2019]t\b", re.I)
+
+
 def free_week(answer: str, asked: int, now: int) -> int:
     """The week to order for, from an answer such as "Week-2 is full. The earliest free start is week-3." """
     full, free, first = set(), [], None
-    for part in re.split(r"[.;,!\n]|\bbut\b", answer):
+    for part in re.split(r"[.;,!\n]|\bbut\b|\bwhile\b|\bhowever\b", _each_week(answer)):
         weeks = [int(x) for x in WEEK.findall(part)]
-        if weeks and re.search(r"\b(earliest|first|from)\b", part, re.I):
+        if weeks and re.search(r"\b(?:not|nothing|never) (?:\w+ ){0,3}(?:before|until)\b", part, re.I):
             first = min(weeks)
-        if re.search(r"\b(full|booked|not|no|cannot|can't|unavailable|closed)\b", part, re.I) and not re.search(r"\b(earliest|instead)\b", part, re.I):
+            continue
+        if weeks and re.search(r"\b(earliest|first|from|after|onwards?)\b", part, re.I):
+            first = min(weeks) + bool(re.search(r"\bafter\b", part, re.I))
+        if re.search(r"\bafter\b", part, re.I):
+            continue
+        if _TAKEN.search(part) and not re.search(r"\b(earliest|instead|not full|no problem)\b", part, re.I):
             full |= set(weeks)
         else:
             free += weeks
-    if first and asked < first or asked in full:
-        return next((w for w in sorted(free) if w >= now and w not in full), max([asked, *full]) + 1)
-    return asked
+    if asked in free and asked not in full or asked not in full and not (first and asked < first):
+        return asked
+    ok = [w for w in sorted({*free, *([first] if first else [])}) if w >= now and w not in full]
+    return next((w for w in ok if w >= asked), ok[0] if ok else max([asked, *full]) + 1)
 
 
 def _money(p, price=None) -> str:

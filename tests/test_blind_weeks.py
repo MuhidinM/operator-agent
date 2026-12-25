@@ -50,3 +50,14 @@ def test_the_buyer_text_is_sent_once(rig, go):
     r = rig(kind=Companies, llm=reads(pilot=("accept", ""), fair=("accept", "")))
     run(go, r, ("mail.received", mail("q5_contract", "Put us down for the pilot."), day(0)), ("mail.received", mail("q5_contract", "Fair enough, put us down later."), day(1)))
     assert len([m for m in r.market.sent if m["to"] == "q5_contract"]) == 1
+
+
+@pytest.mark.parametrize("says, asked_for, week", [
+    ("Nothing can start in week-1 any more, and week-3 is fully committed. Week-2 still has room, and so does everything from week-4 onwards.", 2, 2),
+    ("Nothing can start in week-1 any more, and week-3 is fully committed. Week-2 still has room, and so does everything from week-4 onwards.", 3, 4),
+    ("Week-1 and week-3 are full. Week-2 and week-4 still have room.", 3, 4), ("week-3 is full, no chance. week-2 and week-4 have room.", 3, 4),
+    ("Weeks 1 and 3 are full.", 3, 4), ("Weeks 2 to 4 are taken.", 2, 5), ("Week-1, week-2 and week-3 are full.", 2, 4), ("Week-2 is full. The earliest free start is week-3.", 2, 3),
+    ("We can't do week-2, week-3 works.", 2, 3), ("Yes, week-2 is fine.", 2, 2), ("Not before week-4.", 2, 4), ("Yes.", 3, 3), ("Any time after week-3.", 2, 4), ("", 2, 2)])
+def test_which_week_is_free(says, asked_for, week):
+    from operator_agent.client_market import free_week
+    assert free_week(says, asked_for, 1) == week

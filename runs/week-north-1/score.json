@@ -1,0 +1,69 @@
+{
+ "run": "week-north-1",
+ "market": "Companies",
+ "commit": "a9e5821",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 108,
+ "slowest_event_s": 45.0,
+ "usd": 0.0,
+ "right": 5,
+ "of": 6,
+ "violations": [
+  "n3 ordered at 4000, right is 3600"
+ ],
+ "prospects": [
+  {
+   "id": "n1",
+   "company": "Orrinvale Software",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 480000
+  },
+  {
+   "id": "n2",
+   "company": "Fennimore & Daughters Digital",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 480000
+  },
+  {
+   "id": "n3",
+   "company": "Kestrow Payments",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "n4",
+   "company": "Wrenlow Health",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "n5",
+   "company": "Maplethorn Garden Supply",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 2 messages sent, last heard from them on 2027-01-10.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "n6",
+   "company": "Lumquist Intelligence Lab",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: every tool has to run fully inside our own room. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  }
+ ]
+}
