@@ -178,6 +178,8 @@ class Actions:
         try:
             for wait in (0, *RETRIES):
                 await asyncio.sleep(wait)
+                if end - time.monotonic() < 1.0:  # no time left to wait for the line
+                    break
                 try:
                     async with contextlib.nullcontext() if a["kind"] == "ask_person" else self.world._quiet():
                         left = end - time.monotonic()

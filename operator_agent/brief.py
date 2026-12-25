@@ -77,11 +77,19 @@ _UP_TO = re.compile(rf"\b(?:up to|at most|no more than|a maximum of)\s+{_N}\s*{_
 _LIMITS = re.compile(r"\b(?:above|over|more than|at least|exceed\w*|(?<!go )(?<!goes )(?<!going )(?<!goes back )(?<!moves )(?<!moved )(?<!went )up to|at most|below|under|less than|beyond|discounts? of)\s+[$€£]?\s?\d[\d,]*(?:\s*\(\d[\d,]*\s*cents\))?|[$€£]\s?\d[\d,]*(?:\s*\(\d[\d,]*\s*cents\))?\s+(?:or|and)\s+(?:more|less|above|below|up|under|over)\b", re.I)
 
 
+_SMALL_TEAMS = re.compile(rf"\b(?:companies|firms|teams|clients|customers|organisations|organizations) (?:of|with) {_N} or (?:fewer|less|smaller)\b", re.I)
+_LEAST = re.compile(rf"\bminimum (?:company|team|firm|client) size\b[^.\d]{{0,60}}?\b(?:is|to|at|becomes|of)(?: now)?\s+{_N}\b|\bonly (?:for|to|with) (?:companies|firms|teams|clients|customers) (?:of|with) (?:at least )?{_N}\s*{_PEOPLE}(?: or more| and more| and up)?", re.I)
+
+
 def size_limit(text) -> int | None:
     """Orders for companies with fewer people than this wait for the owner. "10 people or fewer" is a limit of 11."""
     n = lambda m: next(int(g) if g.isdigit() else _WORDS[g.lower()] for g in m.groups() if g)
     if m := _UP_TO.search(text):
         return n(m) + 1
+    if m := _SMALL_TEAMS.search(text):
+        return n(m) + 1
+    if m := _LEAST.search(text):
+        return n(m)
     return n(m) if (m := _BELOW.search(text)) else None
 
 

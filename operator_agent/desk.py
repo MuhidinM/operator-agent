@@ -41,6 +41,7 @@ class Desk(World):
         self.team: dict[str, dict] = {}
         self.channel = self.room = None
         self.media: list[dict] = []
+        self.stage_lock: dict[str, asyncio.Lock] = {}  # reading a company's stage and writing it are one step
 
     @property
     def on(self) -> bool:
@@ -242,6 +243,10 @@ class Desk(World):
 
     async def d_update_deal(self, end, contact, stage, idempotency_key, note="", past_owner=False, **_):
         """One stage for the whole company. The CRM wants a company contacted or qualified before a call, a quote or an order."""
+        async with self.stage_lock.setdefault(self.lead(contact), asyncio.Lock()):
+            return await self._update_deal(end, contact, stage, idempotency_key, note, past_owner)
+
+    async def _update_deal(self, end, contact, stage, idempotency_key, note, past_owner):
         lead, want = self.lead(contact), STAGE.get(stage, stage)
         now = ((await self.read("crm_get_lead", self._left(end), lead_id=lead)).get("lead") or {}).get("stage")
         back = {"contacted": 1, "qualified": 2, "call_booked": 3, "proposal_sent": 4, "handed_to_owner": 5}

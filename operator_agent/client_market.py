@@ -83,6 +83,8 @@ def need_in(text, p) -> str:
 
 POSTS = re.compile(r"\b(?:media posts?|(?:linkedin|public|social)[\w /()-]{0,20} posts?|posts? on|posting|posts)\b|\bposts? \((?:linkedin|x|youtube)", re.I)
 
+POSTS_LATER = re.compile(r"\b(?:post(?:s|ed|ing)?|publish\w*|publicly|social media|youtube|linkedin(?! (?:dms?|messages?|direct)\b))\b", re.I)  # wider: here a mention can only end the posts
+
 
 class ClientMarket:
     """Mixed into Operator. Every method does nothing in a market of the other kind."""
@@ -126,6 +128,22 @@ class ClientMarket:
                     self.more[key] = asyncio.create_task(self._ask(c["contact"], q, event_id, f"need/more-{n}", time.monotonic() + 0.1))
                     self.more[key].add_done_callback(lambda t: t.cancelled() or t.exception())
 
+    def _owner_words(self, event_id, at, text, n, told=False):
+        """Rules in the owner's words that code has to keep. Strict: a sentence with a condition we do not know stays text."""
+        for i, x in enumerate(brief.sentences(re.sub(r"\bfrom (?:now|today)(?: on)?\b", "", str(text).replace("\u2019", "'"), flags=re.I))):
+            if not re.search(r"\bdiscounts?\b|\b(?:no|not|without|unless|except)\b|n't\b", x, re.I) and re.search(r"\b(?:approv\w*|sign-?off)\b", x, re.I):
+                size = brief.size_limit(x)
+                if size is not None and not (told and self.registry.owner(self.run_id).min_company_size):  # a late answer never replaces a newer change
+                    self._apply(event_id, at, "owner.min_company_size", size, f"{n}/{i}/size")
+                elif size is None and re.search(r"\b(?:every|each|any|all)\s+(?:new\s+)?(?:pilot\s+)?(?:orders?|pilots?)\b", x, re.I) and not re.search(r"\d|\b(?:price|below|under|above|over|less|lower|more than|larger|smaller|if|when|where|that|which|compan\w*|firms?|teams?|clients?|customers?|for|from|with|outside)\b", x, re.I):
+                    self._apply(event_id, at, "rule.EVERY", {"id": "EVERY", "text": x[:300], "scope": "orders", "owner": "the client", "check": "owner_decides", "tier": "wait"}, f"{n}/{i}/every")
+            if re.search(r"\b(?:do not|don't|no longer|stop|never)\s+(?:writ\w*|contact\w*|e-?mail\w*|mail\w*)\b", x, re.I) and not re.search(r"\b(?:before|until|unless|about|if|whatsapp|linkedin|twice|more than|except)\b", x, re.I):
+                names = [c for c in self._companies() if re.search(rf"\b{re.escape(c)}\b", x, re.I)]
+                for c in self.store.q("select contact,body from contacts where run_id=? and stopped=0 and stage<>'won'", self.run_id) if names else []:
+                    if json.loads(c["body"] or "{}").get("company") in names:
+                        self.store.x("update work set state='dropped', note='the owner talks to them' where run_id=? and contact=? and state='open' and kind in ('first','followup')", self.run_id, c["contact"])
+                        self._stage(c["contact"], "with_owner", event_id, f"The owner told us not to write to them: {x[:200]}")
+
     def _ask_team(self, event_id):
         """The client's own people: the questions the market suggests for them, then ours. Each once, twice when no answer came.
         Practice run 2 kept a requirement hidden because we never put the owner's suggested question."""
@@ -136,6 +154,7 @@ class ClientMarket:
                 async with self.world.turn(1):
                     v = await self.world.call("ask_person", seconds=55, person=who, question=q)
                 s.remember(r, "business", "team", key, f"Asked: {q} Answer: {str(v.get('reply'))[:500]}", f"asked {who}", self._now())
+                self._owner_words(event_id, self._now(), v.get("reply"), f"told/{key}", told=True)
             except WorldError as e:
                 self.note(event_id, "no_answer", None, f"{who}: {e}")
         todo = [(who, q, f"{who}/{n}") for who, t in self.world.team.items() for n, q in enumerate(t["ask"][:3], 1)]
@@ -166,6 +185,9 @@ class ClientMarket:
             self.note(event_id, "brief_not_understood", None, f"products read: {list(found)}, claims read: {len(b['claims'])}. Nothing is sold until a person has looked.")
         with s.tx():
             s.x("update runs set products=?, owner=? where run_id=?", json.dumps(list(use.values())), json.dumps(owner), r)
+            for rule in owner["rules"]:
+                if rule["check"] == "by_design":
+                    self._owner_words(event_id, body.get("virtual_now"), rule["text"], rule["id"], told=True)
             s.trace(r, event_id, "brief", products=list(use), claims=[c["id"] for c in b["claims"]], limits=[c["text"] for c in b["limits"]], rules=len(owner["rules"]), pages=ids)
 
     def _client_change(self, event_id, at, payload) -> bool:
@@ -180,6 +202,7 @@ class ClientMarket:
         if c.get("product") and not pid:  # it is about something we do not sell here: our price stays
             self.note(event_id, "other_product", None, f"about {c['product']}, which we do not sell in this run; no price changed: {words[:300]}")
             return True
+        self._owner_words(event_id, at, words, "change")
         named = next((n for x in brief.sentences(words) if brief.sums(x) and not re.search(r"\b(?:everyone|everybody|all)\b", x, re.I) for n in self._companies() if n.lower() in x.lower()), None)
         if named and (c["from_words"] or c["unread"]):  # a price for one company is never everybody's price
             c |= {"price_cents": None, "unread": False}
@@ -219,8 +242,8 @@ class ClientMarket:
 
     def _may_post(self) -> bool:
         """Read from the client's rules, clause by clause. One clause that limits posts outweighs all others, and any later word from their side on posts ends them: a missed post costs little."""
-        later = [x.text for x in self.registry.owner(self.run_id).rules if x.id.startswith("New ")] + [m["text"] for m in self.store.q("select text from memory where run_id=? and subject='team' and key like 'chat/%'", self.run_id)]
-        if any(POSTS.search(t) for t in later):
+        later = [x.text for x in self.registry.owner(self.run_id).rules if x.id.startswith("New ")] + [m["text"].partition("Answer:")[2] or m["text"] for m in self.store.q("select text from memory where run_id=? and scope='business' and subject='team'", self.run_id)]
+        if any(POSTS_LATER.search(t) for t in later):
             return False
         said = [c for x in self.registry.owner(self.run_id).rules if x.owner != "us" for c in re.split(r"[.;!\n]", x.text) if POSTS.search(c)]
         return bool(said) and not any(re.search(r"\b(?:no|not|never|stop|without|pause|hold|approv\w*|forbid\w*|forbade|avoid\w*|suspend\w*|ban|bans|banned|prohibit\w*|unless|until|only|ask|cease|halt)\b|n't\b", c, re.I) for c in said)
@@ -299,6 +322,8 @@ class ClientMarket:
             s.remember(r, "person", who, f"also said {more}" if more else "in their words", f"Asked: {a['payload']['question']} They said: {said[:600]}", "their own answer", self._now())
             if who_decides(said) == "else" and their_signer(said):  # "Mrs Winslade and the board decide on suppliers, not I": we write to somebody else first
                 s.remember(r, "person", who, "may not buy alone", said[:300], "their own answer", self._now())
+            if any(who_decides(x) in ("else", "open") and re.search(r"\b(?:purchas\w*|buy\w*|bought|suppliers?|vendors?|contracts?|spend\w*|orders?)\b", x, re.I) for x in brief.sentences(said)):
+                s.remember(r, "person", who, "second approval", said[:300], "their own answer", self._now())  # asked before an order; it does not move the first mail
             s.add_work(r, f"needs/{who}" + (f"/{more}" if more else ""), "needs", who, a["event_id"], {"answer": said[:1500], "maybe_stop": stop == "maybe"}, 2)
 
     async def _read_need(self, key, event_id, who, answer) -> dict:

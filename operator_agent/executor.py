@@ -12,7 +12,7 @@ import time
 from . import brief
 from .actions import OPEN, OUT, Actions
 from .agents import Agents
-from .client_market import ClientMarket, _money, binding, free_week, need_in
+from .client_market import ClientMarket, _money, binding, free_week, need_in, we_have
 from .llm import BadAnswer, Busy, ModelError
 from .mailtext import NO_ANSWER, about_contact, asks, asks_for_call, call_part, echoes, in_our_name, new_part, only_a_no, our_promises, simple_order, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
@@ -26,6 +26,7 @@ KINDS = {"tick", "mail.received", "approval.decided", "owner.changed", "call.upd
 CALL = re.compile(r"\b(?:book|schedule|set up|arrange|have|hop on|jump on|join|do)\b[^.?!\n]{0,40}\b(?:call|meeting|demo)\b|\b(?:call|meeting|demo)\b[^.?!\n]{0,30}\b(?:next week|this week|tomorrow|slot|available)\b", re.I)
 YES = {"approved", "approve", "yes", "accepted", "accept", "granted", "ok", "allow", "allowed", "confirmed", "true"}
 NO = {"rejected", "reject", "no", "denied", "deny", "declined", "decline", "refused", "disapproved", "not approved", "false"}
+HOLDS = re.compile(r"\bwithout my (?:signature|approval|sign-?off|ok(?:ay)?)\b|\b(?:before|until) i (?:have |'ve )?(?:sign|approve|agree)d?\b|\bi (?:have not|haven't) (?:yet )?(?:signed|approved|agreed)\b", re.I)
 CLOSED = {"won", "lost", "no_fit", "opted_out", "with_owner"}
 
 
@@ -131,13 +132,16 @@ class Operator(ClientMarket):
             async with asyncio.timeout(max(end - time.monotonic(), 0)):
                 await self.turn.acquire()
         except TimeoutError:
+            if not self.turn.locked():
+                self.world.at_work(False)
             return self._answer(event_id, "deferred", "saved; still busy with earlier work")
         try:
             self.end, self.actions.end = end, end + 9  # models stop at 45 s, the last market call at 54 s
             self.world.until = end + 9
             await self._work_off(event_id)
         finally:
-            self.world.at_work(False)
+            if len(self.running) <= 1:  # another event is waiting: small talk must not go before it
+                self.world.at_work(False)
             self.turn.release()
         left = self.store.one("select count(*) n from work where run_id=? and state='open'", self.run_id)["n"]
         did = self.store.q("select kind,contact,state from actions where run_id=? and finished>=? and kind<>'request_approval' union all"
@@ -232,6 +236,7 @@ class Operator(ClientMarket):
 
     def _team_said(self, event_id, at, payload, text):
         self.store.remember(self.run_id, "business", "team", f"chat/{event_id}", text[:600], f"chat, {event_id}", str(at))
+        self._owner_words(event_id, at, text, "chat")
         if re.search(r"\b(effective|from (?:now|today)|new (?:rule|price)|price is now|no longer|starting (?:now|today))\b", text, re.I):
             self._owner_changed(event_id, at, payload)
 
@@ -402,7 +407,7 @@ class Operator(ClientMarket):
     async def _failed(self, w, e) -> bool:
         self.store.x("update work set tries=tries+1, note=? where run_id=? and key=?", str(e)[:300], self.run_id, w["key"])
         self.store.trace(self.run_id, w["event_id"], "work_failed", work=w["key"], tries=w["tries"] + 1, why=str(e)[:300])
-        if isinstance(e, Busy) and w["tries"] < 25:  # only the model service was full: the next event tries again, and nobody is handed over for that
+        if (isinstance(e, Busy) or str(e).startswith(("out of time", "no time left"))) and w["tries"] < 25:  # nothing is wrong with the work, it only got no time: the next event tries again, and nobody is handed over for that
             return False
         if w["tries"] + 1 >= 4:
             self.note(w["event_id"], "given_up", w["contact"], f"{w['key']}: {e}")
@@ -954,10 +959,16 @@ class Operator(ClientMarket):
             intent, body, v["claims"], ask_first = "accept", "", [], True
         if self.world.on and intent == "meeting" and any(ORDERS.search(x) and not NOT_YET.search(x) for x in re.split(r"(?<=[.?!\n])\s*", new_part(me["body"]))):
             intent, body, v["claims"], ask_first = "accept", "", [], True  # a call and an order in one mail: both are done. Our reading, so they are asked first
+        if self.world.on and intent == "accept" and not self._ordered(who) and any(binding(new_part(me["body"]), x.text) and not we_have(new_part(me["body"]), x.text, p) for x in p.limits):
+            self.note(ev, "order_with_unmet_need", who, their[:300])  # "Go ahead. We need a HIPAA BAA with it."
+            intent, body, v["claims"], v["ask_owner"], v["wanted_price"], approved = "impossible", "Thank you. You need something that we do not offer today, so I have not ordered anything.", [], None, None, True
         decides = who_decides(me["body"]) if self.world.on else None
         if self.world.on and intent == "accept" and decides in (None, "hedge"):  # what we already know about this person counts too
             facts = [str(f.get("text")) for f in v["facts"] if isinstance(f, dict)] if isinstance(v["facts"], list) else []
-            if any(m["key"] == "may not buy alone" for m in s.recall(r, "person", who)) or any(who_decides(f) in ("wait", "else", "open") for f in facts):
+            lead = s.contact(r, who)["lead"]
+            newest = {m["contact"]: m["body"] for m in s.q("select m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, lead, who)} if lead else {}
+            held = any(HOLDS.search(new_part(b).replace("\u2019", "'")) and not self._no_say(c) for c, b in newest.items())  # a colleague wrote that nothing is bought without them
+            if held or any(m["key"] in ("may not buy alone", "second approval") for m in s.recall(r, "person", who)) or any(who_decides(f) in ("wait", "else", "open") for f in facts):
                 decides = "open"
             elif decides is None and not simple_order(me["body"]):
                 decides = "hedge"
@@ -1265,6 +1276,15 @@ class Operator(ClientMarket):
         if not ap or yes is None:
             self.note(ev, "unclear_decision" if ap else "unknown_approval", None, json.dumps(d, ensure_ascii=False)[:300])
             return True
+        asked = self.actions.get(ap["action_key"])
+        if yes and self.world.on and asked["kind"] == "offer" and not (d.get("edited_body") or d.get("edited_text")):  # "Approved, but only 10%": a yes to less than we asked is a no to this price
+            want, listed, said = asked["payload"]["price"], asked["payload"].get("list_price"), str(d.get("note") or "")
+            pct, sums = percents(said), {a for a in amounts(said) if listed and want <= a < listed}
+            less = round(listed * (100 - max(pct)) / 100, 2) if listed and pct else min(sums) if sums else None
+            if less and want + listed / 100 <= less < listed:
+                yes = False
+                if not ap["decision"]:
+                    s.remember(r, "person", asked["contact"], "would also pay", f"{less:g}", f"owner-{aid}", self._now())
         if ap["decision"] and ap["decision"] != ("yes" if yes else "no"):
             self.note(ev, "second_decision", None, f"{ap['approval_id']} was already decided as {ap['decision']}; the first decision stands")
             return True
