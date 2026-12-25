@@ -246,3 +246,13 @@ def test_a_colleague_who_opted_out_before(rig, go, text, answered):
     out = r.store.q("select body from mails where contact='q1_em' and direction='out' and at>=?", at(3))
     assert bool(out) == answered, out
     assert not r.store.q("select 1 from mails where contact='q1_cto' and direction='out' and at>=?", at(2))
+
+
+@pytest.mark.parametrize("text, week", [("We want the pilot, starting in week-2 of next month. Please go ahead.", "week-2"), ("Please go ahead with the pilot next month, in week 1.", "week-1"), ("Please go ahead with the pilot.", None)])
+def test_a_week_of_next_month(rig, go, text, week):
+    d = quiet(q1_cto={"price": True, "says_yes": "Yes, go ahead at that price."})
+    next(t for t in d["team"] if "ops" in t["id"])["says"] = "Pilots cannot start in week-4, the last week of a month. Week-1, week-2 and week-3 are fine."
+    r = rig(kind=Companies, llm=M([("go ahead", "accept", "")]), data=d)
+    go(play(r, (15, M_, mail("q1_cto", text))))
+    assert len(orders(r, "q1")) == 1
+    assert week is None or orders(r, "q1")[0]["start_week"] == week

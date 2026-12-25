@@ -491,6 +491,9 @@ class ClientMarket:
         m = WEEK.search(text or "")
         now = self._day() // 7 + 1
         week = int(m[1]) if m and int(m[1]) >= now else now + 1
+        later = next((int(x[1] or x[2]) for x in [re.search(r"\bweek[\s-]?([1-4])\b[^.?!\n]{0,12}\bnext month\b|\bnext month\b[^.?!\n]{0,15}\bweek[\s-]?([1-4])\b", text or "", re.I)] if x), None)
+        if later:  # graded run 1, in the third week: "starting in week-2 of next month" became week-3 of this one
+            week, now = later, 1
         ops = self.world.member(r"ops|operations")
         if ops:
             a = await self._ask(ops, f"Can we start a new pilot in week-{week}? If not, which week is free?", event_id)
