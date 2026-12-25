@@ -111,3 +111,11 @@ def test_a_week_that_fills_up_later(rig, go, line, week):
     r = rig(kind=Companies, llm=M([("order one pilot", "accept", "")]), data=quiet(q1_cto={"price": True}))
     go(play(r, (2, "chat.message", {"from_person": "owner_ops", "text": line, "channel": "#owner-approvals"}), (3, M_, mail("q1_cto", "Please order one pilot at $4,000."))))
     assert [o["start_week"] for o in orders(r, "q1")] == [week]
+
+
+@pytest.mark.parametrize("text, n", [("The board has met and the $4,000 is approved. Yes, please go ahead with the pilot.", 1), ("The board meets on Friday. Yes, please go ahead with the pilot at $4,000 then.", 0), ("The board has not met. Yes, please go ahead with the pilot at $4,000 after that.", 0)])
+def test_a_board_that_has_met(rig, go, text, n):
+    r = rig(kind=ByMail, llm=M([("pilot", "accept", "")]), data=quiet())
+    r.market.says = "Please go by my last mail."
+    go(play(r, (2, M_, mail("q1_cto", text))))
+    assert len(orders(r, "q1")) == n

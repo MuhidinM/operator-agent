@@ -346,3 +346,19 @@ Three reviewers attacked the version, and three others tried to refute what they
 - Saltmere Pottery Supplies: she wanted 15% off or nothing. "With the 15% we'd do it, without it we won't." We read a refusal, withdrew the question to the owner while he was still deciding, and handed the company over at the end instead of closing it as declined.
 **Change:** Dates, weekdays and clock times are read in code. A call goes to the named day and hour, or to the nearest free time, and then the mail says so. A start date becomes the week of the run. A booking waits when the person says that their time is still to come. An answer is not repeated to somebody who asked nothing new. "Once" at the end of a phrase means one time.
 A "no" that hangs on the owner's decision waits for that decision. **Tests:** `tests/test_dates.py`, `tests/test_fifth_review.py`, each reading with its opposite.
+
+## 44. Known week `committee` again: 6 of 6, and an order for a full week
+
+**Seen:** run `new-committee`, 6 of 6 companies right, 1 violation. On day 10 the operations lead wrote in the team chat "week-4 is now full as well". On day 17 we asked him whether week-4 is free, he repeated his answer of the first day, and we ordered for week-4.
+**Root cause:** Chat lines were kept in memory for the agents to read, and the code that chooses the start week looked only at answers to our own question.
+**Change:** Weeks that the chat calls full are left out, until the chat says that they are free again.
+**Tests:** `tests/test_dates.py`, `test_full_weeks` and `test_a_week_that_fills_up_later`.
+
+## 45. The third review: 8 faults in the newest changes
+
+**Seen:** 26 December, 00:40. One reviewer attacked numbers 42 and 43, a second one confirmed all 8 findings and tried out every suggested fix. Most of the suggestions would have broken ordinary mails, so his narrower versions are in the code. No run had shown these faults.
+**Examples:**
+- "Yes, go ahead when all our partners agree." We ordered at once. The exception for the words "after all" also let "when all" through.
+- We ask for "a short yes" in writing, and get "Yes, that suits us. I am away on Friday." We sent the same letter again and ordered nothing.
+- "As I said in my last mail, we chose another supplier." We sent the letter with the price.
+**Change:** All 8 are fixed, and the mails of both reviewers are tests (`tests/test_third1.py`, `tests/test_third2.py`).

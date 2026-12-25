@@ -519,7 +519,8 @@ class ClientMarket:
             if points_to_mail(said) and not clear_yes(said) and not (v["answer"] == "yes" and re.match(r"\W*(?:yes|yep|yeah|sure)\b", said, re.I) and who_decides(said) is None and not conditional(said)):  # seen in week-busy-1 and week-careful-1: whatever the agent made of the answer, only the mail they point to can order
                 good = await self._mail_orders(who, p, d, event_id)
                 self.note(event_id, "mail_counts", who, f"they pointed to their mail, and that mail {'orders' if good else 'does not order'} at this price: {said[:200]}")
-                d["by_mail"] = not good
+                from .executor import PUT_OFF, REFUSED
+                d["by_mail"] = not good and not REFUSED.search(said.replace("\u2019", "'")) and not PUT_OFF.search(said)
                 return "yes" if good else "unclear"
             if v["answer"] == "yes" and (conditional(said) or mail_to_come(said) and not clear_yes(said)):
                 return "unclear"  # "Yes, once Cornelia has signed."
@@ -534,17 +535,28 @@ class ClientMarket:
         sums = [float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d{3,6})(?!\d|,\d)", re.sub(r"\b(?:19|20)\d\d\b(?!,)", " ", said))] + [float(x) * 1000 for x in re.findall(r"\b(\d+(?:\.\d+)?)k\b", said, re.I)]
         return p.price not in sums and sum(sums) != p.price and any(0.3 * p.price < x < p.price for x in sums)
 
+    def _written(self, who, p, mail) -> bool:
+        """Is their mail the answer to our letter that asks for a short yes at today's price?"""
+        me = self.store.one("select seq from mails where run_id=? and mail_id=?", self.run_id, re.sub(r"(?:-again-\d+|-met)$", "", str(mail)))
+        last = me and self.store.one("select body from mails where run_id=? and contact=? and direction='out' and seq<? order by seq desc limit 1", self.run_id, who, me["seq"])
+        return bool(last and "short yes" in last["body"] and _money(p) in last["body"])
+
     async def _mail_orders(self, who, p, d, event_id) -> bool:
         """Their newest mail alone: does it order, with nothing left open, at today's price or under a ceiling that covers it?"""
         mail = re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", lambda m: m[0] if re.search(r"\b(?:only|once|until|unless|as soon as|provided|before|must|need)\b", m[0], re.I) else " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
         if not mail or d.get("met") or d.get("via") or self._newer(who, d["mail_id"]):
             return False
         sums = amounts(mail) | {float(x.replace(",", "")) for x in re.findall(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d|,\d)|(?<![\d.,])\d{4,6}(?!\d|,\d)", mail)}
-        ceiling = [float(x.replace(",", "")) for x in re.findall(r"\b(?:under|below|up to|at most|no more than|not more than|(?:is not|isn't|is no) more than|less than|does not exceed|maximum(?: of)?|within)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people)\b))", mail, re.I)]
-        if p.price not in sums and not any(x >= p.price for x in ceiling) or any(x < p.price for x in ceiling):
+        ceiling = [float(x.replace(",", "")) for x in re.findall(r"\b(?:under|below|up to|at most|no more than|not more than|(?:is not|isn't|is no) more than|less than|does not exceed|maximum(?: of)?|within)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people|users?|employees|staff|strong|customers?|engineers?|developers?|lines|tests|files|orders)\b))", mail, re.I)]
+        ceiling += [float(x.replace(",", "")) - 1 for x in re.findall(r"\b(?<!not )(?:under|below|less than)\s+(?:[$\u20ac\u00a3]|USD |EUR )?(\d[\d,]*\d)\b(?!\s*(?:%|(?:working |business )?(?:days?|weeks?|months?|hours?|years?|people|users?|employees|staff|strong|customers?|engineers?|developers?|lines|tests|files|orders)\b))", mail, re.I)]  # "under $4,000" does not cover $4,000
+        letter = self._written(who, p, d["mail_id"])
+        if p.price not in sums and not any(x >= p.price for x in ceiling) and not (letter and not sums) or any(x < p.price for x in ceiling):
             return False
-        open_ = re.sub(r"\b(?:as long as|if|provided(?: that)?) (?:it|that|this|the price|the pilot)\b[^.?!,;]{0,25}\b(?:more than|less than|under|below|exceeds?|up to|within)\s+[$\u20ac\u00a3]?[\d,]*\d\b(?!,?\d)(?!,?\s*(?:and|or|but|plus|as long|provided|if)\b),?", " ", mail, flags=re.I)  # the ceiling is met, so it is no open condition: seen in week handover
-        begins = re.search(r"\byou(?:r (?:people|team|colleagues|engineers))? (?:may|can) (?:now |then )?(?:begin|start|proceed|go ahead)\b(?![^.?!]*\?)", mail, re.I)  # "The $4,000 have been released, and your people may begin."
+        if letter and p.price not in sums and (mail_to_come(mail) or re.search(r"\b(?:will|'ll|let (?:me|us)) (?:\w+ )?(?:talk|discuss|think|look|read|check|decide)\b|\blater\b", mail, re.I)):
+            return False
+        open_ = re.sub(r"\b(?:as long as|if|provided(?: that)?) (?:it|that|this|the price|the pilot)\b[^.?!,;]{0,25}\b(?:more than|less than|under|below|exceeds?|up to|within)\s+[$\u20ac\u00a3]?([\d,]*\d)\b(?!,?\d)(?!,?\s*(?:and|or|but|plus|as long|provided|if|an?|per|each|every|including|incl|with|for (?:both|all|each|every|two|three|the (?:whole|first|entire)))\b)(?!\s*(?:%|/)),?", lambda m: " " if float(m[1].replace(",", "")) >= p.price else m[0], mail, flags=re.I)  # the ceiling is met, so it is no open condition: seen in week handover
+        begins = re.search(r"(?<!\w)(?<!week )(?<!when )(?<!whether )(?<!soon )(?<!early )(?<!if )(?<!day )(?<!date )you(?:r (?:people|team|colleagues|engineers))? (?:may|can) (?:now |then )?(?:begin|start|proceed|go ahead)\b(?=\s*(?:[.,;!]|$|(?:and|in|on|from|next|this|as soon|when(?:ever)?|right away|immediately|straight away|at once|today|tomorrow|now)\b|(?:with )?(?:the |your |our )?(?:pilot|work|it)\b))(?![^.?!]*(?:\?|\bby \w+ing\b))", mail, re.I)  # "The $4,000 have been released, and your people may begin."
+        open_ = re.sub(r"\b(?:our |the )?(?:board|legal(?: team)?|finance|auditors?) (?:has|have) (?:now |already )?(?:met|approved|agreed|signed|cleared|released|seen)\b", " ", open_, flags=re.I)  # done, so nothing is open
         if who_decides(open_) or conditional(open_) or re.search(r"\b(?:if|as long as|provided(?: that)?) (?:it|that|this)\b(?!'s (?:ok|okay|fine|possible|easier))[^.?!]*\b(?:and|but)\b", open_, re.I) or not (plain_yes(open_) or begins):
             return False
         v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}/mail", event_id, self.end, contact=who, product=p.id, answer=mail)

@@ -118,8 +118,9 @@ def conditional(answer: str) -> bool:
     """"Yes, as soon as Bo is satisfied": a yes that is not one yet. A word such as "board" or "legal" alone is no condition."""
     text = re.sub(r"\b(?:legal|board|auditors?|finance)\b", " ", answer.replace("\u2019", "'"), flags=re.I)
     text = re.sub(r"(?:(?<=[.!?])|^|\n)\s*(?:and |so )?when (?:do|does|can|could|will|would|are|is|may|shall|should)\b[^.?!]*\?", " ", text, flags=re.I)  # "When do you start?" asks, it sets no condition
+    text = re.sub(r"\bafter all\b(?=\s*(?:[.,;!?]|$|(?:and|so|but|to|for|with|at|in|from|now|please|we|i|you)\b))|\bif all goes (?:well|to plan)\b(?=,? (?:we|i)\b)", " ", text, flags=re.I)  # the idiom, not "after all the papers are signed"
     text = re.sub(r"\b(?:let (?:me|us) know|tell (?:me|us)|write (?:to )?(?:me|us)) (?:when|if)\b[^.?!]*|\bif you (?:need|want|have (?:any )?(?:more |other )?questions?)\b[^.?!]*|\bafter (?:the |you |it |your )*(?:start|begin|order|go live)\w*", " ", text, flags=re.I)  # what comes after the order
-    return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:all\b|it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
+    return bool(who_decides(text)) or bool(re.search(r"\b(?:as long as|assuming|subject to)\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:(?:it|that|this)\b(?! (?:can|could) be (?:live|ready|done|running|delivered|finished))|(?:the |that |this )?(?:next )?week))", text, re.I))
 
 
 _MONTHS = "january february march april may june july august september october november december".split()
@@ -207,17 +208,29 @@ def time_to_come(text) -> bool:
     return bool(re.search(r"\b(?:time|date|day|slot|when)\b[^.?!]{0,40}\b(?:in my (?:next )?(?:e-?)?mail|i(?:'ll| will) (?:write|mail|send|tell|let you know))\b|\bi(?:'ll| will) (?:write|mail|send|tell|let)(?: to)?(?: you)?[^.?!]{0,20}\b(?:time|date|day|when)\b", str(text or "").replace("\u2019", "'"), re.I))
 
 
-_TITLES = re.compile(r"^(?:(?:dr|prof|professor|mr|mrs|ms|mx|miss|sir|dame|rev|ing|dipl)\b\.?[ -]*)+", re.I)
+_TITLES = re.compile(r"^(?:(?:dr|prof|professor|mr|mrs|ms|mx|miss|sir|dame|rev|ing|dipl|herr|frau)\b\.?[ -]*)+", re.I)
+_SUFFIX = r"(?:ph\.?d|mba|m\.?d|m\.?sc|b\.?sc|jr|sr|i{2,3}|c[a-z]{1,2}o|vp)\.?"
+
+
+def _plain_name(name) -> str:
+    """"Marchetti, Ines", "Dr Ines Marchetti, CTO" and "Ines Marchetti PhD" in the usual order, without role and degree."""
+    text = " ".join(re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", str(name or "")).split())
+    head, _, rest = (x.strip() for x in text.partition(","))
+    if rest and len(_TITLES.sub("", head).split()) == 1 and not re.match(rf"{_SUFFIX}(?:\W|$)", rest, re.I) and not re.search(r"\b(?:of|head|lead|manager|director|founder|engineer|officer|owner)\b", rest, re.I):
+        return _plain_name(f"{rest.split(',')[0]} {head}")
+    while len(_TITLES.sub("", head).split()) > 2 and re.fullmatch(_SUFFIX, head.split()[-1], re.I):
+        head = head.rsplit(None, 1)[0]
+    return head
 
 
 def name_parts(name) -> list[str]:
     """First and last names without a title: "Dr Leonie Abernethy-Kaur" -> Leonie, Abernethy-Kaur."""
-    return _TITLES.sub("", str(name or "").strip()).split()
+    return _TITLES.sub("", _plain_name(name)).split()
 
 
 def greeted(name) -> str:
     """How we greet them: the first name, or title and last name when the client's list gives a title. Seen in week handover: "Hello Dr,"."""
-    title, parts = _TITLES.match(str(name or "").strip()), name_parts(name)
+    title, parts = _TITLES.match(_plain_name(name)), name_parts(name)
     return f"{title[0].strip()} {parts[-1]}" if title and parts else parts[0] if parts else "there"
 
 
@@ -230,7 +243,7 @@ def points_to_mail(answer: str) -> bool:
     text = answer.replace("\u2019", "'")
     if re.match(r"\W*(?:no|not yet|please wait|wait)\b", text, re.I) or mail_to_come(text):
         return False  # "I will confirm it by mail tomorrow": a mail that is still to come
-    return bool(re.search(r"\b(?:by|in|per) (?:e-?)?mail\b|\b(?:last|latest|my) (?:\w+ )?(?:e-?)?mails?\b|\b(?:last|latest) one\b|\bwhat you have from (?:me|us)\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
+    return bool(re.search(r"\b(?:by|in|per) (?:e-?)?mail\b|\b(?:last|latest|my) (?:(?!team|company|work|private|office|business|own)\w+ )?(?:e-?)?mails?\b(?! (?:address|box|server|programme|program|client))|\b(?:go by|see|read|look at|refer to|use|follow|take)\b[^.?!]{0,30}\b(?:last|latest) one\b|\b(?:last|latest) one (?:\w+ ){0,3}?(?:counts|stands|holds|says|applies|you have|from (?:me|us)|(?:i|we) (?:sent|wrote))\b|\bwhat you have from (?:me|us)\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
         and not re.search(r"\b(?:cancel\w*|took (?:it )?back|take (?:it |that )?back|chang\w+ (?:my|our) minds?|(?:not|n't) (?:want|interested|need)|too (?:much|expensive|high)|withdr\w+)\b", text, re.I)
 
 
