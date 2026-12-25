@@ -558,10 +558,12 @@ class ClientMarket:
         first = self.store.one("select body from runs where run_id=?", self.run_id)["body"]
         return int((when(self._now()) - when(json.loads(first).get("virtual_now"))) // 86400)
 
+    def _month_after(self) -> str:
+        return "January February March April May June July August September October November December".split()[datetime.fromtimestamp(when(self._now()), timezone.utc).month % 12]
+
     def _next_month(self, text) -> tuple[int | None, str]:
         """"the second week of next month", "week-2 of February" in January, "starting next month": the week, and the words that say so to people. (None, "") when they mean this month."""
-        name = datetime.fromtimestamp(when(self._now()), timezone.utc).month % 12
-        month = rf"(?:(?:the )?(?:next|coming|following) month|(?:of|in) (?-i:{'January February March April May June July August September October November December'.split()[name]}))"
+        month = rf"(?:(?:the )?(?:next|coming|following) month|(?:of|in) (?-i:{self._month_after()}))"
         t = re.sub(r"\b(first|second|third|fourth) week\b", lambda m: f"week-{'first second third fourth'.split().index(m[1].lower()) + 1}", str(text or ""), flags=re.I)
         for x in brief.sentences(t):
             if m := re.search(rf"\bweek[\s-]?([1-4])\b[^.?!\n]{{0,12}}\b{month}\b|\b{month}\b[^.?!\n]{{0,15}}\bweek[\s-]?([1-4])\b", x, re.I):
@@ -582,7 +584,9 @@ class ClientMarket:
         if ops:
             a = await self._ask(ops, f"Can we start a new pilot in week-{week}{of}? If not, which week is free?", event_id)
             before = next((m["text"].partition("Answer:")[2] for m in self.store.recall(self.run_id, "business", "team") if m["key"] == ops), "")
-            week = free_week(a or before, week, now)  # no answer now: what they told us on the first day
+            if later and any(re.search(rf"\b(?:next|coming|following) month\b|\b{self._month_after()}\b", x) and not _TAKEN.search(x) for x in re.split(r"[.;,!\n]|\bbut\b", a or "")):
+                return f"week-{later}"  # "Week-2 is full. From week-3 on we have room, and also in February."
+            week = free_week(a or ("" if later else before), week, now)  # no answer now: what they told us on the first day
         return f"week-{week}"
 
 

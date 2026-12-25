@@ -56,3 +56,31 @@ def test_a_yes_with_something_open_is_asked_again(rig, go, yes):
     r = rig(kind=Companies, llm=M(), data=quiet(q2_founder={"price": True, "says_yes": yes}))
     go(play(r, (2, M_, mail("q2_founder", "Could you do it for 20% less?")), (4, "approval.decided", {"approval_id": "ap_1", "approved": False, "note": "No."})))
     assert orders(r, "q2") == [] or any("someone else have to agree" in m["text"] for m in r.market.talk)
+
+
+# ------- replay calm-signoff (week signoff, unseen, 25 December): one company lost, two small faults
+def test_she_is_ready_to_order(rig, go):
+    d = quiet(q1_cto={"price": True, "says_yes": "Yes, go ahead at that price."}, q1_em={"says_no": "That is not for me to say. Ines Marchetti places the orders, please ask her."})
+    r = rig(kind=Companies, llm=M([("no objections", "accept", "")]), data=d)
+    go(play(r, (2, M_, mail("q1_em", "I have finished my security check and have no objections, my notes are with Ines. She told me this morning that she is ready to order the pilot from week-3 on. I can't sign anything myself."))))
+    assert len(orders(r, "q1")) == 1, r.market.talk[-3:]
+
+
+def test_february_has_room(rig, go):
+    d = quiet(q1_cto={"price": True, "says_yes": "Yes, go ahead at that price."})
+    next(t for t in d["team"] if "ops" in t["id"])["says"] = "Week-1 and week-2 are full. From week-3 on we have room, and also in February."
+    r = rig(kind=Companies, llm=M([("order the pilot", "accept", "")]), data=d)
+    go(play(r, (17, M_, mail("q1_cto", "I'd like to order the pilot. Please book it for week 2 of next month."))))
+    assert [o["start_week"] for o in orders(r, "q1")] == ["week-2"]
+    assert any("week-2 of next month" in m["text"] for m in r.market.sent if m["to"] == "q1_cto")
+
+
+@pytest.mark.parametrize("text, least", [("Could we have a call next week? Any time you have open is fine.", 15), ("Could we have a call?", 10)])
+def test_no_call_in_the_past(rig, go, text, least):
+    r = rig(kind=Companies, llm=M([("have a call", "meeting", "Gladly.")]), data=quiet())
+    async def f():
+        await r.open(); await event(r, 1, "tick", {"day": 1}, at(1))
+        await event(r, 2, M_, mail("q1_cto", text), "2027-01-12T15:00:00+00:00")
+    go(f())
+    day = [int(b["slot"].split("-d")[1].split("-")[0]) for b in r.market.bookings.values()]
+    assert len(day) == 1 and day[0] >= least, day

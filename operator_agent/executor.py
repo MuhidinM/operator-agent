@@ -92,7 +92,7 @@ ORDERS = re.compile(r"\b(?:ready|please|want|would like|we'd like|let us|let's)\
 TAKES_OVER = re.compile(r"\bleave (?:\w+ ){1,4}(?:to|with) me\b|\bi(?: am|'m| will|'ll) (?:\w+ ){0,2}(?:talk|speak|deal|call|handl|negotiat)\w*[^.?!]{0,40}\b(?:myself|them|him|her)\b|\b(?:not|n't|never|stop) (?:to )?(?:sell|order|writ|deal|contact|mail|e-?mail)\w*|\bhold off\b|\bwait (?:for|until|with)\b", re.I)
 ABOUT_BOOKING = re.compile(r"\b(?:book|schedul|arrang|set(?:ting)? up|available|availab|when|time|join|attend|want|wish|like|ask|request)\w*\b[^.?!]{0,60}\b(?:call|meeting|overview|slot)\b(?! (?:them|him|her|it)\b)|\b(?:call|meeting|overview|slot)\b[^.?!]{0,40}\b(?:book|schedul|arrang|when|time|available|calendar)\w*|\bcalendar\b", re.I)  # not "How many API calls per minute?"
 OWN_ORDER = re.compile(r"\bplease (?:\w+ )?(?:order|go ahead|proceed|place|start|book the pilot)\b|\b(?:i|we)(?:'d| would)? (?:\w+ ){0,3}(?:order|go ahead|buy)\b|^\W*(?:yes,? )?(?:go ahead|let us (?:start|order)|let's (?:start|order))\b", re.I)
-NOT_MINE = re.compile(r"\b(?:not|n't) (?:\w+ ){0,2}(?:mine|my (?:decision|call|order|place|job))\b|\b(?:some(?:one|body) else|my (?:boss|colleague|manager)) (?:has to|must|will|orders|decides|signs)\b|\bi (?:do not|don't|cannot|can't) (?:order|sign|buy|approve|decide)\b", re.I)
+NOT_MINE = re.compile(r"\b(?:not|n't) (?:up to me|for me to (?:say|decide|order|sign|approve))\b|\b(?:places|gives|signs|makes) the (?:orders?|decisions?)\b|\bplease ask (?:her|him|them)\b|\b(?:not|n't) (?:\w+ ){0,2}(?:mine|my (?:decision|call|order|place|job))\b|\b(?:some(?:one|body) else|my (?:boss|colleague|manager)) (?:has to|must|will|orders|decides|signs)\b|\bi (?:do not|don't|cannot|can't) (?:order|sign|buy|approve|decide)\b", re.I)
 WRITER_OPEN = re.compile(r"\b(?:still (?:open|pending|have|need|reviewing|checking|waiting|missing)|not (?:yet |quite )?(?:finished|done|complete|closed)|unfinished|outstanding|pending|(?:have|has) (?:yet )?to (?:finish|complete|check|review|look)|need to (?:finish|complete|check|review))\b|\b(?:review|check|audit)\b[^.?!]{0,20}\bis (?:still )?open\b", re.I)
 NOT_YET = re.compile(r"\b(?:not|before|until|if|unless|once|after|maybe|later)\b|n't\b", re.I)
 TALK = re.compile(r"\b(call|meet(?! (?:that|this|your|it|the|these|those)\b)|meeting|demo|talk|chat|speak|discuss|calendar|slot|zoom|phone|(?:give me|give us) a ring)\b", re.I)
@@ -180,7 +180,7 @@ class Operator(ClientMarket):
             if when(virtual_now) >= when(old):
                 s.x("update runs set virtual_now=? where run_id=?", str(virtual_now), r)
                 if self.world.on:
-                    self.world.today = self._day()
+                    self.world.today, self.world.clock = self._day(), int(when(virtual_now) % 86400 // 3600) * 100
             if s.one("select stopped from runs where run_id=?", r)["stopped"]:
                 return
             if kind == "mail.received":
@@ -649,7 +649,7 @@ class Operator(ClientMarket):
     def _not_before(self, body) -> int:
         """The day after which a call may lie: today, or the end of this week when they ask for next week."""
         text, day = new_part(body), self._day()
-        return (day // 7 + 1) * 7 if re.search(r"\bnext week\b", text, re.I) and not re.search(r"\bthis week\b|\btoday\b|\btomorrow\b|\bany ?time\b", text, re.I) else day
+        return (day // 7 + 1) * 7 if re.search(r"\bnext week\b", text, re.I) and not re.search(r"\bthis week\b|\btoday\b|\btomorrow\b|\bor any ?time\b", text, re.I) else day
 
     @staticmethod
     def _is_settled(body) -> bool:
@@ -1311,7 +1311,8 @@ class Operator(ClientMarket):
                     d["doubt"] = "open"  # put off, not refused
                 words_ = str(d.get("said") or "")
                 if said != "yes" and not d.get("met") and not d.get("via") and NOT_MINE.search(words_.replace("\u2019", "'")):  # the writer does not order. Did the mail name the one who does?
-                    named = [m for m, rx in self._mates(who) if re.search(rx, str(d.get("client_mail") or ""))]
+                    mates = self._mates(who)  # seen in calm-signoff: "She is ready to order", and then "That is not for me to say. Marguerite Oldacre places the orders"
+                    named = [m for m, rx in mates if re.search(rx, words_)] or [m for m, rx in mates if re.search(rx, str(d.get("client_mail") or ""))]
                     if len(named) == 1 and not s.contact(r, who)["stopped"]:
                         self._to_colleague(who, named[0], d, ev, False)
                         return await self._mail("reply", who, f"noted/{d['mail_id']}", self._thanks(who, p, d), ev, "Your pilot")
