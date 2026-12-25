@@ -235,3 +235,16 @@ def test_a_yes_with_a_condition_is_no_yes():
 def test_a_yes_that_only_names_another_week_is_a_yes():
     from operator_agent.mailtext import conditional
     assert not conditional("Yes, go ahead at that price. If week-3 is full, the next free week after it is fine.")
+
+
+def test_who_asks_for_a_call_does_not_ask_us_to_stop(rig, go):
+    r = rig(kind=Companies, llm=reads(rather=("stop", "Understood. We will stop contacting you.")))
+    run(go, r, ("mail.received", mail("q1_cto", "Back from leave. Yours looks useful, but I would rather hear about it than read about it. Can we have a short call this week or early next?"), day(0)))
+    assert len(r.market.bookings) == 1 and "is booked" in texts(r, "q1_cto")[-1] and not r.front.store.contact("r1", "q1_cto")["stopped"]
+
+
+def test_leave_is_no_opening(rig, go):
+    r = rig(kind=Companies, llm=reads())
+    r.market._asked = lambda who, q: {"persona_id": who, "reply": "I am on leave until the third week. Can it wait until I am back at my desk?"}
+    run(go, r, ("tick", {}, day(0)))
+    assert r.market.sent and not any("leave" in m["text"] or "You told us" in m["text"] for m in r.market.sent)

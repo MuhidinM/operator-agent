@@ -710,7 +710,9 @@ class Operator(ClientMarket):
         if not p:
             return True
         said = self._their_words(who) if self.world.on else None
-        slots = {"opening": f'You told us: "{said}"'} if said else await self._slots(w, who, p, {"opening": "what you noticed about this company in the facts, and nothing else"}, "a first mail")
+        heard = next((m["text"].partition("They said: ")[2] for m in s.recall(r, "person", who) if m["key"] == "in their words"), "") if self.world.on else ""
+        fixed = heard and not said and not PROBLEM.search(heard) and next((x for x in p.fixed_slots.get("opening", [])), None)  # "I am on leave until the third week" is nothing to open a mail with
+        slots = {"opening": f'You told us: "{said}"'} if said else {"opening": fixed} if fixed else await self._slots(w, who, p, {"opening": "what you noticed about this company in the facts, and nothing else"}, "a first mail")
         return await self._mail("first_mail", who, "first", self._fill("first", who, p, **slots), ev, self._fill("subject", who, p))
 
     def _their_words(self, who) -> str | None:
@@ -893,6 +895,9 @@ class Operator(ClientMarket):
             self.note(ev, "safe_reply", who, "used the approved text; the agent's wording was not allowed twice")
         if v["intent"] == "stop" and not maybe_stop and all(only_a_no(m["body"]) for m in unread or [me]):  # seen in final-3 and no-checker-1: "No thanks." read as a wish never to hear from us
             v["intent"] = "not_interested"
+        words_ = new_part(me["body"]).replace("\u2019", "'")
+        if self.world.on and v["intent"] == "stop" and not maybe_stop and CALL.search(words_) and not re.search(r"\b(?:not|never|stop|no|remove|unsubscribe)\b|n't\b", words_, re.I):  # seen in week-mixed-5: "I would rather hear about it than read about it. Can we have a short call?"
+            v["intent"], v["reply"], v["claims"] = "meeting", "", []
         body, intent = str(v["reply"] or "").strip(), v["intent"]
         wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (CALL.search(new_part(me["body"])) or intent == "meeting" and TALK.search(me["body"])))
         if d.get("late") and intent not in ("question", "stop") and not maybe_stop and self._decided_later(who, mail):
