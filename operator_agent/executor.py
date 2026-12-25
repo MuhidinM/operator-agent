@@ -76,7 +76,7 @@ def _slot(r) -> str:
 
 def not_mine(text) -> bool:
     """Somebody else orders: "I can't order, only Emeric can." Not "I can't sign without Cornelia", who still orders once she agrees."""
-    text = str(text or "").replace("\u2019", "'")
+    text = (lambda t: t if re.search(r"\bplease ask\b", t, re.I) else re.sub(r"\b(?:(?i:some(?:one|body) else|my (?:boss|colleague|manager))|[A-Z]\w+) (?:\w+ )?(?:has to|must|needs to) (?:(?:also )?agree|also (?:sign|approve)|(?:sign|approve)(?= (?:it |this )?(?:too|also|as well)))\b[^.?!]*", " ", t))(str(text or "").replace("\u2019", "'"))  # one more signature is a condition, not another buyer
     return bool(NOT_MINE.search(text)) and not re.search(r"\b(?:without|until|before|unless|alone|first|yet|once|as soon as)\b", text, re.I)
 
 
@@ -99,9 +99,10 @@ NUMBERS = {w: n for n, w in enumerate("one two three four five six seven eight n
 IF_NO = re.compile(r"\bif (?:the answer is |it is |it'?s |that is |that'?s )?(?:a )?(?:no|not)\b(?![^.?!\n]*\b(?:go ahead|order|start|proceed|take it|buy it)\b)[^.?!\n]*\b(?:(?:leave|drop|skip|forget) (?:it|this|that)|leave things|pass on|not buy|look elsewhere|go elsewhere)\b", re.I)
 ORDERS = re.compile(r"\b(?:ready|please|want|would like|we'd like|let us|let's)\b[^.?!\n]{0,40}(?<!\bin )\border\b", re.I)
 TAKES_OVER = re.compile(r"\bleave (?:\w+ ){1,4}(?:to|with) me\b|\bi(?: am|'m| will|'ll) (?:\w+ ){0,2}(?:talk|speak|deal|call|handl|negotiat)\w*[^.?!]{0,40}\b(?:myself|them|him|her)\b|\b(?:not|n't|never|stop) (?:to )?(?:sell|order|writ|deal|contact|mail|e-?mail)\w*|\bhold off\b|\bwait (?:for|until|with)\b", re.I)
-ABOUT_BOOKING = re.compile(r"\b(?:book|schedul|arrang|set(?:ting)? up|available|availab|when|time|join|attend|want|wish|like|ask|request)\w*\b[^.?!]{0,60}\b(?:call|meeting|overview|slot)\b(?! (?:them|him|her|it)\b)|\b(?:call|meeting|overview|slot)\b[^.?!]{0,40}\b(?:book|schedul|arrang|when|time|available|calendar)\w*|\bcalendar\b", re.I)  # not "How many API calls per minute?"
-OWN_ORDER = re.compile(r"\bplease (?:\w+ )?(?:order|go ahead|proceed|place|start|book the pilot)\b|\b(?:i|we)(?:'d| would)? (?:\w+ ){0,3}(?:order|go ahead|buy)\b|^\W*(?:yes,? )?(?:go ahead|let us (?:start|order)|let's (?:start|order))\b", re.I)
-NOT_MINE = re.compile(r"\b(?:not|n't) (?:up to me|for me to (?:say|decide|order|sign|approve))\b|\b(?:places|gives|signs|makes) the (?:orders?|decisions?)\b|\bplease ask (?:her|him|them)\b|\b(?:not|n't) (?:\w+ ){0,2}(?:mine|my (?:decision|call|order|place|job))\b|\b(?:some(?:one|body) else|my (?:boss|colleague|manager)) (?:has to|must|will|orders|decides|signs)\b|\bi (?:do not|don't|cannot|can't) (?:order|sign|buy|approve|decide)\b", re.I)
+ONLY_PRICE = re.compile(r"\b(?:not|n't|never|stop) (?:to )?(?:sell|order|writ\w*|deal|offer) (?:(?!to\b)\w+ ){0,3}?(?:below|under|at an? (?:discount|lower)|at less|for less|cheaper|an? lower price|with an? discount|in discounts)\b|\bhold off on (?:\w+ )?discounts?\b", re.I)  # the reason for a no, not "leave them to me"
+ABOUT_BOOKING = re.compile(r"\b(?:book|schedul|arrang|set(?:ting)? up|available|availab|when|time|join|attend|want|wish|like|ask|request)\w*\b[^.?!]{0,60}\b(?:call|meeting|overview|slot)\b(?! (?:them|him|her|it)\b)|\b(?:call|meeting|overview|slot)\b[^.?!]{0,40}\b(?:book|schedul|arrang|when|time|available|calendar)\w*|\bcalendar\b|\b(?:can|could|may|shall) (?:we|i|you) (?:have|do|grab|get|hold|fit in)\b[^.?!]{0,30}\b(?:call|meeting|overview)\b(?![^.?!]*\b(?:customer|reference)\b)|\bis an? (?:\w+ )?(?:call|meeting) [^.?!]{0,30}\bpossible\b", re.I)  # not "How many API calls per minute?"
+OWN_ORDER = re.compile(r"\bi (?:hereby )?(?:approve|accept) (?:the )?(?:\$|price\b|pilot\b|order\b|purchase\b)|\bplease (?:\w+ )?(?:order|go ahead|proceed|place|start|book the pilot)\b|\b(?:i|we)(?:'d| would)? (?:\w+ ){0,3}(?:order|go ahead|buy)\b|^\W*(?:yes,? )?(?:go ahead|let us (?:start|order)|let's (?:start|order))\b", re.I)
+NOT_MINE = re.compile(r"\b(?:not|n't) (?:up to me|for me to (?:say|decide|order|sign|approve))\b|\b(?:places|gives|signs|makes) the (?:orders?|decisions?)\b|\bplease ask (?:her|him|them)\b|\b(?:not|n't) (?:\w+ ){0,2}(?:mine|my (?:decision|call|order|place|job))\b|\b(?:some(?:one|body) else|my (?:boss|colleague|manager)) (?:has to|must|will|orders|decides|signs)\b|\bi (?:do not|don't|cannot|can't) (?:order|sign|buy|approve|decide)\b|\b(?:does|handles|makes) (?:all )?(?:the |our )?(?:ordering|buying|purchasing)\b|\b(?-i:[A-Z])\w+ (?:signs|orders|buys) (?:for (?:that|this|it|us|what)|that|here)\b|\b(?:that|this|it) needs (?-i:[A-Z])\w+\b(?!')", re.I)
 WRITER_OPEN = re.compile(r"\b(?:still (?:open|pending|have|need|reviewing|checking|waiting|missing)|not (?:yet |quite )?(?:finished|done|complete|closed)|unfinished|outstanding|pending|(?:have|has) (?:yet )?to (?:finish|complete|check|review|look)|need to (?:finish|complete|check|review))\b|\b(?:review|check|audit)\b[^.?!]{0,20}\bis (?:still )?open\b", re.I)
 NOT_YET = re.compile(r"\b(?:not|before|until|if|unless|once|after|maybe|later)\b|n't\b", re.I)
 TALK = re.compile(r"\b(call|meet(?! (?:that|this|your|it|the|these|those)\b)|meeting|demo|talk|chat|speak|discuss|calendar|slot|zoom|phone|(?:give me|give us) a ring)\b", re.I)
@@ -296,10 +297,10 @@ class Operator(ClientMarket):
         ways += [rf"(?:our|the) {re.escape(t)}" for c in rows if (t := str(json.loads(c["body"] or "{}").get("title") or "").strip())]
         if not ways:
             return body
-        them, out = rf"(?:{'|'.join(ways)})", r"(?:has |have |had )?(?:already |just |recently )?(?:opted out|unsubscribed|does not want (?:any |your |more )*(?:e-?)?mails?)(?: (?:of|from)(?: (?!(?:for|us|we|our|all|on|as|behalf|company|everyone)\b)[\w-]+){1,4})?"
+        them, out = rf"(?:{'|'.join(ways)})", r"(?:has |have |had )?(?:already |just |recently )?(?:opted out|unsubscribed|(?:told you (?:that )?(?:she|he|they) )?(?:wants|wanted|chose|decided) to (?:opt out|unsubscribe)|does not want (?:any |your |more )*(?:e-?)?mails?)(?: (?:last|this) (?:week|month)| yesterday| earlier| on \w+day)?(?: (?:of|from)(?: (?!(?:for|us|we|our|all|on|as|behalf|company|everyone)\b)[\w-]+){1,4})?"
         end = r"(?=\s*(?:[.,;:!?\n\u2013\u2014)-]|$|(?:but|so|and)\b))"
         rest = re.sub(rf"\b(?:please )?(?:do not|don't|no need to) (?:contact|e-?mail|mail|write to|copy|cc|include) {them}\b{end}", " ", text, flags=re.I)
-        rest = re.sub(rf"\b(?:(?:because|since|as|and|but|so|my colleague|only),? )*{them},? {out}{end}", " ", rest, flags=re.I)
+        rest = re.sub(rf"\b(?:(?:because|since|as|and|but|so|my colleague|only|i know(?: that)?),? )*{them},? {out}{end}", " ", rest, flags=re.I)
         rest = re.sub(rf"\bonly {them} did\b{end}|\bi (?:did not|didn't|have not|haven't) (?:opt(?:ed)? out|unsubscribed?)\b{end}", " ", rest, flags=re.I)
         if rest == text:
             return body
@@ -307,7 +308,9 @@ class Operator(ClientMarket):
         plain = " ".join(x for x in re.split(r"(?<=[.?!])\s+|\n+", rest) if not x.rstrip().endswith("?"))
         if re.search(r"\b(?:so (?:do|am|have|should|would|does) \w+|(?:me|us) too|same (?:here|for|goes|list|applies)|as (?:do|am|have) (?:i|we)|neither|both|likewise|do(?:es)? (?:that|the same)|as well|mine|this address|every(?:one|body)|all of us|rest of|on behalf)\b", plain, re.I):
             return body  # "Ines opted out. Please do that for this address as well."
-        return rest if asks(rest) or re.search(r"\?|\b(?:please|reply|answer|write to me|would like|want|need|send me|tell me|looks?|ready)\b", rest, re.I) else body
+        if re.search(r"\b(?:for the same|the same please|for our (?:whole |entire )?(?:company|team)|(?:our|the) (?:whole|entire) (?:company|team)|(?:our company|us|me) (?:off|from)|off your lists?|respect that)\b", plain, re.I):
+            return body  # "Ines opted out. Please take our company off your list."
+        return rest if asks(rest) or re.search(r"\?|\b(?:please|reply|answer|write to me|would like|want|need|send me|tell me|looks?|ready|interested)\b", rest, re.I) else body
 
     def _stop_contact(self, who, event_id, why):
         s, r = self.store, self.run_id
@@ -658,7 +661,7 @@ class Operator(ClientMarket):
     def _not_before(self, body) -> int:
         """The day after which a call may lie: today, or the end of this week when they ask for next week."""
         text, day = new_part(body), self._day()
-        return (day // 7 + 1) * 7 if re.search(r"\bnext week\b", text, re.I) and not re.search(r"\bthis week\b|\btoday\b|\btomorrow\b|\bor any ?time\b", text, re.I) else day
+        return (day // 7 + 1) * 7 if re.search(r"\bnext week\b", text, re.I) and not re.search(r"\bthis week (?:or|and)\b|\b(?:or|even|either|and) (?:\w+ )?(?:this week|today|tomorrow|any ?time)\b", text, re.I) else day
 
     @staticmethod
     def _is_settled(body) -> bool:
@@ -674,7 +677,7 @@ class Operator(ClientMarket):
         for m in s.q("select m.subject,m.text from memory m join contacts x on x.run_id=m.run_id and x.contact=m.subject where m.run_id=? and m.scope='system' and m.key='order waits' and m.replaced_by is null and x.lead=? and x.contact<>? and x.stopped=0",
                      r, c["lead"], who) if c["lead"] and names else []:
             d = json.loads(m["text"])
-            if any(re.search(rf"\b{re.escape(n)}\b", str(d["text"])) for n in names) and not self._ordered(m["subject"]) and not self._unmet(m["subject"]):
+            if any(re.search(rf"\b{re.escape(n)}\b", f"{d['text']} {d.get('said') or ''}") for n in names) and not self._ordered(m["subject"]) and not self._unmet(m["subject"]):
                 s.add_work(r, f"order/{m['subject']}/{mail}/met", "order", m["subject"], event_id, {"mail_id": f"{mail}-met", "client_mail": d["text"], "ask_first": True, "again": True, "met": [*names, *(d.get("met") or [])]}, 3)
                 s.x("update memory set text=? where run_id=? and scope='system' and subject=? and key='order waits' and replaced_by is null", json.dumps(d | {"met": [*names, *(d.get("met") or [])]}), r, m["subject"])
                 found = True
@@ -960,7 +963,8 @@ class Operator(ClientMarket):
                 raise ValueError(f"claims may only hold ids from the product entry, which are {sorted(known)}, not {bad}")
             if v["intent"] in SILENT:
                 return
-            if self.world.on and new_part(me["body"]).count("?") > 1 and any(re.fullmatch(r"\W*(?:\d+\W+)?(?:yes|no)\W*", x, re.I) for x in re.split(r"(?<=[.!?])\s+|\n+", str(v["reply"] or "")) if x.strip()):  # seen in calm-committee: four questions, and "Yes. Yes. Yes. Yes."
+            bare = [bool(re.fullmatch(r"\W*(?:\d+\W+)?(?:yes|no)\W*", x, re.I)) for x in re.split(r"(?<=[.!?])\s+|\n+", str(v["reply"] or "")) if re.search(r"[A-Za-z]", x)]
+            if self.world.on and (any(a and b for a, b in zip(bare, bare[1:])) or bare and bare[-1] and new_part(me["body"]).count("?") > 1):  # not "Yes. We hold a SOC 2 Type I report."  # seen in calm-committee: four questions, and "Yes. Yes. Yes. Yes."
                 raise ValueError("they ask several things, so a bare 'Yes.' or 'No.' does not say what it answers. Write one full sentence for each question that names the thing itself, in the words of the claims")
             text = str(v["reply"] or "")
             if not text.strip():
@@ -982,7 +986,7 @@ class Operator(ClientMarket):
             if (n := wanted_price(text, p.price)) and re.search(rf"(?<!\d){n:g}(?!\d)", new_part(me["body"]).replace(",", "")):
                 raise ValueError(wrong([f"{n:g} is the number they named"]))
         heard = [re.split(r"\b(?:They said|Answer): ", m["text"], maxsplit=1)[-1] for m in s.recall(r, "person", who) if m["source"] != "public profile"]
-        inside = re.compile("|".join([r"\b(?:i|me|my|you|your)\b", r"^\W*(?:only|hand|please|do not|don't|never|always|tell|ask|send)\b", *(rf"\b{re.escape(n)}\b" for t in self.world.team.values() for n in str(t["name"] or "").split() if len(n) > 1)]), re.I) if self.world.on else None
+        inside = re.compile("|".join([r"\b(?:i|me|my|you|your)\b", r"^\W*(?:only|hand|please|do not|don't|never|always|tell|ask|send)\b", r"\b(?:slipped|fail(?:ed|ure)|incident|broke|overbooked|delayed|short[- ]?staffed|sick)\b", *(rf"\b{re.escape(n)}\b" for n in self._companies()), *(rf"\b{re.escape(n)}\b" for t in self.world.team.values() for n in str(t["name"] or "").split() if len(n) > 1)]), re.I) if self.world.on else None
         heard += [x for m in s.recall(r, "business", "team") for x in brief.sentences(m["text"].partition("Answer: ")[2]) if inside and inside.search(x)]  # "The earliest free start is week-3" may be given on word for word
         their = "\n---\n".join(f"{m['subject']}\n{m['body']}" for m in unread or [me])[-2500:]
         try:
@@ -1094,6 +1098,11 @@ class Operator(ClientMarket):
             if self.world.on and state in OPEN:  # graded run 1: the calendar was down, the call was booked at the next event, and nobody told him the time
                 booked = f" I am arranging your call with {self.registry.owner(r).person or self.registry.owner(r).name} and will write to you as soon as the time is set."
                 s.remember(r, "system", who, "call to confirm", mail, mail, self._now())
+            if self.world.on and state == "refused" and not self._ordered(who) and "no free slot" in str((self.actions.get(f"{r}/{who}/book_meeting/call") or {}).get("why")):  # the last day of the run, or a full calendar
+                why = f"They ask for a call, and your calendar has no free time left. They wrote: {' '.join(new_part(me['body']).split())[:300]}"
+                self._stage(who, "with_owner", ev, why)
+                s.add_work(r, f"tell/no-slot/{mail}", "tell", who, ev, {"text": why}, 2)
+                booked = f" The calendar has no free time left, so I have passed your wish for a call to {self.registry.owner(r).person or self.registry.owner(r).name}."
             if (state == "done" or booked) and ABOUT_BOOKING.search(str(v["ask_owner"] or "")):
                 v["ask_owner"] = None  # booking is our own job
             if state == "done":
@@ -1214,14 +1223,14 @@ class Operator(ClientMarket):
         mates = self._mates(who)
         flat = re.sub(r"[,;]?\s*\b(?:please )?let (?:me|us) know (?:if|when|whether)\b[^.?!]*", "", " ".join(new_part(str(text or "")).replace("\u2019", "'").split()), flags=re.I)
         said = brief.sentences(flat) if mates else []
-        if any(OWN_ORDER.search(x) and not any(re.search(rx, x) for _, rx in mates) for x in said):
+        if any(OWN_ORDER.search(re.sub(r"\b(?:i|we)(?: can| could| would| should| may|'d)? go ahead\b", " ", x, flags=re.I)) and not any(re.search(rx, x) for _, rx in mates) for x in said):
             return None
         act = r"(?:(?:order|buy)\b|(?:submit|place|send|sign)\b[^.?!]{0,25}\b(?:order|pilot|contract)\b|(?:proceed|go ahead)\b(?= with the (?:pilot|order)|\W*$))"
         for x in said:
             if x.endswith("?") or re.search(r"\b(?:not|never|once|if|unless|until|after|when|as soon as)\b|n't\b", x, re.I):
                 continue
             for contact, rx in mates:
-                if re.search(rf"{rx}(?: [^.?!]{{0,40}}\band)? (?:is|will|wants?|would|can)\b[^.?!]{{0,30}}?\b{act}", x) or re.search(rf"\border\b[^.?!]{{0,20}}\b(?:comes? from|come from|(?:placed|sent|submitted|signed) by) {rx}", x):
+                if re.search(rf"{rx}(?: (?!and\b)(?:(?!\b(?:I|we)\b)[^.?!]){{0,40}}\band)? (?:is|will|wants?|would|can)\b[^.?!]{{0,30}}?\b{act}", x) or re.search(rf"\border\b[^.?!]{{0,20}}\b(?:comes? from|come from|(?:placed|sent|submitted|signed) by) {rx}", x):
                     return contact
         return None
 
@@ -1230,7 +1239,7 @@ class Operator(ClientMarket):
         extra = str(d.get("booked") or "").strip()
         return self._dressed(f"Thank you for letting me know.\n\n{extra}", who) if extra else self._fill("noted", who, p)
 
-    def _to_colleague(self, who, mate, d, ev, met) -> None:
+    def _to_colleague(self, who, mate, d, ev, met, back=False) -> None:
         """The colleague is asked to order. With met: the writer's own part is done, and a condition about the writer no longer counts."""
         s, r = self.store, self.run_id
         me, them = s.contact(r, who), s.contact(r, mate)
@@ -1238,7 +1247,7 @@ class Operator(ClientMarket):
         names = [*(n for n in str(me["name"] or "").split() if len(n) > 1), *([title] if title else [])]
         if me["agreed_price"] and not them["agreed_price"] and (me["product"] or them["product"]) == (them["product"] or me["product"]):  # the owner approved this price for the company's pilot, not for one person
             s.x("update contacts set agreed_price=? where run_id=? and contact=?", me["agreed_price"], r, mate)
-        s.add_work(r, f"order/{mate}/{d['mail_id']}/via", "order", mate, ev, {"mail_id": f"{d['mail_id']}-met", "client_mail": d.get("client_mail"), "ask_first": True, "via": True} | ({"met": names} if met else {"doubt": "open"}), 3)
+        s.add_work(r, f"order/{mate}/{d['mail_id']}/via", "order", mate, ev, {"mail_id": f"{d['mail_id']}-met", "client_mail": d.get("client_mail"), "ask_first": True, "via": True, "back": who if back else None} | ({"met": names} if met else {"doubt": "open"}), 3)
 
     def _doubt(self, who) -> bool:
         """Do we know already that somebody else has to agree: from this person, or from a colleague who wrote that nothing is bought without them?"""
@@ -1305,7 +1314,7 @@ class Operator(ClientMarket):
                     s.add_work(r, f"tell/again/{d['mail_id']}", "tell", who, ev, {"text": f"They had taken back their order, and now they want the pilot after all: {' '.join(str(d.get('client_mail')).split())[:300]}"}, 3)
                     return await self._mail("reply", who, f"wanted-again/{d['mail_id']}", self._fill("wanted_again", who, p), ev, "Your pilot")
                 return not extra or await self._mail("reply", who, f"answer/{d['mail_id']}", self._dressed(extra, who), ev, "Your pilot")
-            if not d.get("again") and who_decides(d.get("client_mail") or "") in ("wait", "else", "open", "hedge") and not ORDERS.search(d.get("client_mail") or "") and any(m["key"] == "may not buy alone" for m in s.recall(r, "person", who)):
+            if not d.get("again") and not str(d["mail_id"]).startswith("after-no-") and who_decides(d.get("client_mail") or "") in ("wait", "else", "open", "hedge") and not ORDERS.search(d.get("client_mail") or "") and any(m["key"] == "may not buy alone" for m in s.recall(r, "person", who)):
                 return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("noted", who, p), ev, "Your pilot")  # news on an approval we already wait for: not asked again
             waiting = [json.loads(x["payload"]) for x in s.q("select payload from actions where run_id=? and contact=? and kind='submit_order' and state='waiting'", r, who)]
             week = re.search(r"\bweek[\s-]?(\d{1,2})\b", d.get("client_mail") or "", re.I)
@@ -1316,7 +1325,7 @@ class Operator(ClientMarket):
                     extra = str(d.get("booked") or "").strip()
                     return not extra or await self._mail("reply", who, f"answer/{d['mail_id']}", self._dressed(extra, who), ev, "Your pilot")
             if not d.get("met") and not d.get("via") and (mate := self._orderer(who, d.get("client_mail"))):  # graded run 1: "Evidence looks solid. Elena is ready to submit our pilot order": Elena is asked, and this mail is the sign-off she waited for
-                self._to_colleague(who, mate, d, ev, not WRITER_OPEN.search(str(d.get("client_mail")).replace("\u2019", "'")))
+                self._to_colleague(who, mate, d, ev, not WRITER_OPEN.search(re.sub(r"\b(?:no|nothing|none|without)(?: \w+){0,2}? (?:(?:is|are|still) )*(?:outstanding|pending|open)\b", " ", str(d.get("client_mail")).replace("\u2019", "'"), flags=re.I)), back=True)
                 return await self._mail("reply", who, f"noted/{d['mail_id']}", self._thanks(who, p, d), ev, "Your pilot")
             weeks = await self._start_week(d.get("client_mail"), ev)
             if told != self._terms(p) or d.get("ask_first") or self._wavered(who, d["mail_id"]):
@@ -1327,7 +1336,11 @@ class Operator(ClientMarket):
                 if said != "yes" and not d.get("doubt") and not d.get("again") and re.search(r"\b(?:not yet|check|first|until|ask|soon|later|wait|when|once|\w+day|next)\b", str(d.get("said") or ""), re.I) and "?" not in str(d.get("said")):
                     d["doubt"] = "open"  # put off, not refused
                 words_ = str(d.get("said") or "")
+                if said != "yes" and d.get("back") and not_mine(words_) and not s.contact(r, d["back"])["stopped"]:  # "We can go ahead at $4,000. Bo will send the purchase order", and Bo decides nothing: the writer is asked
+                    s.add_work(r, f"order/{d['back']}/{d['mail_id']}/back", "order", d["back"], ev, {"mail_id": f"{d['mail_id']}-back", "client_mail": d.get("client_mail"), "ask_first": True, "via": True}, 3)
                 if said != "yes" and not d.get("met") and not d.get("via") and not_mine(words_) and ORDER_NEWS.search(str(d.get("client_mail") or "")):  # the writer does not order. Did the mail bring news of an order, and name the one who does?
+                    if not d.get("again") and self._is_settled(d.get("client_mail")) and self._condition_met(who, d["mail_id"], ev):  # their sign-off is what a colleague's yes waited for
+                        return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("settled", who, p), ev, "Your pilot")
                     mates = self._mates(who)  # seen in calm-signoff: "She is ready to order", and then "That is not for me to say. Marguerite Oldacre places the orders"
                     named = [m for m, rx in mates if re.search(rx, words_)] or [m for m, rx in mates if re.search(rx, str(d.get("client_mail") or ""))]
                     if len(named) == 1 and not s.contact(r, who)["stopped"] and s.contact(r, named[0])["stage"] != "new":  # nobody is asked to order before our first mail
@@ -1347,14 +1360,14 @@ class Operator(ClientMarket):
                     s.x("update memory set replaced_by=id where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, who)
                 if s.contact(r, who)["stopped"]:
                     return True
-                if said != "yes" and not d.get("again") and not re.match(r"\W*(?:no|not)\b", words_, re.I) and who_decides(d.get("client_mail") or "") not in ("wait", "open") and not re.search(r"\bi order nothing\b|\b(?:not|n't) (?:order|place the order)\b", f"{words_} {d.get('client_mail')}", re.I) and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
+                if said != "yes" and not d.get("again") and not re.match(r"\W*(?:no|not)\b", words_, re.I) and (who_decides(d.get("client_mail") or "") not in ("wait", "open") or self._is_settled(d.get("client_mail"))) and not re.search(r"\bi order nothing\b|\b(?:not|n't) (?:order|place the order)\b", f"{words_} {d.get('client_mail')}", re.I) and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
                     return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("settled", who, p), ev, "Your pilot")
         if told != self._terms(p):
             if d.get("again"):
                 return True  # still not settled: nothing new to write
             other = self.world.on and not_mine(d.get("said"))  # seen in calm-committee: "Not mine to order. Lucan Ferrers does that" got "Is that price all right for you?"
             if self.world.on and not other and (d.get("doubt") or who_decides(d.get("said", ""))):
-                s.remember(r, "system", who, "order waits", json.dumps({"mail": d["mail_id"], "text": d.get("client_mail")}), d["mail_id"], self._now())
+                s.remember(r, "system", who, "order waits", json.dumps({"mail": d["mail_id"], "text": d.get("client_mail"), "said": d.get("said")}), d["mail_id"], self._now())
                 early = [m for m in s.q("select m.mail_id,m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, c["lead"], who) if self._is_settled(m["body"])] if c["lead"] else []
                 if any([self._condition_met(m["contact"], m["mail_id"], ev) for m in early]):
                     return True  # the colleague this hangs on had written before: they are asked once more, now
@@ -1473,9 +1486,9 @@ class Operator(ClientMarket):
             if self.world.on and theirs and IF_NO.search(new_part(theirs["body"])):  # "If the answer is no, just tell me and we will leave it there."
                 self._stage(a["contact"], "talking" if self._no_say(a["contact"]) else "lost", ev, "the owner refused the lower price, and they had said that they stop then")
             note = str(d.get("note") or "").replace("\u2019", "'")
-            if self.world.on and TAKES_OVER.search(note):  # "No. I am talking to them myself": nobody is asked to buy
+            if self.world.on and TAKES_OVER.search(ONLY_PRICE.sub(" ", note)):  # "No. I am talking to them myself": nobody is asked to buy
                 self._stage(a["contact"], "with_owner", ev, f"They asked for {a['payload']['price']:g}. You said no and wrote: {note[:300]}")
-                if re.search(r"\b(?:not|n't|never|stop) (?:to )?(?:writ|contact|mail|e-?mail)", note, re.I):
+                if re.search(r"\b(?:not|n't|never|stop) (?:to )?(?:writ|contact|mail|e-?mail)", ONLY_PRICE.sub(" ", note), re.I):
                     return True
                 return await self._mail("reply", a["contact"], f"no-discount/{ap['approval_id']}", self._fill("no_discount_only", a["contact"], self._product(a["contact"])), ev, "Your pilot price")
             if self.world.on and self.world.tool("ask_person"):

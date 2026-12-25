@@ -129,3 +129,16 @@ def test_a_bare_yes_is_no_answer_to_four_questions(rig, go):
 def test_not_mine(text, hit):
     from operator_agent.executor import not_mine
     assert not_mine(text) == hit
+
+
+@pytest.mark.parametrize("text, own", [("Could the owner join a call with one of your reference customers? Can we have a call with a customer?", False), ("Is a call on Thursday possible?", True)])
+def test_a_call_with_a_reference_customer_is_no_booking(text, own):
+    from operator_agent.executor import ABOUT_BOOKING
+    assert bool(ABOUT_BOOKING.search(text.split("? ")[-1])) == own
+
+
+@pytest.mark.parametrize("text", ["Please go ahead with the pilot. SOC 2 Type I is fine, FedRAMP High is mandatory.", "Please go ahead with the pilot. A Type I report is fine for us and we need a HIPAA BAA before go-live."])
+def test_one_thing_is_fine_the_other_is_not(rig, go, text):
+    r = rig(kind=Companies, llm=M([("go ahead", "accept", "")]), data=quiet(q1_cto={"price": True, "says_yes": "Yes, go ahead at that price."}))
+    go(play(r, (2, M_, mail("q1_cto", text))))
+    assert not orders(r, "q1")

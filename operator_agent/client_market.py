@@ -24,14 +24,14 @@ TEAM_QUESTIONS = [(r"owner|ceo", "Before I write to anyone: what must I always h
 WEEK = re.compile(r"\bweek[\s-]?(\d{1,2})\b", re.I)
 
 
-MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|we are out|we're out|blockers?|prerequisites?|non-?starters?|otherwise|policy)\b|\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|may not|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
+MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|we are out|we're out|blockers?|prerequisites?|non-?starters?|otherwise|policy)\b|\b(?:requir\w*|needs?|(?:is|are|be) needed|must|mandatory|only|unless|without|cannot|may not|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
 
 
 def stems(t) -> set[str]:
     """The longer words of a text, short forms such as HSM, and figures such as 99.99."""
     t = re.sub(r"\bsoc[\s-]?2\b", "SOC 2", re.sub(r"\b(?:hsm|baa)s?\b", lambda m: m[0].rstrip("s").upper(), t, flags=re.I), flags=re.I)
     t = re.sub(r"\bcustomer[\s-]managed\b", "CMK", t, flags=re.I)
-    return {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo", "type", "NOT", "NOTE"} | set(re.findall(r"\b[A-Z]{3,}\b|\d+(?:\.\d+)+", t)) - {"NOT", "NOTE", "CLAIM"} | ({"TYPE2"} if re.search(r"\btype[\s-]*(?:ii|2|two)\b", t, re.I) else set())
+    return {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo", "type", "NOT", "NOTE"} | set(re.findall(r"\b[A-Z]{3,}\b|\d+(?:\.\d+)+", t)) - {"NOT", "NOTE", "CLAIM"} | ({"TYPE2"} if re.search(r"\btype[\s-]*(?:ii|2|two)\b(?! diabet)", t, re.I) else set())
 
 
 GENERAL = {"hold", "high", "manag", "dedic"}  # words of a limit that also stand in every other mail: "a sign-off from three managers", "we hold every release"
@@ -46,11 +46,14 @@ def hard_condition(words, answer, limit, alone=False) -> bool:
     return any(MUST.search(s) and stems(here(s)) & stems(limit) for s in said)
 
 
-FREE = re.compile(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\bnot (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b", re.I)
-_CLAIMS = r"\b(?:claim|pretend|overstat)\w*(?!\s+(?:that )?(?:they |it )?(?:cannot|can't|no|not|do not|don't|are not|is not)\b)"
+FREE = re.compile(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\b(?:not|isn't|aren't|no longer) (?:\w+ )?(?:needed|required|necessary)\b|\bno\b[^.?!,;]{0,30}\b(?:is|are) (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b", re.I)
+_CLAIMS = r"(?<!patient )(?<!insurance )(?<!medical )(?<!handling )(?<!process )(?<!processing )\b(?:claim|pretend|overstat)\w*\b(?!\s+(?:data|records?|files?|processing|systems?|handling)\b)(?!\s+(?:that )?(?:they |it )?(?:cannot|can't|no|not|do not|don't|are not|is not)\b)"
 _REST = r"(?:(?!,? (?:but|and) (?:we|i) (?:need|require|must)\b|, (?:we|i) (?:need|require|must)\b)[^.?!;])*"
-FALSE_CLAIMS = re.compile(rf"(?:,? ?\band )?(?:\b(?:i|we)(?: will| would|'ll)? )?\b(?:not accept|reject|refuse|drop|distrust|avoid|walk away from|turn down)\b[^.?!,;]*{_CLAIMS}{_REST}|\b(?:vendors?|suppliers?|anyone|those|companies)\b[^.?!,;]{{0,25}}{_CLAIMS}{_REST}", re.I)
-NOT_THAT = re.compile(r"(?:,\s*not|\brather than|\binstead of)\s+(?!only\b|just\b|without\b)[^,.;?!]*", re.I)
+FALSE_CLAIMS = re.compile(rf"(?:,? ?\band )?(?:\b(?:i|we)(?: will| would|'ll)? )?\b(?:not accept|reject|refuse|drop|distrust|avoid|walk away from|turn down)\b[^.?!,;]*{_CLAIMS}{_REST}|\b(?:vendors?|suppliers?|anyone|those|companies)\b[^.?!,;]{{0,25}}{_CLAIMS}{_REST}|\b(?:(?:we|you|i|please) )?(?:do not|don't|must not|should not|never) (?:\w+ )?(?:claim|pretend)\b{_REST}|\b(?:(?:we|i) )?(?:must|do|should) not (?:want to )?(?:see|read|find)\b[^.?!,;]{{0,30}}\bclaimed\b{_REST}", re.I)
+NOT_THAT = re.compile(r"(?:,\s*not|\band not(?= (?:an? )?(?:soc[\s-]?2 )?type[\s-]*(?:ii|2|two)\b)|\brather than|\binstead of)\s+(?!only\b|just\b|without\b)[^,.;?!]*", re.I)
+
+
+THEIR_START = re.compile(r"\b(?:our|my|the|their) (?:(?!(?:pilot|work|project|delivery|we|you|it|to|can|could|like|want)\b)[\w-]+ ){1,4}(?:(?:will|would|is going to) )?(?:start|begin|kick)\w*\b", re.I)  # "our busy season starts next month"
 
 
 def binding(mail, limit, p=None) -> bool:
@@ -59,6 +62,10 @@ def binding(mail, limit, p=None) -> bool:
     any vendor that claims SOC 2 Type II when they only have Type I" was declined. What they say about false claims, and "not Type II", is no demand and is cut out first; the rest of the sentence counts."""
     before, ours = "", lambda t: p is not None and we_have(t, limit, p)
     parts = [y for x in brief.sentences(str(mail).replace("\u2019", "'")) for y in re.split(r"[,;]\s*(?=but\b)|;\s", NOT_THAT.sub("", FALSE_CLAIMS.sub("", x))) if re.search(r"\w", y)]
+    if p is not None:  # "SOC 2 Type I is fine, FedRAMP High is mandatory": a clause that names a thing of its own frees only that thing
+        known = set().union(*(stems(c.text) for c in [*p.claims, *p.limits])) & {"SOC", "TYPE2", "HIPAA", "BAA", "HSM", "CMK", "SLA", "fedra", "audit"}
+        split = lambda x: [c for c in re.split(r"\s*[,;]\s*(?:and |but )?|\s+(?:and|but)\s+", x) if re.search(r"\w", c)]
+        parts = [y for x in parts for y in (split(x) if any(FREE.search(c) and (stems(c) & known or re.search(r"\btype[\s-]*(?:i|1|one)\b", c, re.I)) for c in split(x)) else [x])]
     for x in parts:
         free = FREE.search(x)
         if free and before:
@@ -224,13 +231,19 @@ class ClientMarket:
                     return True
         return False
 
+    def _pilot_price(self, words) -> bool:
+        """The sentence with the amount speaks of the pilot, and only our main product is one: "the pilot price is $4,500. Report every order under that to me." """
+        ps, main = self.registry.products(self.run_id), self._main_product()
+        x = " ".join(x for x in brief.sentences(words) if brief.sums(x))
+        return bool(re.search(r"\bpilot", x, re.I)) and not self._about_other(x) and not any("pilot" in f"{p.name} {p.offer} {p.terms}".lower() for k, p in ps.items() if k != main)
+
     def _client_change(self, event_id, at, payload) -> bool:
         """The owner changed something. It counts from this step on. True when we understood all we need."""
         if not self.store.one("select owner from runs where run_id=?", self.run_id)["owner"]:
             return False
         c, words = brief.change(payload), next((str(payload[k]) for k in ("new_rule", "rule", "message", "text", "note") if payload.get(k)), json.dumps(payload))
         ps = self.registry.products(self.run_id)
-        pid = c["product"] if c.get("product") in ps else None if c.get("product") or self._about_other(words) else self._main_product()
+        pid = c["product"] if c.get("product") in ps else None if c.get("product") or self._about_other(words) and not self._pilot_price(words) else self._main_product()
         self._apply(event_id, at, f"rule.New {len(self.registry.owner(self.run_id).rules) + 1}",
                     {"id": f"New {len(self.registry.owner(self.run_id).rules) + 1}", "text": words[:600], "scope": "from now on", "owner": "the client", "check": "by_design", "tier": "never"}, "rule")
         if c.get("product") and not pid:  # it is about something we do not sell here: our price stays
@@ -445,7 +458,7 @@ class ClientMarket:
                 return True
             from .executor import lower_price
             lower = lower_price(said, self.registry.products(r)[p.id].price)
-            if v["answer"] != "yes" and not only_a_no(said) and not re.search(r"\b(?:leave it|not interested|no longer|forget it|will pass)\b", said, re.I) and (asks_for_call(said) or lower and lower != d["want"] or asks(said)):
+            if v["answer"] != "yes" and not only_a_no(said) and not re.search(r"\b(?:leave it|not interested|no longer|forget it|will pass)\b", said, re.I) and (asks_for_call(said) or lower != d["want"] and (lower or asks(said))):  # one request for each price: the same wish again goes to the owner with their words
                 with s.tx():  # a wish or a question of their own is read and answered like a mail
                     self._as_mail(who, f"after-no-{d['id']}", said, ev)
                 return True
@@ -568,7 +581,7 @@ class ClientMarket:
         for x in brief.sentences(t):
             if m := re.search(rf"\bweek[\s-]?([1-4])\b[^.?!\n]{{0,12}}\b{month}\b|\b{month}\b[^.?!\n]{{0,15}}\bweek[\s-]?([1-4])\b", x, re.I):
                 return int(m[1] or m[2]), " of next month"
-            if re.search(rf"\b(?:start\w*|begin\w*|kick\w* off)\b[^.?!\n]{{0,20}}\b{month}\b", x, re.I) and not WEEK.search(x):
+            if re.search(rf"\b(?:start\w*|begin\w*|kick\w* off)\b[^.?!\n]{{0,20}}\b{month}\b", x, re.I) and not THEIR_START.search(x) and not WEEK.search(x):
                 return 1, " of next month"
         return None, ""
 
