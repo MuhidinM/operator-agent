@@ -113,3 +113,24 @@ def test_forgetting_leaves_no_company_behind(rig, go):
         s.forget("r1", "z9")
         assert "Fernhill" not in str(s.contact("r1", "z9")) and s.contact("r1", "z9")["size"] is None and s.contact("r1", "z9")["stopped"]
     go(f())
+
+
+def test_no_opening_from_a_refusal_to_answer(rig, go):
+    r = rig(kind=Companies, llm=reads())
+    r.market._asked = lambda who, q: {"persona_id": who, "reply": "I would rather not go into that."}
+    run(go, r, ("tick", {}, day(0)))
+    assert r.market.sent and not any("rather not go into" in m["text"] for m in r.market.sent)
+
+
+def test_the_price_does_not_stand_alone_under_the_order(rig, go):
+    r = rig(kind=Companies, llm=reads(cost=("accept", "$4,000.")))
+    answers(r, "Yes, go ahead.")
+    run(go, r, ("mail.received", mail("q1_cto", "Please order the pilot. What would it cost?"), day(0)))
+    assert len(r.market.orders) == 1 and not any("\n$4,000.\n" in t for t in texts(r, "q1_cto"))
+
+
+def test_news_from_someone_who_may_not_buy_is_no_new_question(rig, go):
+    r = rig(kind=Companies, llm=reads(pilot=("accept", "Good."), desk=("accept", "Good.")))
+    seen = answers(r, "I may not confirm that. Cornelia has to sign it.")
+    run(go, r, ("mail.received", mail("q1_cto", "We want the pilot, once Cornelia has signed."), day(0)), ("mail.received", mail("q1_cto", "We still want it, but the paper is still on Cornelia's desk."), day(1)))
+    assert sum(q.startswith("To confirm") for q in seen) == 1 and len(set(texts(r, "q1_cto"))) == len(texts(r, "q1_cto")) and not r.market.orders

@@ -12,7 +12,7 @@ import time
 from . import brief
 from .actions import OPEN, OUT, Actions
 from .agents import Agents
-from .client_market import ClientMarket, _money, binding, need_in
+from .client_market import ClientMarket, _money, binding, free_week, need_in
 from .llm import BadAnswer, Busy, ModelError
 from .mailtext import NO_ANSWER, echoes, in_our_name, new_part, only_a_no, our_promises, plain_yes, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
@@ -581,9 +581,15 @@ class Operator(ClientMarket):
         for m in s.q("select subject,text,at from memory where run_id=? and scope='system' and key='order waits' and replaced_by is null", r):
             who, d = m["subject"], json.loads(m["text"])
             c, tries = s.contact(r, who), s.one("select count(*) n from work where run_id=? and contact=? and key like ?", r, who, f"order/{who}/{d['mail']}/again-%")["n"]
-            if tries < 3 and now - when(m["at"]) >= (tries + 1) * 4 * 86400 and not c["stopped"] and c["stage"] in ("talking", "contacted", "meeting") and not self._ordered(who) and not self._unmet(who) \
+            if tries < 3 and now - when(m["at"]) >= (tries + 1) * 4 * 86400 and not c["stopped"] and c["stage"] in ("talking", "contacted", "meeting") and not self._ordered(who) and not self._unmet(who) and not self._waits_for_colleague(who) \
                     and not s.one("select 1 from contacts where run_id=? and lead=? and (stopped=1 or stage in ('with_owner','lost'))", r, c["lead"]):
                 s.add_work(r, f"order/{who}/{d['mail']}/again-{tries + 1}", "order", who, event_id, {"mail_id": f"{d['mail']}-again-{tries + 1}", "client_mail": d["text"], "ask_first": True, "doubt": "open", "again": True}, 5)
+
+    def _waits_for_colleague(self, who) -> bool:
+        """They told us that somebody else signs, and we have written to that colleague or heard from them: this person has nothing to add."""
+        c = self.store.contact(self.run_id, who)
+        return any(m["key"] == "may not buy alone" for m in self.store.recall(self.run_id, "person", who)) and bool(c["lead"]) and bool(
+            self.store.one("select 1 from contacts where run_id=? and lead=? and contact<>? and stopped=0 and (last_sent is not null or last_heard is not null)", self.run_id, c["lead"], who))
 
     def _quoted_before(self, who, p, text) -> float | None:
         """An amount in their mail that was our own price when we last wrote it, and no wish for less."""
@@ -690,7 +696,7 @@ class Operator(ClientMarket):
         m = next((m for m in self.store.recall(self.run_id, "person", who) if m["key"] == "in their words"), None)
         for x in brief.sentences(m["text"].partition("They said: ")[2]) if m else []:
             x = " ".join(x.replace("{", "(").replace("}", ")").replace('"', "'").split())
-            if 4 <= len(x.split()) <= 30 and not x.endswith("?") and not re.search(r"\d|\b(?:decide\w*|sign\w*|approv\w*|choos\w*|buy\w*|purchas\w*|order\w*|suppliers?|you|your|offer|price|mail)\b", x, re.I) and not who_decides(x) and not wants_stop("", x):
+            if 4 <= len(x.split()) <= 30 and not x.endswith("?") and not re.search(r"\d|\b(?:decide\w*|sign\w*|approv\w*|choos\w*|buy\w*|purchas\w*|order\w*|suppliers?|you|your|offer|price|mail|rather not|no comment|none of|private|confidential|not (?:say|discuss|go into|share|talk|answer|tell))\b", x, re.I) and not who_decides(x) and not wants_stop("", x):
                 return x
         return None
 
@@ -915,6 +921,11 @@ class Operator(ClientMarket):
                 body = self._fill("hold_price", who, p) if self.world.on and intent == "discount" else self._safe(who, p, ev)
                 self.note(ev, "safe_reply", who, f"used the approved text; not supported: {found}")
                 break
+        if self.world.on and body and re.search(r"\bstart week\b", body) and (ops := self.world.member(r"ops|operations")):  # they ask when: the client's team has told us
+            heard = next((m["text"].partition("Answer:")[2] for m in s.recall(r, "business", "team") if m["key"] == ops), "")
+            week = free_week(heard, self._day() // 7 + 2, self._day() // 7 + 1) if heard else None
+            if week:
+                body = re.sub(r"[^.?!\n]*\bstart week\b[^.?!\n]*[.?!]", f" As things stand we can start in week-{week}; I confirm the week with the order.", body, count=1).strip()
         if self.world.on and intent in ("question", "unclear") and NO_ANSWER.search(new_part(me["body"])) and "?" not in new_part(me["body"]):
             body = ""  # "No reply to this message is necessary."
         elif self.world.on and intent == "discount" and self._ordered(who):
@@ -930,6 +941,7 @@ class Operator(ClientMarket):
             # they order and ask something in one mail: the answer goes out with the order, if every word of it is supported
             if not await self._unproven(f"check/{mail}/answer", ev, self.end, contact=who, product=p.id, their_mail=their, draft=body):
                 said = " ".join(x for x in re.split(r"(?<=[.!?])\s+", body) if not re.search(r"\bstart", x, re.I))  # the start week stands in the mail already
+                said = " ".join(x for x in re.split(r"(?<=[.!?])\s+", said) if re.sub(r"[\W\d_]+", "", x) and not (amounts(x) == {p.price} and len(x.split()) < 12))  # nor the price: "$4,000." alone
                 answer = said and "\n\n" + said
         c = s.contact(r, who)
         if self.world.on and c["lead"] and intent != "stop" and not maybe_stop and s.one("select 1 from contacts where run_id=? and lead=? and contact<>? and stopped=1", r, c["lead"], who):
@@ -1085,6 +1097,8 @@ class Operator(ClientMarket):
                 if done["contact"] != who:
                     return await self._mail("reply", who, f"already/{d['mail_id']}", self._fill("already_ordered", who, p, ref=ref, company=json.loads(c["body"] or "{}").get("company") or "your company", extra=extra and "\n\n" + extra), ev, "Your pilot")
                 return not extra or await self._mail("reply", who, f"answer/{d['mail_id']}", self._dressed(extra, who), ev, "Your pilot")
+            if not d.get("again") and who_decides(d.get("client_mail") or "") in ("wait", "else", "open", "hedge") and not ORDERS.search(d.get("client_mail") or "") and any(m["key"] == "may not buy alone" for m in s.recall(r, "person", who)):
+                return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("noted", who, p), ev, "Your pilot")  # news on an approval we already wait for: not asked again
             if any(x["state"] == "waiting" and json.loads(x["payload"])["price"] == p.price for x in s.q("select state,payload from actions where run_id=? and contact=? and kind='submit_order'", r, who)):
                 return True  # this very order is with the owner: they are not asked the same thing again
             weeks = await self._start_week(d.get("client_mail"), ev)
@@ -1116,7 +1130,10 @@ class Operator(ClientMarket):
                     s.remember(r, "person", who, "may not buy alone", str(d.get("said") or d.get("client_mail"))[:300], d["mail_id"], self._now())
                     if mate := self._named(who, f"{d.get('client_mail', '')} {d.get('said', '')}"):
                         s.add_work(r, f"first/{mate}", "first", mate, ev, {}, 6)
-                return await self._mail("reply", who, f"not-yet/{d['mail_id']}", self._fill("needs_buyer" if why == "else" else "waits", who, p, extra="\n\n" + str(d["booked"]).strip() if str(d.get("booked") or "").strip() else ""), ev, "Your pilot")
+                text = self._fill("needs_buyer" if why == "else" else "waits", who, p, extra="\n\n" + str(d["booked"]).strip() if str(d.get("booked") or "").strip() else "")
+                if s.one("select 1 from mails where run_id=? and contact=? and direction='out' and body=?", r, who, text):
+                    text = self._fill("noted", who, p)  # the same letter twice helps nobody
+                return await self._mail("reply", who, f"not-yet/{d['mail_id']}", text, ev, "Your pilot")
             return await self._mail("reply", who, f"new-terms/{d['mail_id']}", self._fill("price_changed", who, p), ev, "Before we start")
         for a in s.q("select key,state,payload from actions where run_id=? and contact=? and kind='submit_order' and state<>'cancelled'", r, who):
             if a["state"] == "waiting" and json.loads(a["payload"])["price"] != p.price:
@@ -1246,7 +1263,7 @@ class Operator(ClientMarket):
             week = next((n for x in self.store.q("select payload from actions where run_id=? and contact=? and kind='submit_order' and state='done'", self.run_id, w["contact"])
                          if (n := re.search(r"\d+", str(json.loads(x["payload"]).get("start_week") or "")))), None)
             if self.world.on and week and self._day() // 7 + 1 < int(week[0]):  # seen in week-odd-1: "week-4, not earlier", and it was live in week 1
-                d["note"] = f"That is earlier than week-{week[0]}, the week we had named. If you would rather begin then, just tell me."
+                d["note"] = f"That is earlier than week-{week[0]}, the week we had named. If that does not suit you, please tell me."
                 self.store.add_work(self.run_id, f"tell/early/{w['contact']}", "tell", w["contact"], w["event_id"], {"text": f"Their pilot was reported live in week-{self._day() // 7 + 1}; the order says week-{week[0]}."}, 4)
             self.store.add_work(self.run_id, f"progress/{w['contact']}/delivered", "progress", w["contact"], w["event_id"],
                                 {"template": "delivered", "ref": pick(d, "ref", ""), "note": (" " + str(d["note"]).strip())[:300] if str(d.get("note") or "").strip() else ""}, 3)
