@@ -31,6 +31,8 @@ def written(run):
     out, before, fixed = [], {}, set()
     for l in (Path(a.root) / "runs" / run / "trace.jsonl").read_text(encoding="utf-8").splitlines():
         t = json.loads(l); d = t["data"]
+        if d.get("forgotten"):
+            continue
         if t["kind"] == "for_owner" and d.get("about") in ("fixed_text", "safe_reply"):
             fixed.add((t["event_id"], d["contact"]))
         if t["kind"] == "event" and d.get("event_kind") == "mail.received":

@@ -1,7 +1,14 @@
 # Which result files RESULTS.md, memory/ and traces/ are made from. Every run named here is committed; none was left out because it was bad.
+# runs/ also holds older runs, good and bad: team-1 and team-2 are the two versions before this one, full32-* the ones before those.
 version: [final-1, final-2, final-3]        # the version we hand in: 32 companies, 28 days, scripted owner
 one_agent: [solo-1, solo-2, solo-3]      # same commit, same market, one agent with every part and every instruction, no second reader
-companies: [companies-real-1, companies-real-2, companies-real-3, companies-real-4, companies-real-5]
+companies: [companies-real-1, companies-real-2, companies-real-3, companies-real-4, companies-real-5, companies-real-6]
+practice: [practice-copy-1, practice-copy-2, practice-copy-3]
+without:                                 # the same team with one agent switched off
+  checker: [no-checker-1, no-checker-2, no-checker-3]
+  lead: [no-lead-1, no-lead-2, no-lead-3]
+judge: final
+promises: final
 stories: final
 rules: final
 snapshot: final-1                        # memory/ and traces/ come from this run

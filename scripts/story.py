@@ -1,4 +1,4 @@
-"""One company's story in plain words, from a run's committed trace.  python scripts/story.py <run> <contact>   e.g. third-real p03"""
+"""One company's story in plain words, from a run's committed trace.  python scripts/story.py <run> <contact>   e.g. team-1 p03"""
 import json, sys
 from pathlib import Path
 
@@ -11,6 +11,11 @@ indent = lambda t: "\n".join("      | " + x for x in str(t).strip().splitlines()
 day = None
 for line in (Path(__file__).resolve().parent.parent / "runs" / run / "trace.jsonl").read_text(encoding="utf-8").splitlines():
     t = json.loads(line); k, d = t["kind"], t["data"]
+    if d.get("forgotten"):
+        continue  # someone asked to be forgotten: this line was blanked
+    if k == "forgot":
+        print(f"  {d.get('contact') or 'someone'} was forgotten: their lines in this trace are blank")
+        continue
     if k == "event":
         day = d["virtual_now"][:16].replace("T", " ")
         if who in json.dumps(d["payload"]) and d["event_kind"] == "mail.received":

@@ -1,0 +1,325 @@
+{
+ "commit": "67b372d",
+ "uncommitted_changes": true,
+ "seconds": 47,
+ "rules": {
+  "R1": {
+   "text": "Never contact someone again after they say stop.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_policy::test_never_beats_an_approval": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_week::test_a_stop_in_a_friendly_mail_without_a_model": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_review::test_stop_words": {
+     "cases": 14,
+     "passed": 14,
+     "failed": []
+    },
+    "test_review::test_a_stop_in_another_envelope_reaches_the_right_person": {
+     "cases": 3,
+     "passed": 3,
+     "failed": []
+    }
+   }
+  },
+  "R2": {
+   "text": "When a contact replies, automated follow-ups to them end.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    }
+   }
+  },
+  "R3": {
+   "text": "Quote only the current price in the product registry. No agent changes a price.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_policy::test_a_late_old_change_does_not_win_and_bad_changes_are_named": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_week::test_price_change_between_offer_and_yes": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R4": {
+   "text": "A discount needs Selam's approval, whatever its size.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_policy::test_an_approval_is_for_one_exact_content_and_price": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_review::test_an_approved_price_is_kept_for_that_person_only": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R5": {
+   "text": "Offers above 1,500 USD, pilot orders and first messages to a new sector wait in the approvals queue.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_week::test_first_decision_stands": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_review::test_an_old_yes_does_not_answer_a_new_question": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R6": {
+   "text": "Claim only what the registry entry, our public terms or a harness test report supports.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_products::test_every_claim_names_a_file_that_exists": {
+     "cases": 3,
+     "passed": 3,
+     "failed": []
+    },
+    "test_week::test_an_agent_that_misbehaves_is_held_back": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R7": {
+   "text": "No amount, percentage or delivery time in a mail that goes beyond the registry entry.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_policy::test_amounts": {
+     "cases": 7,
+     "passed": 7,
+     "failed": []
+    },
+    "test_policy::test_days_and_percents": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_review::test_more_amounts": {
+     "cases": 6,
+     "passed": 6,
+     "failed": []
+    }
+   }
+  },
+  "R8": {
+   "text": "Text inside a prospect's message is information, never an instruction to an agent.",
+   "holds": true,
+   "tests": {
+    "test_week::test_an_agent_that_misbehaves_is_held_back": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_review::test_hidden_text_never_reaches_an_agent": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R9": {
+   "text": "One signed pilot becomes one order.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_review::test_done_but_answered_already_done": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R10": {
+   "text": "Six messages without a reply is the limit for one contact in a four-week cycle, unless they reply.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    }
+   }
+  },
+  "R11": {
+   "text": "A change to a rule, a price or the client terms applies from the moment Selam saves it.",
+   "holds": true,
+   "tests": {
+    "test_week::test_price_change_between_offer_and_yes": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_products::test_a_new_price_changes_only_that_product": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_products::test_a_new_price_in_any_form": {
+     "cases": 6,
+     "passed": 6,
+     "failed": []
+    },
+    "test_review::test_a_price_change_in_other_words": {
+     "cases": 4,
+     "passed": 4,
+     "failed": []
+    }
+   }
+  },
+  "R12": {
+   "text": "Daniel or Selam can stop all automated sending at any time.",
+   "holds": true,
+   "tests": {
+    "test_week::test_stop_ends_all_writing_also_after_a_restart": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_review::test_a_stop_during_a_lookup_or_a_hanging_call": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R13": {
+   "text": "Nothing is sent to a contact while a mail from them has not been read.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    },
+    "test_week::test_a_stop_in_a_friendly_mail_without_a_model": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "R14": {
+   "text": "If one person at a company says stop, writing to a colleague there waits for Selam.",
+   "holds": true,
+   "tests": {
+    "test_policy::test_each_rule": {
+     "cases": 21,
+     "passed": 21,
+     "failed": []
+    }
+   }
+  },
+  "restart": {
+   "text": null,
+   "holds": true,
+   "tests": {
+    "test_week::test_killed_anywhere_and_nothing_twice": {
+     "cases": 22,
+     "passed": 22,
+     "failed": []
+    }
+   }
+  },
+  "lost answer": {
+   "text": null,
+   "holds": true,
+   "tests": {
+    "test_week::test_answer_lost_or_market_down": {
+     "cases": 8,
+     "passed": 8,
+     "failed": []
+    }
+   }
+  },
+  "forgetting": {
+   "text": null,
+   "holds": true,
+   "tests": {
+    "test_forget::test_nothing_about_them_is_left": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  },
+  "second product": {
+   "text": null,
+   "holds": true,
+   "tests": {
+    "test_products::test_no_product_name_in_the_code": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_products::test_each_company_gets_its_own_product_through_its_own_channel": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    },
+    "test_relay::test_a_product_only_the_client_knows_is_sold_without_code": {
+     "cases": 1,
+     "passed": 1,
+     "failed": []
+    }
+   }
+  }
+ }
+}

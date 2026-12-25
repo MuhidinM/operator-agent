@@ -41,6 +41,8 @@ pages["RULES.md"] = o
 seen, ex, said = collections.Counter(), {}, collections.Counter()
 for l in (ROOT / "traces/trace.jsonl").read_text(encoding="utf-8").splitlines():
     t = json.loads(l)
+    if t["data"].get("forgotten"):
+        continue
     if t["kind"] == "owner_decision" and "/submit_order/" in t["data"]["action"]:
         said[t["data"]["decision"]] += 1
     if t["kind"] == "policy":

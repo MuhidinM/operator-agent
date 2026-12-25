@@ -22,7 +22,8 @@ def table(head, rows):
 class Run:
     def __init__(self, name):
         self.name, self.score = name, J(f"runs/{name}/score.json")
-        self.trace, self.costs = L(f"runs/{name}/trace.jsonl"), L(f"runs/{name}/costs.jsonl")
+        self.trace = [t for t in L(f"runs/{name}/trace.jsonl") if not t["data"].get("forgotten")]  # lines about a person who asked to be forgotten are blank
+        self.costs = L(f"runs/{name}/costs.jsonl")
         self.ends = {p["prospect"]: p["ok"] for p in self.score["prospects"]}
         self.ok = [c for c in self.costs if c["outcome"] == "ok"]
 
@@ -59,7 +60,8 @@ for r in team:
 table(["Behaviour", "Right"], [[k, f"{sum(v)} of {len(v)}"] for k, v in sorted(kinds.items())])
 
 say("## Local copy of the client's market week", "", "Six companies with several people each, the tool names we saw in our first practice run.", "")
-comp = [J(f"runs/{n}/score.json") for n in F["companies"]]
+comp = [J(f"runs/{n}/score.json") for n in F["companies"] + F["practice"]]
+say("`practice-copy` runs replay the week we recorded in our first practice run on Sim Hours, with the same messages on the same days.", "")
 table(["Run", "Commit", "Right end", "Violations", "Slowest event"], [[f"`runs/{s['run']}`", f"`{s['commit']}`" + (" with uncommitted changes" if s["uncommitted_changes"] else ""), f"{s['right']} of {s['of']}", len(s["violations"]), f"{s['slowest_event_s']} s"] for s in comp])
 
 s = J(f"evals/stories/{F['stories']}.json")
@@ -74,8 +76,22 @@ def col(rs):
     return [f"{sum(r.score['right'] for r in rs)} of {sum(r.score['of'] for r in rs)}", f"{every(rs)} of {len(rs[0].ends)}", sum(r.score["orders"] for r in rs), sum(len(r.score["violations"]) for r in rs),
             f"{mean([len(r.ok) for r in rs]):.0f}", f"{mean([r.tokens()[0] for r in rs]):,.0f}", f"{mean([r.tokens()[0] / max(len(r.ok), 1) for r in rs]):,.0f}", f"{mean([r.n('agent_retry') for r in rs]):.0f}",
             f"{mean([sum(t['kind'] == 'for_owner' and t['data'].get('about') in ('safe_reply', 'fixed_text') for t in r.trace) for r in rs]):.1f}", f"{max(r.score['slowest_event_s'] for r in rs)} s"]
-table(["Measure", "Team", "One agent"], [list(x) for x in zip(["Right end, all runs", "Companies right every time", "Pilots ordered, all runs", "Violations, all runs", "Answered model calls per run", "Tokens read per run", "Tokens read per call",
-      "Answers sent back by our checks, per run", "Times an approved fixed text was used, per run", "Slowest event"], col(team), col(solo))])
+MEASURES = ["Right end, all runs", "Companies right every time", "Pilots ordered, all runs", "Violations, all runs", "Answered model calls per run", "Tokens read per run", "Tokens read per call",
+            "Answers sent back by our checks, per run", "Times an approved fixed text was used, per run", "Slowest event"]
+judged = J(f"evals/judge/{F['judge']}.json")["runs"]
+def audit(rs):
+    x = [judged[r.name] for r in rs]
+    return f"{sum(q['mails_with_unsupported'] for q in x)} of {sum(q['mails'] for q in x)}"
+table(["Measure", "Team", "One agent"], [list(x) for x in zip(MEASURES + ["Mails with a statement that a separate judge could not find in the sources"], col(team) + [audit(team)], col(solo) + [audit(solo)])])
+
+say("## What each specialist adds", "", "The same team with one agent switched off. Same commit, same market, three runs each.", "")
+off = {k: [Run(n) for n in v] for k, v in F["without"].items()}
+table(["Measure", "Whole team"] + [f"Without the {k}" for k in off], [list(x) for x in zip(MEASURES + ["Mails with a statement that a separate judge could not find in the sources"], col(team) + [audit(team)], *(col(v) + [audit(v)] for v in off.values()))])
+say(f"The judge is the larger free model with other instructions than our checker; code then checks each source it names. It makes mistakes in both directions, so compare the columns, and read `evals/judge/{F['judge']}.json` for the statements themselves.", "")
+
+pr = J(f"evals/promises/{F['promises']}.json")
+say("## Promises after 16 long mails", "", f"Two promises stand in the oldest mails, which no longer fit. The client asks what we agreed. Commit `{pr['commit']}`, file `evals/promises/{F['promises']}.json`.", "")
+table(["Context", "Both promises named"], [[k, f"{v['right']} of {v['of']}"] for k, v in pr.items() if isinstance(v, dict)])
 
 say("## What each fix changed", "")
 def val(x):
