@@ -30,6 +30,7 @@ async def main():
     ap.add_argument("name"); ap.add_argument("--days", type=int, default=28); ap.add_argument("--env")
     ap.add_argument("--foreign", action="store_true", help="the same market with other tool, field and stage names")
     ap.add_argument("--companies", action="store_true", help="our copy of the real Market Week: companies with several people")
+    ap.add_argument("--week", help="another week for the same market: a file in market/weeks/, such as retail")
     ap.add_argument("--practice", action="store_true", help="the client's practice week as we recorded it")
     ap.add_argument("--no-models", action="store_true", help="a fixed stand-in answers instead of a model: shows the program without a key, with the first 14 companies")
     a = ap.parse_args()
@@ -52,8 +53,8 @@ async def main():
     if folder.exists():
         sys.exit(f"{folder} exists: every run gets its own name")
     folder.mkdir(parents=True)
-    store, market = Store(ROOT / "state" / f"{a.name}.db"), (Companies if a.companies or a.practice else Foreign if a.foreign else Market)(
-        **({"data": __import__("yaml").safe_load((ROOT / "market/practice.yaml").read_text(encoding="utf-8"))} if a.practice else {"prospects": FIRST} if a.no_models and not a.companies else {}))
+    store, market = Store(ROOT / "state" / f"{a.name}.db"), (Companies if a.companies or a.practice or a.week else Foreign if a.foreign else Market)(
+        **({"data": __import__("yaml").safe_load((ROOT / "market" / (f"weeks/{a.week}.yaml" if a.week else "practice.yaml")).read_text(encoding="utf-8"))} if a.practice or a.week else {"prospects": FIRST} if a.no_models and not a.companies else {}))
     llm = Stub() if a.no_models else LLM(store)
     front = Front(store, Registry(store), llm, transport(market, "t"))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()

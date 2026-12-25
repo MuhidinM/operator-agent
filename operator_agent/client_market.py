@@ -26,11 +26,27 @@ WEEK = re.compile(r"\bweek[\s-]?(\d{1,2})\b", re.I)
 MUST = re.compile(r"\b(?:deal[- ]?breakers?|no deal|or we walk|policy)\b|\b(?:requir\w*|needs?|must|mandatory|only|unless|without|cannot|have to|has to|insist\w*|non-negotiable|if you (?:do not|don't|can't|cannot))\b|\b(?:can|won|do|does)(?:'|’)t\b", re.I)
 
 
+def stems(t) -> set[str]:
+    """The longer words of a text, short forms such as HSM, and figures such as 99.99."""
+    return {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo", "type", "NOT", "NOTE"} | set(re.findall(r"\b[A-Z]{3,}\b|\d+(?:\.\d+)+", t)) - {"NOT", "NOTE", "CLAIM"}
+
+
 def hard_condition(words, answer, limit) -> bool:
     """Do they say it as a must, and is it about the thing we do not have? Both have to stand in the sentence the words come from."""
-    stems = lambda t: {w[:5] for w in re.findall(r"[a-z]{4,}", t.lower())} - {"have", "with", "suppo", "that", "deplo", "claim", "offer", "repor", "note", "custo", "type", "NOT", "NOTE"} | set(re.findall(r"\b[A-Z]{3,}\b|\d+(?:\.\d+)+", t)) - {"NOT", "NOTE", "CLAIM"}
     said = [s for s in re.split(r"(?<=[.!?])\s+", answer) if quoted(words, s)] or [answer]
     return any(MUST.search(s) and stems(s) & stems(limit) for s in said)
+
+
+def binding(mail, limit) -> bool:
+    """The same for a whole mail: "Do you have an HSM? We cannot buy without one." is a condition; "Do you have FedRAMP? It is no blocker." is a question."""
+    before = ""
+    for x in brief.sentences(mail):
+        free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b", x, re.I)
+        if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit)
+                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either)\b", x, re.I) and stems(before) & stems(limit)):
+            return True
+        before = x
+    return False
 
 
 class ClientMarket:
@@ -101,7 +117,7 @@ class ClientMarket:
         if c.get("product") and not pid:  # it is about something we do not sell here: our price stays
             self.note(event_id, "other_product", None, f"about {c['product']}, which we do not sell in this run; no price changed: {words[:300]}")
             return True
-        named = next((n for n in self._companies() if n.lower() in words.lower()), None)
+        named = next((n for x in brief.sentences(words) if brief.sums(x) and not re.search(r"\b(?:everyone|everybody|all)\b", x, re.I) for n in self._companies() if n.lower() in x.lower()), None)
         if named and (c["from_words"] or c["unread"]):  # a price for one company is never everybody's price
             c |= {"price_cents": None, "unread": False}
             self.note(event_id, "one_company", None, f"about {named} only; the list price stays as it is. A lower price for them needs a decision on their request: {words[:300]}")

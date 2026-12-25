@@ -246,10 +246,10 @@ class Actions:
         self.store.x("update actions set payload=?, approved=?, basis=? where run_id=? and key=? and state='waiting'",
                      json.dumps(p, ensure_ascii=False), mark, basis, self.run_id, a["key"])
 
-    def cancel(self, contact, why, kinds=None):
+    def cancel(self, contact, why, kinds=None, but=None):
         """Only what has certainly not been sent. What may have been sent is settled by run()."""
         for a in self.store.q("select key,kind from actions where run_id=? and contact=? and state in ('new','waiting')", self.run_id, contact):
-            if a["kind"] in ("update_deal", "hand_over") or kinds and a["kind"] not in kinds or a["key"] in self.sending:
+            if a["kind"] in ("update_deal", "hand_over") or kinds and a["kind"] not in kinds or a["key"] in self.sending or a["key"] == but:
                 continue
             self._set(a["key"], "cancelled", why=why, finished=time.time())
 

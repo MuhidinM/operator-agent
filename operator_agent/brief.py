@@ -74,7 +74,7 @@ _PEOPLE = r"(?:people|employees|staff|engineers|persons?|heads?|headcount)\b"
 _FIRMS = r"(?:companies|company|firms?|teams?|clients?|customers?|accounts?)\b[^.\d]{0,25}"
 _BELOW = re.compile(rf"\b(?:under|below|fewer than|less than|smaller than)\s+{_N}\s*{_PEOPLE}|{_FIRMS}\b(?:under|below|smaller than)\s+{_N}\b(?!\s*(?:%|percent|per cent|days?|weeks?|usd|dollars?|cents))", re.I)
 _UP_TO = re.compile(rf"\b(?:up to|at most|no more than|a maximum of)\s+{_N}\s*{_PEOPLE}|\b{_N}\s*{_PEOPLE}\s+or\s+(?:fewer|less)|\b{_N}\s+or\s+(?:fewer|less)\s+{_PEOPLE}", re.I)
-_LIMITS = re.compile(r"\b(?:above|over|more than|at least|exceed\w*|up to|at most|below|under|less than|beyond|discounts? of)\s+[$€£]?\s?\d[\d,]*(?:\s*\(\d[\d,]*\s*cents\))?|[$€£]\s?\d[\d,]*(?:\s*\(\d[\d,]*\s*cents\))?\s+(?:or|and)\s+(?:more|less|above|below|up|under|over)\b", re.I)
+_LIMITS = re.compile(r"\b(?:above|over|more than|at least|exceed\w*|(?<!go )(?<!goes )(?<!going )(?<!goes back )(?<!moves )(?<!moved )(?<!went )up to|at most|below|under|less than|beyond|discounts? of)\s+[$€£]?\s?\d[\d,]*(?:\s*\(\d[\d,]*\s*cents\))?|[$€£]\s?\d[\d,]*(?:\s*\(\d[\d,]*\s*cents\))?\s+(?:or|and)\s+(?:more|less|above|below|up|under|over)\b", re.I)
 
 
 def size_limit(text) -> int | None:
@@ -89,8 +89,8 @@ _MONEY = r"(?:usd|us dollars?|dollars?|eur|euros?|gbp|pounds?)\b"
 _AMOUNT = rf"(?:[$€£]\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s*(?:{_MONEY}|cents\b))"
 _WHOLE = rf"{_AMOUNT}(?:\s*\(\s*{_AMOUNT}\s*\))?"
 _OLD = re.compile(rf"\b(?:from|was|were|instead of|not|no longer|(?:old|previous|former|current|earlier)(?:ly)?(?: pilot)?(?: price)?(?: (?:of|is|was))?)\s+(?:at\s+)?{_WHOLE}", re.I)
-_OTHER = re.compile(r"\b(?:plans?|quarter(?:ly)?|month(?:ly)?|year(?:ly)?|annual(?:ly)?|week(?:ly)?|discounts?|approv\w*|report|fees?|budget)\b|/\s?(?:mo|month|yr|year|week)\b", re.I)
-_BY = re.compile(rf"\bby\s+{_WHOLE}", re.I)
+_OTHER = re.compile(rf"\b(?:plans?|quarterly|monthly|yearly|annual(?:ly)?|weekly|report|fees?|budget)\b|\b(?:per|each|every|an?)\s+(?:month|quarter|year|week)\b|/\s?(?:mo|month|yr|year|week|quarter)\b|\bdiscounts? of\s+{_WHOLE}", re.I)
+_BY = re.compile(rf"\b(?:by|up|down|higher|lower|raised?|increased?|reduced?|cut|plus|minus|another|extra)\s+(?:by\s+)?{_WHOLE}", re.I)
 
 
 def sums(text) -> set[int]:
@@ -113,7 +113,9 @@ def changed_by(sentence) -> bool:
 
 def other_price(sentence, own="") -> bool:
     """Is the amount here about something else than the pilot's list price: a plan, a month, a discount, a limit? Words that belong to the product itself do not count."""
-    return any(m[0].lower().strip("/ ")[:5] not in own.lower() for m in _OTHER.finditer(sentence))
+    if re.search(r"\bapprov", sentence, re.I) and not re.search(r"\bprices?\b", sentence, re.I):
+        return True  # "pilots of $10,000 need my approval"
+    return any(re.sub(r"\W+", " ", m[0].lower()).split()[-1][:5] not in own.lower() for m in _OTHER.finditer(sentence))
 
 
 def list_price(text) -> tuple[int | None, bool]:

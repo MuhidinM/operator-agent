@@ -53,7 +53,7 @@ _ORDER = "|".join([
     r"stop sending (?:me|us|these|this|your|any)\b",
     rf"(?:do not|don't|never|please no longer) (?:ever )?(?:contact|e-?mail|mail|write(?: to)?|message|call|bother) (?:{_US}|anymore|any more)\b",
     rf"(?:do not|don't|never) (?:ever )?send (?:(?:me|us) )?(?:any(?:thing)?(?: more| further| other)?|more|further)\b(?: {_MAIL}| like this| again|\s*(?:[.!,;]|$))",
-    r"(?:do not|don't|never) (?:ever )?reach out(?: to (?:me|us))?(?: again| any ?more)?\b",
+    r"(?:do not|don't|never) (?:ever )?reach out(?: to (?:me|us)\b| again\b| any ?more\b|\s*(?:[.!,;]|$))",
     rf"no more {_MAIL}\b",
 ])
 _LEAD_IN = (r"(?:(?:please|pls|kindly|so|just|and|but|also|ok(?:ay)?|hi|hello|again|no|no thanks?(?: you)?|thanks?(?: you)?|sorry|you (?:can|must|should|have to|need to)|(?:can|could|would|will) you(?: please)?"
@@ -82,6 +82,8 @@ def wants_stop(subject: str, body: str, more_words=()) -> str | None:
     if FIRST_LINE.match(subject) or lines and FIRST_LINE.match(lines[0]):
         return "clear"
     flat = " ".join(text.split())
+    if re.search(r"\b(?:e-?mail|mail|write|writing|message)\b[^.!?]{0,30}\b(?:better|instead|works|fine|enough|prefer\w*)\b|\bprefer\w* (?:e-?)?mails?\b", flat, re.I):
+        flat = re.sub(r"\b(?:do not|don't|never|stop) call(?:ing)? (?:me|us)\b", " ", flat, flags=re.I)  # no calls, but mail is welcome
     if any(CLEAR.search(t) or AT_START.search(t) for t in (flat, subject)):
         return "clear"
     if ANYWHERE.search(flat) or ANYWHERE.search(subject):

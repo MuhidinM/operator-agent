@@ -45,7 +45,7 @@ companies:
     size: 12
     right: [pilot_ordered]
     people:
-      - {id: q2_founder, name: Radek Pinnow, title: Founder, role: prospect-founder, asks: "Too many small bugs.", first: "Interesting, but could you do it for 20% less?", then: "Fine, that works. Go ahead with the pilot.", price: 3200}
+      - {id: q2_founder, name: Radek Pinnow, title: Founder, role: prospect-founder, asks: "Too many small bugs.", first: "Interesting, but could you do it for 20% less?", then: "Fine, that works. Go ahead with the pilot.", then_when: "3,200", price: 3200}
   - id: q3
     company: Quarrel Finance
     size: 120
