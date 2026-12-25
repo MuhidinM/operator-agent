@@ -105,7 +105,8 @@ class Context:
     def _company(self, contact, product, limit):
         c = self.store.contact(self.run_id, contact)
         b = json.loads(c["body"] or "{}")
-        return json.dumps({k: v for k, v in b.items() if k not in ("email", "stage", "do_not_contact")}, ensure_ascii=False)
+        # Without our own notes: in graded run 1 a question we may ask them was answered as if they had asked it
+        return json.dumps({k: v for k, v in b.items() if k not in ("email", "stage", "do_not_contact", "ask", "rank", "contact_id", "lead", "lead_stage")}, ensure_ascii=False)
 
     def _their_mail(self, contact, product, limit):
         return ""

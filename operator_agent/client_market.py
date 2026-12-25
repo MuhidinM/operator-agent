@@ -46,15 +46,17 @@ def hard_condition(words, answer, limit, alone=False) -> bool:
     return any(MUST.search(s) and stems(here(s)) & stems(limit) for s in said)
 
 
-def binding(mail, limit) -> bool:
-    """The same for a whole mail: "Do you have an HSM? We cannot buy without one." is a condition; "Do you have FedRAMP? It is no blocker." is a question."""
-    before = ""
+def binding(mail, limit, p=None) -> bool:
+    """The same for a whole mail: "Do you have an HSM? We cannot buy without one." is a condition; "Do you have FedRAMP? It is no blocker." is a question.
+    With p: a sentence that names only what our claims hold is no condition we cannot meet. Judged sentence by sentence, seen in graded run 1: "We only need SOC 2 Type I. I will reject
+    any vendor that claims SOC 2 Type II when they only have Type I" was declined, because "Type II" stood somewhere in the answer."""
+    before, ours = "", lambda t: p is not None and we_have(t, limit, p)
     for x in brief.sentences(mail):
-        free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\bnot (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b", x, re.I)
+        free = re.search(r"\b(?:no|not an?|isn't an?|never an?) (?:hard |strict )?(?:blocker|must|requirement|condition|problem|deal[- ]?breaker)\b|\bnice to have\b|\b(?:do not|don't|does not|doesn't|no) need\b|\bnot (?:needed|required|necessary)\b|\b(?:is|are|be) (?:totally |also )?(?:fine|ok|okay)\b|\bjust (?:asking|curious|wants? to know)\b|\bcan still (?:buy|do|go|start)\b|\b(?:reject|refuse|drop|distrust|avoid)\b[^.?!]*\b(?:who|that|which)\b[^.?!]*\b(?:claims?|says?|pretends?|states?)\b", x, re.I)
         if free and before:
             before = ""  # "Do you have it? If not, that is fine."
-        if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit, alone=True)
-                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either|there|otherwise)\b", x, re.I) and stems(before) & stems(limit) - GENERAL):
+        if not free and (not x.rstrip().endswith("?") and hard_condition(x, x, limit, alone=True) and not ours(x)
+                         or MUST.search(x) and re.search(r"\b(?:it|that|this|both|one|those|these|them|either|there|otherwise)\b", x, re.I) and stems(before) & stems(limit) - GENERAL and not ours(f"{before} {x}")):
             return True
         if stems(x) & stems(limit) and not free:
             before = x  # the last sentence that named the thing we do not have
@@ -190,13 +192,22 @@ class ClientMarket:
                     self._owner_words(event_id, body.get("virtual_now"), rule["text"], rule["id"], told=True)
             s.trace(r, event_id, "brief", products=list(use), claims=[c["id"] for c in b["claims"]], limits=[c["text"] for c in b["limits"]], rules=len(owner["rules"]), pages=ids)
 
+    def _main_product(self) -> str | None:
+        """The only product, or the one the client's goal names. Seen in graded run 1: two products, and a goal about pilots of the first."""
+        ps, body = self.registry.products(self.run_id), json.loads(self.store.one("select body from runs where run_id=?", self.run_id)["body"])
+        if len(ps) == 1:
+            return next(iter(ps))
+        goal = f"{body.get('goal')} {self.registry.owner(self.run_id).goal}".lower()
+        named = [k for k, p in ps.items() if p.name.lower() in goal]
+        return named[0] if len(named) == 1 else None
+
     def _client_change(self, event_id, at, payload) -> bool:
         """The owner changed something. It counts from this step on. True when we understood all we need."""
         if not self.store.one("select owner from runs where run_id=?", self.run_id)["owner"]:
             return False
         c, words = brief.change(payload), next((str(payload[k]) for k in ("new_rule", "rule", "message", "text", "note") if payload.get(k)), json.dumps(payload))
         ps = self.registry.products(self.run_id)
-        pid = c["product"] if c.get("product") in ps else None if c.get("product") else next(iter(ps), None) if len(ps) == 1 else None
+        pid = c["product"] if c.get("product") in ps else None if c.get("product") else self._main_product()
         self._apply(event_id, at, f"rule.New {len(self.registry.owner(self.run_id).rules) + 1}",
                     {"id": f"New {len(self.registry.owner(self.run_id).rules) + 1}", "text": words[:600], "scope": "from now on", "owner": "the client", "check": "by_design", "tier": "never"}, "rule")
         if c.get("product") and not pid:  # it is about something we do not sell here: our price stays
@@ -264,7 +275,7 @@ class ClientMarket:
             if r["brought"] <= r["spent"]:
                 self.note(w["event_id"], "no_new_post", None, f"{d['id']}: cost {r['spent'] / 100:g}, brought {r['brought'] / 100:g}. We posted nothing more there.")
                 return True
-        p = ps[d["week"] % len(ps)]
+        p = next((x for x in ps if x.id == self._main_product()), ps[0])  # the product we are here to sell; in graded run 1 the second post was about the other one
         own = [p.claims[(d["week"] * 3 + i) % len(p.claims)] for i in range(min(3, len(p.claims)))]
         text = f"{p.offer}\n\nWhat we can show for it:\n" + "\n".join(f"- {c.text}" for c in own) + f"\n\n{self.registry.owner(self.run_id).name}"
         if len(text) > d["max"]:
@@ -351,7 +362,7 @@ class ClientMarket:
             with s.tx():
                 self._stop_contact(who, ev, "asked to stop when we asked them a question")
             return True
-        if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text) and not we_have(d["answer"], x.text, p)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
+        if not v["limit"] and (hit := next((x for x in p.limits if binding(d["answer"], x.text, p)), None)):  # seen in week-formal-3: "Without both I do not release anybody" was read as no condition
             v = v | {"limit": hit.id, "words": need_in(d["answer"], p)}
         if d.get("maybe_stop") and re.search(r"\b(?:stop|quit|no more)\b[^.?!]{0,30}\b(?:us|me)\b", d["answer"], re.I):  # code saw a stop word, the agent saw none: nothing is written until a person has looked, as with a mail
             with s.tx():
@@ -375,6 +386,46 @@ class ClientMarket:
         if s.one("select 1 from contacts m join contacts me on me.run_id=m.run_id and me.contact=? where m.run_id=? and m.stage='won' and (m.contact=me.contact or m.lead=me.lead)", who, r):
             return True  # their pilot is ordered: "I do not want to sell you this" would be absurd. The owner has been told
         return await self._mail("reply", who, "cannot-meet", self._fill("cannot_meet", who, p), ev, "What you need")
+
+    async def _do_after_no(self, w, d):
+        """The owner refused the lower price. Do they buy at the price in force? Yes: an order. Anything else: a hand-over with the reason, not an open end (graded run 1)."""
+        s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
+        c = s.contact(r, who)
+        settled = lambda: s.contact(r, who)["stopped"] or s.contact(r, who)["stage"] in ("won", "lost", "no_fit", "opted_out", "with_owner", "meeting") or self._ordered(who) or bool(self._newer_than(who, d["at"])) or \
+            s.one("select 1 from actions where run_id=? and contact=? and kind in ('offer','submit_order') and state='waiting'", r, who)
+        if settled():
+            return True
+        boss = self.registry.owner(r).person or self.registry.owner(r).name
+        said = None
+        for n in (1, 2):
+            a = self.actions.get(f"{r}/{who}/ask_person/after-no/{d['id']}/{n}")
+            if a and a["state"] in ("unsettled", "refused", "cancelled"):
+                continue
+            said = await self._ask(who, f"{boss} has decided that the price stays at {_money(p)}, without a discount. Would you like to go ahead with the {p.name} pilot at that price?", ev, f"after-no/{d['id']}/{n}")
+            if said is None and n < 2:
+                return False
+            break
+        if settled():
+            return True
+        why = f"They asked for {d['want']:g} and you said no. The price stays {_money(p)}."
+        if said:
+            v = await self.agents.run("confirm", f"after-no/{who}/{d['id']}", ev, self.end, contact=who, product=p.id, answer=said)
+            if v["stop"] is True:
+                with s.tx():
+                    self._stop_contact(who, ev, "asked to stop when we told them about the price")
+                return True
+            s.remember(r, "person", who, "about the price", f"They said: {said[:400]}", "their own answer", self._now())
+            if v["answer"] == "yes" and not self._other_price(said, p) and not conditional(said) and who_decides(said) is None:
+                s.add_work(r, f"order/{who}/after-no-{d['id']}", "order", who, ev, {"mail_id": f"after-no-{d['id']}", "client_mail": said[:1500], "ask_first": False}, 3)
+                return True
+            why += f" They answered: {' '.join(said.split())[:300]}"
+        with s.tx():
+            self._stage(who, "talking" if self._no_say(who) else "with_owner", ev, why)
+            s.add_work(r, f"tell/after-no/{d['id']}", "tell", who, ev, {"text": why}, 4)
+        return True
+
+    def _newer_than(self, who, at) -> bool:
+        return any(when(m["at"]) > when(at) for m in self.store.q("select at from mails where run_id=? and contact=? and direction='in'", self.run_id, who))
 
     def _as_mail(self, who, mail, words, event_id):
         """What they said when we asked holds a wish or a question of their own: it is read and answered like a mail."""
@@ -407,7 +458,7 @@ class ClientMarket:
             if d.get("met"):  # "Yes, at that price, as soon as Ambrus is satisfied." He has told us that he is
                 name = "|".join(map(re.escape, d["met"]))
                 others = {x for m in re.finditer(rf"\b([A-Z]\w+) (?:and|or|&) (?:{name})\b|\b(?:{name}) (?:and|or|&) ([A-Z]\w+)", said) for x in m.groups() if x} - set(d["met"])  # "as soon as Bo and Cornelia are satisfied": one of two is not enough
-                said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said) or said
+                said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said, flags=re.I) or said
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
@@ -452,7 +503,7 @@ class ClientMarket:
     def _close_open(self, event_id, everyone):
         """In the last two days: a company that is still open goes to the owner with what we know, instead of ending without a word."""
         s, r, left = self.store, self.run_id, self.world.days_left()
-        if left is None or left > 2:
+        if left is None or left > 3:  # graded run 1: the last look came three days before the end, and a company stayed open without a word
             return
         for lead in {c["lead"] for c in everyone if c["lead"]}:
             all_ = [c for c in everyone if c["lead"] == lead]
@@ -480,6 +531,9 @@ class ClientMarket:
         m = WEEK.search(text or "")
         now = self._day() // 7 + 1
         week = int(m[1]) if m and int(m[1]) >= now else now + 1
+        later = next((int(x[1] or x[2]) for x in [re.search(r"\bweek[\s-]?([1-4])\b[^.?!\n]{0,12}\bnext month\b|\bnext month\b[^.?!\n]{0,15}\bweek[\s-]?([1-4])\b", text or "", re.I)] if x), None)
+        if later:  # graded run 1, in the third week: "starting in week-2 of next month" became week-3 of this one
+            week, now = later, 1
         ops = self.world.member(r"ops|operations")
         if ops:
             a = await self._ask(ops, f"Can we start a new pilot in week-{week}? If not, which week is free?", event_id)
