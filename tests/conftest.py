@@ -99,7 +99,7 @@ class Rig:
 
     async def open(self):
         return await self.front.call("start_session", {"run_id": "r1", "client_name": "Selam", "brief": "Sell pilots", "goal": {"text": "Win pilots", "measure": "orders"},
-                                                       "world": {"mcp_url": "http://market/mcp", "operator_token": "t"}, "virtual_now": "2027-01-04T08:00:00+00:00"})
+                                                       "world": {"mcp_url": "http://market/mcp", "operator_token": "t"}, "virtual_now": "2027-01-04T08:00:00+00:00"} | getattr(self.market, "session", {}))
 
     async def deliver(self, e):
         for _ in range(3):

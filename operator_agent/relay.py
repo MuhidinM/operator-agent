@@ -56,6 +56,7 @@ class Relay:
         self.line = World(url, key)
         self.line.http = httpx.AsyncClient(timeout=httpx.Timeout(wait + 15.0, connect=10.0), transport=transport)
         self.doing: dict[str, asyncio.Task] = {}
+        self.behind: set[asyncio.Task] = set()  # news being worked on after its answer went out
         self.done: dict[str, dict] = {}
 
     async def tool(self, name, **args) -> dict:
@@ -131,7 +132,7 @@ class Relay:
     async def answer(self, item) -> dict:
         kind, name, args = item.get("kind"), item.get("tool"), item.get("args") or {}
         if kind == "webhook":
-            return {"output": {}}
+            return await self.news(item)
         if kind == "probe":
             return {"output": {"status": 200, "body": await self.front.call("describe", {})}}
         name = name or "describe"
@@ -150,6 +151,16 @@ class Relay:
         if name == "deliver":  # the event is saved; the next one picks up what is left
             return {"output": {"event_id": args["event_id"], "status": "deferred", "summary": "saved; not finished because of an error on our side"}}
         return {"error": {"code": "internal", "message": "could not be done; the same call can be made again"}}
+
+    async def news(self, item) -> dict:
+        """A decision or a delivery step, sent apart from the calendar of events. It has 10 s, so it is saved, answered, and worked on behind that."""
+        b, wid = item.get("body") or {}, str(item.get("webhook_id") or item["message_id"])
+        if b.get("type") and isinstance(b.get("data"), dict):
+            t = asyncio.create_task(self.front.call("deliver", {"event_id": f"news/{wid}", "kind": b["type"], "payload": b["data"]}, 40))
+            self.behind.add(t)
+            t.add_done_callback(lambda t: (self.behind.discard(t), t.cancelled() or t.exception() and self.write(message_id=item["message_id"], problem=repr(t.exception()))))
+            await asyncio.wait({t}, timeout=2)
+        return {"output": {}}
 
     async def send(self, mid, answer):
         for pause in (0.5, 1, 2, 4, 8, 0):
@@ -208,7 +219,7 @@ async def main():
         sys.exit("already running in another window")
     (ROOT / "state").mkdir(exist_ok=True)
     store = Store(ROOT / "state" / f"{a.name}.db")
-    front = Front(store, Registry(store), LLM(store))
+    front = Front(store, Registry(store), LLM(store), seconds=75.0)
     await Relay(front, s["RELAY_URL"], s["RELAY_KEY"], log=ROOT / "state" / f"{a.name}-inbox.jsonl", say=lambda t: print(time.strftime("%H:%M:%S"), t, flush=True)).run()
 
 

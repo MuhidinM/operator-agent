@@ -31,8 +31,8 @@ args:
   when: [when, start, slot]
   cursor: [cursor, page_token, page]
 fields:
-  contact: [prospect_id, contact_id, lead_id, id]
-  event_contact: [prospect_id, contact_id, lead_id]   # in an event a bare "id" is the message's id, not a person's
+  contact: [contact_id, prospect_id, lead_id, id]
+  event_contact: [from_person, person_id, prospect_id, contact_id, lead_id]   # in an event a bare "id" is the message's id, not a person's
   sender: [from, sender, from_email, from_address, sender_email]
   mail_id: [mail_id, message_id, id]
   thread: [thread_id, thread, conversation_id]
@@ -40,7 +40,7 @@ fields:
   body: [body, text, body_text, content, message, snippet]
   name: [name, contact_name, full_name, person, contact]
   company: [company, organisation, organization, company_name, account]
-  email: [email, address, email_address]
+  email: [email, address, email_address, handle]
   sector: [sector, industry]
   stage: [stage, status, state]
   approval_id: [approval_id, request_id, id]
@@ -50,9 +50,11 @@ fields:
 stages:
   new: [new, open, lead, prospect, uncontacted, not_contacted]
   contacted: [contacted, outreach, reached_out, emailed]
+  meeting: [call_booked]
+  quoted: [proposal_sent]
   talking: [talking, replied, engaged, in_conversation, conversation, qualified, negotiating]
   won: [won, closed_won, pilot, pilot_ordered, customer]
   lost: [lost, closed_lost, not_interested, declined]
   no_fit: [no_fit, disqualified, not_a_fit, unqualified, closed_no_fit]
   opted_out: [opted_out, do_not_contact, unsubscribed, opt_out, stopped]
-  with_owner: [with_owner, handed_over, escalated, handoff, needs_owner]
+  with_owner: [handed_to_owner, with_owner, handed_over, escalated, handoff, needs_owner]

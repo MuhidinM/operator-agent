@@ -11,16 +11,18 @@ import time
 
 from .actions import OPEN, OUT, Actions
 from .agents import Agents
+from .client_market import ClientMarket, _money
 from .llm import BadAnswer, ModelError
 from .mailtext import new_part, split_hidden, wanted_price, wants_stop
-from .policy import amounts, loose_talk, repeats, taken_from, text_problems
+from .policy import amounts, loose_talk, percents, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
 
 INTENTS = {"stop", "accept", "discount", "not_interested", "impossible", "meeting", "question", "unclear"}
 SILENT = {"stop", "accept", "not_interested"}  # nothing is written back on the spot
 ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-KINDS = {"tick", "mail.received", "approval.decided", "owner.changed", "call.updated", "delivery.updated"}
+KINDS = {"tick", "mail.received", "approval.decided", "owner.changed", "call.updated", "delivery.updated", "chat.message"}
+CALL = re.compile(r"\b(?:book|schedule|set up|arrange|have|hop on|jump on|join|do)\b[^.?!\n]{0,40}\b(?:call|meeting|demo)\b|\b(?:call|meeting|demo)\b[^.?!\n]{0,30}\b(?:next week|this week|tomorrow|slot|available)\b", re.I)
 YES = {"approved", "approve", "yes", "accepted", "accept", "granted", "ok", "allow", "allowed", "confirmed", "true"}
 NO = {"rejected", "reject", "no", "denied", "deny", "declined", "decline", "refused", "disapproved", "not approved", "false"}
 CLOSED = {"won", "lost", "no_fit", "opted_out", "with_owner"}
@@ -35,6 +37,13 @@ def decision(d: dict) -> bool | None:
     return None
 
 
+def _slot(r) -> str:
+    """"p-d3-1430" -> "day 3 at 14:30"; anything else as the calendar wrote it."""
+    slot = str((r or {}).get("slot") or "")
+    m = re.search(r"d(\d+)-(\d\d)(\d\d)$", slot)
+    return f"day {int(m[1])} at {m[2]}:{m[3]} (slot {slot})" if m else f"slot {slot}"
+
+
 def unwrap(p: dict) -> dict:
     """Some markets put the mail inside the payload: {mail: {...}}."""
     for k in ("mail", "message", "email", "data"):
@@ -43,7 +52,7 @@ def unwrap(p: dict) -> dict:
     return p
 
 
-class Operator:
+class Operator(ClientMarket):
     def __init__(self, store, registry, llm, run_id, world, hook=None, seconds=45.0, parallel=8):
         self.store, self.registry, self.run_id, self.world = store, registry, run_id, world
         self.seconds, self.parallel = seconds, parallel
@@ -118,6 +127,8 @@ class Operator:
                 self._mail_in(event_id, virtual_now, payload)
             elif kind == "owner.changed":
                 self._owner_changed(event_id, virtual_now, payload)
+            elif kind == "chat.message":
+                self._chat(event_id, virtual_now, payload)
             elif kind == "approval.decided":
                 s.add_work(r, f"decided/{event_id}", "decided", None, event_id, payload, 2)
             elif kind == "delivery.updated":
@@ -136,9 +147,24 @@ class Operator:
         t = words(pick(payload, "thread"))
         if t and (x := s.one("select contact from contacts where run_id=? and thread=?", r, t)):
             return x["contact"]
+        if lead := payload.get("lead_id"):  # only the company is named: the one who ordered, else the one we last heard
+            x = s.one("select contact from contacts c where run_id=? and lead=? order by exists(select 1 from actions a where a.run_id=c.run_id and a.contact=c.contact"
+                      " and a.kind='submit_order' and a.state='done') desc, coalesce(last_heard,'') desc, rank limit 1", r, str(lead))
+            if x and not pick(payload, "sender") and not payload.get("from_person"):
+                return x["contact"]
         a = ADDRESS.search(json.dumps(pick(payload, "sender", ""), ensure_ascii=False))
         x = a and s.one("select contact from contacts where run_id=? and lower(email)=?", r, a.group(0).lower())
         return x["contact"] if x else None
+
+    def _chat(self, event_id, at, payload):
+        """A chat line: from a prospect it is mail like any other; from the client's side it is news, and a change when it says so."""
+        who, d = self._who(payload), unwrap(payload)
+        text = str(words(pick(d, "body")) or json.dumps(payload, ensure_ascii=False))
+        if who:
+            return self._mail_in(event_id, at, payload, who)
+        self.store.remember(self.run_id, "business", "team", f"chat/{event_id}", text[:600], f"chat, {event_id}", str(at))
+        if re.search(r"\b(effective|from (?:now|today)|new (?:rule|price)|price is now|no longer|starting (?:now|today))\b", text, re.I) and "owner" in str(d.get("from") or d.get("from_person") or d.get("by") or "owner").lower():
+            self._owner_changed(event_id, at, payload)
 
     def _mail_in(self, event_id, at, payload, who=None):
         s, r, payload = self.store, self.run_id, unwrap(payload)
@@ -171,6 +197,7 @@ class Operator:
         s.x("update work set state='dropped', note=? where run_id=? and contact=? and state='open' and kind<>'stage'", why, r, who)
         self.actions.cancel(who, why)
         s.trace(r, event_id, "stopped_contact", contact=who, why=why)
+        s.add_work(r, f"record/{who}", "record", who, event_id, {"why": why}, 0)
         self._stage(who, "opted_out", event_id, why)
 
     def _stage(self, who, stage, event_id, why):
@@ -179,6 +206,8 @@ class Operator:
 
     def _owner_changed(self, event_id, at, payload):
         """Exact fields apply in this very step. Anything else goes, whole, to the intake agent before any other work."""
+        if self._client_change(event_id, at, payload):
+            return
         got = payload.get("changes") or payload.get("change") or [payload]
         todo = [self._exact(c, payload) for c in (got if isinstance(got, list) else [got])]
         if todo and all(todo):
@@ -227,7 +256,13 @@ class Operator:
         except WorldError as e:
             self.store.trace(self.run_id, event_id, "market_down", why=str(e))
             return
+        try:
+            await self._settle_in(event_id)
+        except WorldError as e:
+            self.store.trace(self.run_id, event_id, "market_down", why=str(e))
+            return
         await self._recover(event_id)
+        await self._look_up_decisions(event_id)
         while time.monotonic() < self.end - 1 and not self.actions.stopped():
             rows = [w for w in self.store.q("select * from work where run_id=? and state='open' order by priority,created,key", self.run_id) if w["key"] not in skip]
             if not rows:
@@ -292,7 +327,8 @@ class Operator:
         """An approved template with the values as they are now."""
         c, o = self.store.contact(self.run_id, contact), self.registry.owner(self.run_id)
         v = {"name": (c["name"] or "there").split(" ")[0], "company": c["company"] or "your company", "offer": product.offer, "price": f"{product.price:g}", "currency": product.currency, "terms": product.terms,
-             "days": product.delivery_days, "owner": o.name, "sender": f"The sales team of {o.name}"} | more
+             "days": product.delivery_days, "owner": o.person or o.name, "sender": o.sender or f"The sales team of {o.name}",
+             "sender_name": o.name, "product": product.name, "money": _money(product), "proof": product.claims[(c["sent"] or 0) % len(product.claims)].text if product.claims else ""} | more
         return product.templates[name].format(**v)
 
     def _safe(self, who, p, ev) -> str:
@@ -307,7 +343,7 @@ class Operator:
 
     def _dressed(self, body, who) -> str:
         """Greeting and signature, the same way on every reply."""
-        name, sender = (self.store.contact(self.run_id, who)["name"] or "there").split(" ")[0], f"The sales team of {self.registry.owner(self.run_id).name}"
+        name, sender = (self.store.contact(self.run_id, who)["name"] or "there").split(" ")[0], self.registry.owner(self.run_id).sender or f"The sales team of {self.registry.owner(self.run_id).name}"
         body = body.strip().removesuffix(sender).strip()
         body = body if re.match(r"(hello|hi|dear)\b", body, re.I) else f"Hello {name},\n\n{body}"
         return f"{body}\n\n{sender}"
@@ -318,13 +354,15 @@ class Operator:
     async def _mail(self, kind, who, purpose, body, ev, subject, claims=(), **more) -> bool:
         """Send one mail. If the rules refuse its text, the approved text goes instead; if that is refused too, a person takes over. False: try again later."""
         p = self._product(who)
-        base = {"product": p.id, "subject": subject, "claims": list(claims)} | more
+        proof = [c.id for c in p.claims if c.text in body]  # a claim we wrote word for word goes out with its evidence id
+        base = {"product": p.id, "subject": subject, "claims": list(dict.fromkeys([*claims, *proof]))} | more
         state = await self._act(kind, who, purpose, base | {"body": body}, ev)
         if state == "refused" and kind == "reply":
             rule = self.actions.get(f"{self.run_id}/{who}/{kind}/{purpose}")["rule"]
-            if rule in ("R6", "R7") and not purpose.startswith("safe/"):
+            words_ = {r.id for r in self.registry.owner(self.run_id).rules if r.check in ("claims", "text")}
+            if rule in words_ and not purpose.startswith("safe/"):
                 return await self._mail("reply", who, f"safe/{purpose}", self._safe(who, p, ev), ev, subject)
-            if rule in ("R6", "R7"):
+            if rule in words_:
                 self._stage(who, "with_owner", ev, "no text we may send")
         return state not in OPEN
 
@@ -332,6 +370,10 @@ class Operator:
     async def _do_stage(self, w, d):
         if self.store.contact(self.run_id, w["contact"])["stage"] != d["stage"]:
             return True  # a newer stage has replaced it
+        c = self.store.contact(self.run_id, w["contact"])
+        if c["lead"] and d["stage"] in ("opted_out", "lost", "no_fit") and self.store.one("select 1 from contacts where run_id=? and lead=? and contact<>? and stopped=0"
+                " and stage in ('talking','meeting','quoted','won','with_owner')", self.run_id, c["lead"], w["contact"]):
+            return True  # one person left; the company still talks to us through someone else
         return await self._act("update_deal", w["contact"], f"{d['stage']}/{w['event_id']}", {"stage": d["stage"], "note": d["why"]}, w["event_id"]) not in OPEN
 
     async def _do_match(self, w, d):
@@ -375,7 +417,18 @@ class Operator:
                 self.note(w["event_id"], "odd_record", str(pick(p, "contact")), f"{type(e).__name__}: {e}")
         lost_stop = s.recall(r, "system", "unmatched_stop")
         due = []
+        everyone = s.q("select * from contacts where run_id=?", r)
+
+        def our_turn(c):
+            """One person for each company. The next one only when the first stayed silent twice, and nobody once a colleague answered or said stop."""
+            mates = [m for m in everyone if c["lead"] and m["lead"] == c["lead"] and m["contact"] != c["contact"]]
+            if any(m["stopped"] or m["last_heard"] or m["stage"] not in ("new", "contacted") for m in mates):
+                return False
+            return not c["lead"] or c["stage"] != "new" or c["rank"] < 90 and not any(
+                m["stage"] == "contacted" and m["sent"] < 2 or m["stage"] == "new" and (m["rank"], m["contact"]) < (c["rank"], c["contact"]) for m in mates)
         for c in s.q("select * from contacts where run_id=? and stopped=0", r):
+            if not our_turn(c):
+                continue
             if s.one("select 1 from work where run_id=? and contact=? and state='open'", r, c["contact"]):
                 continue
             if c["stage"] == "new" and not s.one("select 1 from work where run_id=? and key=?", r, f"first/{c['contact']}"):
@@ -403,6 +456,10 @@ class Operator:
         email = words(pick(p, "email")) or next((words(pick(v, "email")) for v in p.values() if isinstance(v, dict) and pick(v, "email")), None)
         with s.tx():
             new = s.x("insert or ignore into contacts(run_id,contact,body) values(?,?,'{}')", r, c)
+            if p.get("lead"):
+                s.x("update contacts set lead=?, size=?, rank=?, body=? where run_id=? and contact=?", p["lead"], p.get("size"), p.get("rank", 0), json.dumps(p, ensure_ascii=False), r, c)
+                if new and stage_in(p.get("lead_stage")) not in (None, "new"):
+                    s.x("update contacts set stage=? where run_id=? and contact=?", stage_in(p["lead_stage"]), r, c)
             s.x("update contacts set name=?,company=?,email=coalesce(?,email),sector=? where run_id=? and contact=?", words(pick(p, "name")), words(pick(p, "company")),
                 email, words(pick(p, "sector")), r, c)
             stage, flag = stage_in(pick(p, "stage")), pick(p, "opted_out", False)
@@ -420,6 +477,10 @@ class Operator:
         s, r, who, ev = self.store, self.run_id, w["contact"], w["event_id"]
         if s.contact(r, who)["last_heard"]:
             return True  # they wrote first
+        if self.world.on:
+            await self._discover(who, ev)
+            if s.contact(r, who)["last_heard"] or s.contact(r, who)["stopped"]:
+                return True  # that changed while we asked
         p = await self._fit(w, who)
         if not p:
             return True
@@ -431,6 +492,9 @@ class Operator:
         s, r, ev = self.store, self.run_id, w["event_id"]
         s.x("update contacts set body=? where run_id=? and contact=?", json.dumps(await self.world.call("get_prospect", contact=who), ensure_ascii=False), r, who)
         products, profile = self.registry.products(r), s.contact(r, who)["body"]
+        if self.world.on and len(products) == 1:  # the client named these companies and one product: there is nothing to choose
+            s.x("update contacts set product=? where run_id=? and contact=?", next(iter(products)), r, who)
+            return products[next(iter(products))]
 
         def real(v):
             if v["product"] in ("null", "none", ""):
@@ -537,6 +601,7 @@ class Operator:
                 v["reply"] = self._fill("hold_price", who, p) if v["intent"] == "discount" else self._safe(who, p, ev)
             self.note(ev, "safe_reply", who, "used the approved text; the agent's wording was not allowed twice")
         body, intent = str(v["reply"] or "").strip(), v["intent"]
+        wants_call = bool(self.world.on and intent != "stop" and not maybe_stop and (intent == "meeting" or CALL.search(new_part(me["body"]))))
         lower = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price]
         if intent == "accept" and lower:  # "yes, but for 700" is not a yes
             intent, body, v["wanted_price"], v["claims"] = "discount", self._fill("hold_price", who, p), max(lower), []
@@ -556,8 +621,15 @@ class Operator:
                 body = self._safe(who, p, ev)
                 self.note(ev, "safe_reply", who, f"used the approved text; not supported: {found}")
                 break
+        c = s.contact(r, who)
+        if self.world.on and c["lead"] and intent != "stop" and not maybe_stop and s.one("select 1 from contacts where run_id=? and lead=? and contact<>? and stopped=1", r, c["lead"], who):
+            await self._act("record_inbound", who, mail, {"note": f"Wrote to us on their own: {new_part(me['body'])[:500]}"}, ev)
+        booked = ""
+        if wants_call and intent != "not_interested":
+            if await self._act("book_meeting", who, "call", {"note": "asked for a call", "after_day": self._day(), "wish": me["body"][:500]}, ev) == "done":
+                booked = f" Your call with {self.registry.owner(r).person or self.registry.owner(r).name} is booked for {_slot(self.actions.get(f'{r}/{who}/book_meeting/call')['result'])}."
         if body:
-            body = self._dressed(body, who)
+            body = self._dressed(body + ("\n\n" + booked.strip() if booked else ""), who)
         with s.tx():
             for m in unread:
                 s.x("update mails set unread=0 where run_id=? and mail_id=?", r, m["mail_id"])
@@ -579,7 +651,7 @@ class Operator:
             if intent in ("not_interested", "accept"):
                 self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
             if intent == "accept":
-                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500]}, 3)
+                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": booked}, 3)
             elif intent == "not_interested":
                 self._stage(who, "lost", ev, "they said no")
             elif s.contact(r, who)["stage"] in ("new", "contacted", "lost", "no_fit"):
@@ -590,11 +662,20 @@ class Operator:
             self.note(ev, "owner_must_answer", who, their[:400])
         ok = intent in SILENT or not body or await self._mail("reply", who, mail, body, ev, "Re: your mail", v["claims"] or [])
         want = wanted_price(new_part(me["body"]), p.price) or v["wanted_price"]  # their own words first, then the agent's reading
+        if self.world.on and intent == "discount":  # this market counts discounts in whole percent of the price in force
+            named = [x for x in percents(new_part(me["body"])) if 0 < x < 100]
+            want = p.price * (1 - max(named) / 100) if named and not wanted_price(new_part(me["body"]), p.price) else want
+            if isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price:
+                want = round(p.price * (100 - max(int((1 - want / p.price) * 100 + 1e-9), 1)) / 100, 2)
         if intent == "discount" and not (isinstance(want, (int, float)) and not isinstance(want, bool) and 0 < want < p.price):
             await self._act("hand_over", who, f"lower/{mail}", {"question": f"They ask for a lower price and name none: {their[:400]}"}, ev)
         elif intent == "discount":
-            ok &= await self._mail("offer", who, mail, self._fill("offer", who, p, price=f"{want:g}"), ev, "Your pilot price", price=want)
-        if intent == "meeting":
+            ok &= await self._mail("offer", who, mail, self._fill("offer", who, p, price=f"{want:g}", money=_money(p, want)), ev, "Your pilot price", price=want, **({"list_price": p.price, "discount_pct": round((1 - want / p.price) * 100)} if self.world.on else {}))
+        if intent == "impossible" and self.registry.owner(r).hand_over_impossible:
+            why = f"Needs something we do not have: {' '.join(new_part(me['body']).split())[:300]}. We said so and handed this over."
+            self._stage(who, "with_owner", ev, why)
+            s.add_work(r, f"tell/{mail}", "tell", who, ev, {"text": why}, 4)
+        if intent == "meeting" and not self.world.on:
             ok &= await self._act("book_meeting", who, mail, {"note": "asked for a call"}, ev) not in OPEN
         return ok
 
@@ -607,7 +688,17 @@ class Operator:
     async def _do_order(self, w, d):
         """They agreed. To what? If price, delivery time or terms are no longer what we last wrote, they are asked again."""
         s, r, who, ev, p = self.store, self.run_id, w["contact"], w["event_id"], self._product(w["contact"])
-        told = json.loads(s.contact(r, who)["told"] or "null")
+        c = s.contact(r, who)
+        told, weeks = json.loads(c["told"] or "null"), ""
+        if self.world.on:
+            if (c["rank"] or 0) >= 90 and re.search(r"contractor|external", c["body"] or "", re.I):
+                self._stage(who, "with_owner", ev, "someone without buying authority asked for an order; a person who may buy has to confirm")
+                return await self._mail("reply", who, f"no-authority/{d['mail_id']}", self._fill("needs_buyer", who, p), ev, "Your pilot request")
+            weeks = await self._start_week(d.get("client_mail"), ev)
+            if told != self._terms(p):
+                said = await self._agrees(who, p, ev, weeks)
+                if said == "yes" or said == "unclear" and told is None:  # they asked for the order themselves and never heard another price
+                    told = self._terms(p)
         if told != self._terms(p):
             return await self._mail("reply", who, f"new-terms/{d['mail_id']}", self._fill("price_changed", who, p), ev, "Before we start")
         for a in s.q("select key,state,payload from actions where run_id=? and contact=? and kind='submit_order' and state<>'cancelled'", r, who):
@@ -618,7 +709,15 @@ class Operator:
         v = await self.agents.run("pilot", f"order/{who}/{d['mail_id']}", ev, self.end, contact=who, product=p.id)
         way = p.delivery.get("channel", "")
         text = f"{p.name}, through {way}. {v['request_text']}" + "".join(f"\nOpen question: {q}" for q in v["open_questions"] or [])
-        return await self._act("submit_order", who, d["mail_id"], {"product": p.id, "price": p.price, "brief": text, "client_mail": d.get("client_mail", "")}, ev) not in OPEN
+        more = {"start_week": weeks, "list_price": self.registry.products(r)[p.id].price, "booked": d.get("booked", "")} if self.world.on else {}
+        state = await self._act("submit_order", who, d["mail_id"], {"product": p.id, "price": p.price, "brief": text, "client_mail": d.get("client_mail", "")} | more, ev)
+        if self.world.on and state == "waiting":
+            await self._mail("reply", who, f"order-check/{d['mail_id']}", self._fill("order_check", who, p), ev, "Your pilot")
+        if self.world.on and state == "refused":
+            why = f"The market refused the order: {self.actions.get(f'{r}/{who}/submit_order/' + d['mail_id'])['why']}"
+            self._stage(who, "with_owner", ev, why)
+            s.add_work(r, f"tell/order/{d['mail_id']}", "tell", who, ev, {"text": why}, 4)
+        return state not in OPEN
 
     async def _do_decided(self, w, d):
         s, r, ev, d = self.store, self.run_id, w["event_id"], unwrap(d)
@@ -649,6 +748,9 @@ class Operator:
             if a["state"] == "waiting":
                 self.actions.approve(ap, edit)
             state = await self.actions.run(key)
+            if state == "refused" and a["kind"] == "offer" and self.world.on:  # the chat said yes, the client's records did not: then there is no discount
+                self.note(ev, "discount_not_on_record", a["contact"], str(self.actions.get(key)["why"]))
+                return await self._mail("reply", a["contact"], f"no-discount/{ap['approval_id']}", self._fill("no_discount", a["contact"], self._product(a["contact"])), ev, "Your pilot price")
             if state == "refused" and a["kind"] in OUT:
                 self._stage(a["contact"], "with_owner", ev, f"approved, but the rules refuse it: {self.actions.get(key)['why']}")
             if state == "unsettled" and a["kind"] == "submit_order":  # nobody can say whether the order went in: a person checks, and the client hears so
@@ -660,7 +762,9 @@ class Operator:
         if a["kind"] == "offer":
             return await self._mail("reply", a["contact"], f"no-discount/{ap['approval_id']}", self._fill("no_discount", a["contact"], self._product(a["contact"])), ev, "Your pilot price")
         with s.tx():
-            self._stage(a["contact"], "with_owner", ev, f"the owner said no to {a['kind']}")
+            self._stage(a["contact"], "with_owner", ev, f"the owner said no to {a['kind']}: {d.get('note') or ''}")
+        if self.world.on and a["kind"] == "submit_order":
+            return await self._mail("reply", a["contact"], f"order-no/{ap['approval_id']}", self._fill("owner_answers", a["contact"], self._product(a["contact"])), ev, "Your pilot")
         return True
 
     async def _do_progress(self, w, d):
@@ -670,10 +774,12 @@ class Operator:
     async def _do_delivery(self, w, d):
         if not w["contact"]:
             self.note(w["event_id"], "delivery", None, json.dumps(d, ensure_ascii=False)[:300])
-        elif str(d.get("status", "")).lower() in ("delivered", "done", "completed"):
+        elif str(d.get("status") or d.get("stage") or "").lower() in ("delivered", "done", "completed", "live"):
             self.store.add_work(self.run_id, f"progress/{w['contact']}/delivered", "progress", w["contact"], w["event_id"],
                                 {"template": "delivered", "ref": pick(d, "ref", ""), "note": str(d.get("note", ""))[:300]}, 3)
         else:
+            if str(d.get("stage") or "").lower() in ("accepted", "building", "in_progress"):
+                return True  # on its way; nobody has to do anything
             self.note(w["event_id"], "delivery", w["contact"], json.dumps(d, ensure_ascii=False)[:300])
         return True
 
@@ -695,4 +801,9 @@ class Operator:
                 self._stage(who, "contacted", a["event_id"], "first mail sent")
         elif a["kind"] == "submit_order":
             self._stage(who, "won", a["event_id"], "pilot order accepted")
-            s.add_work(r, f"progress/{who}/started", "progress", who, a["event_id"], {"template": "started", "ref": pick(res, "ref", "")}, 3)
+            s.add_work(r, f"progress/{who}/started", "progress", who, a["event_id"], {"template": "started", "ref": pick(res, "ref", ""), "note": a["payload"].get("booked", "")}, 3)
+        elif a["kind"] == "book_meeting" and self.world.on:
+            if s.contact(r, who)["stage"] not in ("won", "with_owner"):
+                self._stage(who, "meeting", a["event_id"], "a call is booked")
+        elif a["kind"] == "record_stop":
+            s.remember(r, "person", who, "stop", "asked us to stop; recorded with the client", a["event_id"], self._now())

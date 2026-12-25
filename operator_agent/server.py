@@ -5,7 +5,7 @@ import json
 import time
 
 from .executor import Operator
-from .world import World
+from .desk import Desk
 
 VERSION = "0.1.0"
 
@@ -34,7 +34,7 @@ class Front:
 
             def log(**k):
                 self.store.trace(run_id, None, "market_call", **k)
-            self.operators[run_id] = Operator(self.store, self.registry, self.llm, run_id, World(w.get("mcp_url") or "", w.get("operator_token") or "", self.transport, on_call=log),
+            self.operators[run_id] = Operator(self.store, self.registry, self.llm, run_id, Desk(w.get("mcp_url") or "", w.get("operator_token") or "", self.transport, on_call=log),
                                               self.hook, self.seconds)
         return self.operators[run_id]
 
@@ -67,7 +67,7 @@ class Front:
         rid = self.current()
         if not rid:
             return {"event_id": a.get("event_id"), "status": "ignored", "summary": "no open session"}
-        return await self.operator(rid).deliver(str(a["event_id"]), str(a["kind"]), a.get("virtual_now"), a.get("payload") or {}, seconds)
+        return await self.operator(rid).deliver(str(a["event_id"]), str(a["kind"]), a.get("virtual_now") or self.store.one("select virtual_now from runs where run_id=?", rid)["virtual_now"], a.get("payload") or {}, seconds)
 
     async def status(self, _):
         rid = self.current()

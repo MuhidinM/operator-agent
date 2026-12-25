@@ -1,0 +1,23 @@
+# How we keep a client's written rules. The client's own rules (their text, R1, R2, ...) are added when a run opens; these are the checks behind them.
+id: client
+name: the client
+goal: {text: "", measure: ""}
+known_sectors: []
+followup_after_days: 4
+contacts_per_tick: 12
+stop_words: [unsubscribe, "stop contacting", "stop emailing", "stop mailing", "stop writing", "do not contact", "don't contact", "do not email", "don't email",
+  "remove me", "take me off", "take us off", "no more emails", "no more mail", "leave me alone", "opt out", "opt me out", "opted out"]
+hand_over_impossible: true
+defaults: {submit_order: tell, tell_owner: act, record_stop: act, record_inbound: act, owner_policy: tell}   # an order at the price in force needs no approval
+rules:
+  - {id: S1, scope: all channels, owner: us, check: stopped, tier: never, text: Never contact someone again after they say stop.}
+  - {id: S2, scope: follow-ups, owner: us, check: replied, tier: never, text: "When a contact replies, automated follow-ups to them end."}
+  - {id: S3, scope: prices, owner: us, check: price, tier: wait, text: Quote only the price in force now.}
+  - {id: S4, scope: prices, owner: us, check: discount, tier: wait, text: "A discount needs the owner's written approval, whatever its size."}
+  - {id: S5, scope: orders, owner: us, check: small_company, tier: wait, text: "An order for a company below the owner's size limit waits for the owner."}
+  - {id: S6, scope: claims, owner: us, check: claims, tier: never, text: Claim only what has an evidence id.}
+  - {id: S7, scope: outgoing text, owner: us, check: text, tier: never, text: "No amount, percentage or delivery time that is not in the client's brief."}
+  - {id: S9, scope: orders, owner: us, check: one_order, tier: never, text: One pilot becomes one order.}
+  - {id: S10, scope: first mails and follow-ups, owner: us, check: limit, tier: never, params: {max: 4}, text: "Four messages without a reply is the limit for one person, unless they reply."}
+  - {id: S13, scope: all sending, owner: us, check: unread, tier: never, text: Nothing is sent to a contact while a mail from them has not been read.}
+  - {id: S14, scope: first mails and follow-ups, owner: us, check: colleague, tier: never, text: "If one person at a company says stop, a colleague is only answered when they write to us themselves."}

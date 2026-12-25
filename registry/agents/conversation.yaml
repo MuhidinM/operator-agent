@@ -17,6 +17,7 @@ context:
   - {part: company, max_tokens: 400}
   - {part: promises, max_tokens: 400}
   - {part: memory, max_tokens: 400}
+  - {part: team, max_tokens: 500}
   - {part: owner_preferences, max_tokens: 200}
   - {part: thread, max_tokens: 2500}
 output:

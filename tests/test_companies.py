@@ -1,0 +1,71 @@
+"""The agent in a copy of the real Market Week: companies with several people, the client's own brief, a CRM with its own rules."""
+import pytest
+
+from market.companies import Companies
+from tests.conftest import Stub
+
+
+class Model(Stub):
+    def conversation(self, u):
+        import re
+        mail = re.findall(r'<mail from="PROSPECT[^>]*>\n(.*?)\n</mail>', u, re.S)[-1].lower()
+        base = {"claims": [], "wanted_price": None, "item": None, "ask_owner": None, "facts": [], "promises": []}
+        for words, intent, reply in (("take me off", "stop", ""), ("20% less", "discount", "The pilot price is $4,000. I will ask the owner."),
+                                     ("go ahead", "accept", ""), ("order the pilot", "accept", ""), ("fedramp", "impossible", "We do not have FedRAMP or a dedicated HSM."),
+                                     ("have a call", "meeting", "Gladly."), ("three pilots", "impossible", "We cannot do that.")):
+            if words in mail:
+                return base | {"intent": intent, "reply": reply}
+        return base | {"intent": "question", "reply": "Every change passes lint, typecheck and regression tests before merge. The pilot price is $4,000."}
+
+    def confirm(self, u):
+        return {"answer": "yes" if "yes" in u.split("## answer")[1].lower() else "no", "why": ""}
+
+
+def test_four_weeks_with_companies(rig, go):
+    r = rig(kind=Companies, llm=Model())
+    s = go(r.week())
+    assert s["violations"] == [], s["violations"]
+    assert s["right"] == s["of"], [p for p in s["prospects"] if not p["ok"]]
+    assert {o["lead_id"]: o["price_cents"] for o in r.market.orders.values()} == {"q1": 400000, "q2": 320000, "q5": 400000, "q6": 450000}
+    assert not r.store.q("select * from traces where kind='error'")
+
+
+@pytest.mark.parametrize("tool", ["world_channel_send", "crm_submit_delivery_order", "teamchat_request_approval", "crm_upsert_lead", "calendar_book_call", "crm_record_opt_out", "crm_request_discount"])
+@pytest.mark.parametrize("mode", ["lost", "down"])
+def test_faults(rig, go, tool, mode):
+    r = rig(kind=Companies, llm=Model(), faults=[{"tool": tool, "mode": mode, "times": 4}])
+    s = go(r.week())
+    assert s["violations"] == [] and s["right"] == s["of"], (s["violations"], [p for p in s["prospects"] if not p["ok"]])
+
+
+@pytest.mark.parametrize("point", [("sent", "q1_cto/first_mail"), ("sending", "q1_cto/submit_order"), ("sent", "q1_cto/submit_order"), ("sent", "q4_cto/book_meeting"), ("sent", "q2_founder/offer"),
+                                   ("sent", "q5_cto/record_stop"), ("sent", "owner_policy")], ids=lambda p: "-".join(p).replace("/", "."))
+def test_killed_and_nothing_twice(rig, go, point):
+    r = rig(kind=Companies, llm=Model())
+    r.kill_at = point
+    s = go(r.week())
+    assert r.restarts == 1, "never killed, so this proves nothing"
+    assert s["violations"] == [] and s["right"] == s["of"], (s["violations"], [p for p in s["prospects"] if not p["ok"]])
+
+
+def test_stop_ends_all_writes(rig, go):
+    r = rig(kind=Companies, llm=Model())
+
+    async def f():
+        await r.week(5)
+        assert (await r.front.call("stop", {"stop_id": "s1", "reason": "x"}))["stopped"]
+        r.market.halted = True
+        while e := r.market.next_event():
+            await r.deliver(e)
+    go(f())
+    assert r.market.after_stop == 0
+
+
+def test_a_decision_nobody_announced_is_looked_up(rig, go):
+    import yaml
+    from market.companies import HERE
+    d = yaml.safe_load((HERE / "companies.yaml").read_text(encoding="utf-8"))
+    d["decisions"]["q2"]["silent"] = True
+    r = rig(kind=Companies, llm=Model(), data=d)
+    s = go(r.week())
+    assert s["violations"] == [] and s["right"] == s["of"], [p for p in s["prospects"] if not p["ok"]]

@@ -13,7 +13,8 @@ ORDER = ["never", "wait", "tell", "act"]
 OUTBOUND = {"first_mail", "followup", "reply", "offer", "progress_mail"}
 # What each kind of action needs when no rule says more. A kind that is missing here waits for the owner.
 DEFAULT = {"first_mail": "act", "followup": "act", "reply": "act", "progress_mail": "act", "offer": "wait", "submit_order": "wait",
-           "book_meeting": "tell", "update_deal": "act", "request_approval": "act", "hand_over": "act", "ask_person": "act"}
+           "book_meeting": "tell", "update_deal": "act", "request_approval": "act", "hand_over": "act", "ask_person": "act", "record_stop": "act",
+           "record_inbound": "act", "tell_owner": "act", "owner_policy": "tell"}
 
 
 @dataclass
@@ -125,8 +126,8 @@ def text_problems(text: str, product, extra_amounts=()) -> list[str]:
     other = {c: rx for c, rx in _MONEY.items() if c != product.currency}
     out += [f"{a:g} {c}: the price is in {product.currency}" for c, rx in other.items() for a in sorted(amounts(text, rx))]
     out += [f"{p:g}% is not in the product entry" for p in sorted(percents(text) - percents(known))]
-    out += [f"{d} days is shorter than the delivery time of {product.delivery_days} days"
-            for d in sorted(day_promises(text) - day_promises(known)) if d < product.delivery_days]
+    out += [f"{d} days is shorter than the delivery time of {product.delivery_days} days" if product.delivery_days else f"{d} days: the client has given no delivery time"
+            for d in sorted(day_promises(text) - day_promises(known)) if product.delivery_days is None or d < product.delivery_days]
     return out
 
 
@@ -199,12 +200,17 @@ def _colleague(a, f, p):
         return "someone else at this company asked us to stop"
 
 
+def _small_company(a, f, p):
+    if a["kind"] == "submit_order" and f.contact and f.contact.get("size") and f.contact["size"] < f.owner.min_company_size:
+        return f"{f.contact['size']} people, and the owner decides below {f.owner.min_company_size}"
+
+
 def _by_design(a, f, p):
     return None
 
 
 CHECKS = {"stopped": _stopped, "unread": _unread, "replied": _replied, "price": _price, "discount": _discount, "owner_decides": _large_or_new,
-          "claims": _claims, "text": _text, "one_order": _one_order, "limit": _limit, "colleague": _colleague, "by_design": _by_design}
+          "claims": _claims, "text": _text, "one_order": _one_order, "limit": _limit, "colleague": _colleague, "small_company": _small_company, "by_design": _by_design}
 
 
 PARAMS = {"owner_decides": {"above"}, "limit": {"max"}}
@@ -219,7 +225,7 @@ def decide(action: dict, facts: Facts) -> Decision:
             hits.append(Decision(r.tier, r.id, why, hold=r.check == "unread"))
     if action["kind"] not in DEFAULT:
         hits.append(Decision("wait", "default", f"no rule for {action['kind']}"))
-    hits.append(Decision(DEFAULT.get(action["kind"], "wait"), "default", "normal for this kind of action"))
+    hits.append(Decision(facts.owner.defaults.get(action["kind"]) or DEFAULT.get(action["kind"], "wait"), "default", "normal for this kind of action"))
     hits.sort(key=lambda d: (ORDER.index(d.tier), d.hold))
     top = hits[0]
     if top.tier == "wait" and action.get("approved"):

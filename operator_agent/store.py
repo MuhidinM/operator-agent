@@ -9,14 +9,14 @@ from pathlib import Path
 
 SCHEMA = """
 create table if not exists runs(run_id text primary key, body text, answer text, stopped integer default 0, stop_answers text default '{}',
-  virtual_now text, created real, products text);
+  virtual_now text, created real, products text, owner text);
 create table if not exists secrets(run_id text primary key, world text);
 create table if not exists events(run_id text, event_id text, kind text, virtual_now text, payload text, answer text, received real,
   primary key(run_id, event_id));
 create table if not exists work(run_id text, key text, kind text, contact text, event_id text, data text, priority integer default 5,
   state text default 'open', tries integer default 0, note text, created real, primary key(run_id, key));
 create table if not exists contacts(run_id text, contact text, name text, company text, email text, sector text, stage text default 'new',
-  stopped integer default 0, unanswered integer default 0, sent integer default 0, last_sent text, last_heard text, product text, body text, agreed_price real, told text, thread text,
+  stopped integer default 0, unanswered integer default 0, sent integer default 0, last_sent text, last_heard text, product text, body text, agreed_price real, told text, thread text, lead text, size integer, rank integer default 0,
   primary key(run_id, contact));
 create table if not exists mails(run_id text, mail_id text, contact text, direction text, at text, subject text, body text, unread integer default 0,
   seq integer primary key autoincrement, unique(run_id, mail_id));
@@ -46,6 +46,11 @@ class Store:
         self.db.execute("pragma journal_mode=wal")
         self.db.execute(f"pragma synchronous={'full' if safe else 'off'}")
         self.db.executescript(SCHEMA)
+        for table, cols in {"runs": ["owner text"], "contacts": ["lead text", "size integer", "rank integer default 0"]}.items():  # files made before these existed
+            have = {r["name"] for r in self.db.execute(f"pragma table_info({table})")}
+            for c in cols:
+                if c.split()[0] not in have:
+                    self.db.execute(f"alter table {table} add column {c}")
         self._depth = 0
 
     def x(self, sql, *a) -> int:

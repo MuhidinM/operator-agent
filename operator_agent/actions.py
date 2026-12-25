@@ -16,13 +16,15 @@ from .world import WorldError, items, pick
 
 ROLE = {"first_mail": "send_mail", "followup": "send_mail", "reply": "send_mail", "offer": "send_mail", "progress_mail": "send_mail",
         "request_approval": "request_approval", "submit_order": "submit_order", "book_meeting": "book_meeting", "update_deal": "update_deal",
-        "ask_person": "ask_person"}
+        "ask_person": "ask_person", "record_stop": "record_stop", "record_inbound": "record_inbound", "tell_owner": "tell_owner",
+        "owner_policy": "owner_policy"}
 OUT = {"first_mail", "followup", "reply", "offer", "progress_mail"}
 FINAL = {"done", "refused", "cancelled", "unsettled"}
 OPEN = {"held", "unknown"}  # answers of run() after which the work stays open
-OURS = {"claims", "unproven", "for", "fingerprint", "basis", "client_mail"}  # kept in the record, not sent to the market
+OURS = {"booked", "claims", "unproven", "for", "fingerprint", "basis", "client_mail"}  # kept in the record, not sent to the market
 RETRIES = (0.2, 1.0, 2.5)
 CALL_S = 8.0  # the longest one market call may take
+SLOW = {"ask_person": 25.0}  # people take longer than programs
 GIVE_UP = 6  # events after which an action the market keeps refusing to settle goes to the owner
 
 
@@ -60,6 +62,8 @@ class Actions:
             p = self.registry.products(self.run_id).get(a["payload"].get("product"))
             wanted = p.delivery.get("role") if p else None
             return wanted if wanted and self.world.tool(wanted) else "submit_order"
+        if a["kind"] == "offer" and self.world.tool("send_offer"):
+            return "send_offer"
         return ROLE.get(a["kind"], "")
 
     def facts(self, a) -> Facts:
@@ -102,7 +106,7 @@ class Actions:
             return await self._settle(a, f"not sent again: {d.why}")
         if d.tier == "never":
             self._set(key, "refused", tier=d.tier, rule=d.rule, why=d.why)
-            return self._close(a, "refused", f"{d.rule}: {d.why}", tell=d.rule not in ("R1", "R2"))
+            return self._close(a, "refused", f"{d.rule}: {d.why}", tell=d.rule not in ("R1", "R2", "S1", "S2"))
         if d.tier == "wait":
             self._set(key, "waiting", tier=d.tier, rule=d.rule, why=d.why)
             return await self._ask_owner(self.get(key), d, end)
@@ -147,7 +151,8 @@ class Actions:
                 if seen is None:
                     return self._close(a, "unsettled", "the answer was lost and this market can neither show it nor take our key; not tried again")
         c = self.store.contact(self.run_id, a["contact"]) if a["contact"] else None
-        args = {k: v for k, v in a["payload"].items() if k not in OURS} | {"contact": a["contact"], "email": c["email"] if c else None}
+        ok = self.store.one("select approval_id from approvals where run_id=? and action_key=? and decision='yes' order by rowid desc", self.run_id, key)
+        args = {k: v for k, v in a["payload"].items() if k not in OURS} | {"refs": a["payload"].get("claims"), "approval_id": ok and ok["approval_id"]} | {"contact": a["contact"], "email": c["email"] if c else None}
         try:
             for wait in (0, *RETRIES):
                 await asyncio.sleep(wait)
@@ -158,7 +163,7 @@ class Actions:
                 self._set(key, "sending")
                 self.hook("sending", key)
                 try:
-                    res = await self.world.call(role, seconds=min(CALL_S, left), idempotency_key=key, **args)
+                    res = await self.world.call(role, seconds=min(SLOW.get(a["kind"], CALL_S), left), idempotency_key=key, **args)
                     self.hook("sent", key)
                     return self._done(a, res)
                 except WorldError as e:
@@ -200,7 +205,7 @@ class Actions:
             if a["kind"] == "submit_order":
                 r = await self.world.call("order_status", seconds=left, order_id=a["key"], contact=a["contact"])
                 return True if pick(r, "ref") else None  # "not found" proves nothing: the market may hold it under a name we never learned
-            if ROLE[a["kind"]] == "send_mail":
+            if ROLE[a["kind"]] == "send_mail" and not self.world.takes_key(self.role(a)):
                 r = await self.world.call("read_thread", seconds=left, contact=a["contact"])
                 return any(str(pick(m, "body", "")).strip() == a["payload"]["body"].strip() for m in items(r))
         except WorldError:

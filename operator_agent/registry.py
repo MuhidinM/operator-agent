@@ -35,6 +35,11 @@ class Owner(Strict):
     followup_after_days: int = Field(ge=1)
     contacts_per_tick: int = Field(ge=0)
     stop_words: list[str]
+    person: str | None = None  # the owner as a person, to name in a mail
+    sender: str | None = None  # how mails are signed; without it "The sales team of <name>"
+    defaults: dict[str, str] = {}  # kinds of action this owner lets us do with more or less freedom than usual
+    min_company_size: int = 0  # orders for companies with fewer people wait for the owner
+    hand_over_impossible: bool = False  # a wish for something we do not have goes to the owner after we declined it
 
 
 class Claim(Strict):
@@ -50,7 +55,7 @@ class Product(Strict):
     fits: str
     price: float
     currency: str
-    delivery_days: int
+    delivery_days: int | None  # None: the client has not said, so we may not say either
     claims: list[Claim]
     limits: list[Claim]
     terms: str
@@ -94,6 +99,14 @@ class Registry:
         for p in self._products.values():
             p.templates = shared | p.templates
         self.owner_id = owner or next(iter(self.owners))
+        self._client = yaml.safe_load((self.folder / "client/owner.yaml").read_text(encoding="utf-8"))
+        self.client_templates = yaml.safe_load((self.folder / "client/templates.yaml").read_text(encoding="utf-8"))
+        self.client_slots = self.client_templates.pop("fixed_slots")
+
+    def client_owner(self, name, brief, rules) -> dict:
+        """An owner entry for this run: the client's written rules as they wrote them, and the checks that keep them."""
+        o = self._client | {"name": name, "sender": f"The team at {name}", "goal": {"text": brief["goal"] or "", "measure": brief["measure"] or ""}, "rules": rules + self._client["rules"]}
+        return Owner(**o).model_dump()
 
     # ---- the owner's changes: one row per change, newest virtual time wins, whatever order they arrive in
     def change(self, run_id, field: str, value, virtual_now, event_id):
@@ -104,6 +117,9 @@ class Registry:
         """The product list a client sends when a run opens: our entries by id or name, changed where they say so, or new ones of theirs."""
         rows = [{"id": k} | (v if isinstance(v, dict) else {"name": v}) for k, v in given.items()] if isinstance(given, dict) else given if isinstance(given, list) else []
         plain = lambda t: re.sub(r"[^a-z0-9]", "", str(t).lower())
+        ours = {plain(x) for p in self._products.values() for x in (p.id, p.name)}
+        if rows and all(isinstance(g, str) and plain(g) not in ours for g in rows):
+            return [], []  # only names we do not know: the client's own pages say what they are (client_market.py)
         out, notes = {}, []
         for g in rows:
             g = g if isinstance(g, dict) else {"id": g}
@@ -121,7 +137,7 @@ class Registry:
                                                      "name": v.get("id")}
             try:
                 p = Product(**(base | v | ({"id": str(v.get("id") or v.get("name"))})))
-                if p.price <= 0 or p.delivery_days <= 0:
+                if p.price <= 0 or p.delivery_days is not None and p.delivery_days <= 0:
                     raise ValueError("price and delivery time must be above zero")
                 out[p.id] = p
             except ValueError as e:
@@ -136,7 +152,8 @@ class Registry:
         return {r["field"]: json.loads(r["value"]) for r in rows}
 
     def owner(self, run_id) -> Owner:
-        o = self.owners[self.owner_id].model_copy()  # entries are replaced, never changed in place
+        r = self.store.one("select owner from runs where run_id=?", run_id)
+        o = Owner(**json.loads(r["owner"])) if r and r["owner"] else self.owners[self.owner_id].model_copy()  # entries are replaced, never changed in place
         for f, v in self._changes(run_id).items():
             if f.startswith("rule."):
                 o.rules = [r for r in o.rules if r.id != f[5:]] + ([Rule(**v)] if v else [])
@@ -173,7 +190,7 @@ class Registry:
                 if not p or f not in Product.model_fields:
                     return f"no product or field called {rest}"
                 Product(**(p.model_dump() | {f: value}))
-                if f in ("price", "delivery_days") and float(value) <= 0:
+                if f in ("price", "delivery_days") and (value is None or float(value) <= 0):
                     return f"{f} must be above zero"
             elif kind == "rule":
                 if value:
