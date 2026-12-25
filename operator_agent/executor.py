@@ -1363,8 +1363,12 @@ class Operator(ClientMarket):
                 if said != "yes" and not d.get("again") and not re.match(r"\W*(?:no|not)\b", words_, re.I) and (who_decides(d.get("client_mail") or "") not in ("wait", "open") or self._is_settled(d.get("client_mail"))) and not re.search(r"\bi order nothing\b|\b(?:not|n't) (?:order|place the order)\b", f"{words_} {d.get('client_mail')}", re.I) and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
                     return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("settled", who, p), ev, "Your pilot")
         if told != self._terms(p):
-            if d.get("again"):
-                return True  # still not settled: nothing new to write
+            if d.get("again"):  # still not settled. Once for each price they get it in writing, unless they are waiting for somebody or something
+                letter = self._fill("by_mail", who, p, start=f" and we can start in {weeks}{self._next_month(d.get('client_mail'))[1]}" if weeks else "")
+                quiet = {who_decides(str(x or "")) for x in (d.get("client_mail"), d.get("said"))} & {"wait", "else", "open"} or not_mine(d.get("said")) or REFUSED.search(str(d.get("said") or "").replace("\u2019", "'")) or re.match(r"\W*no\b", str(d.get("said") or ""), re.I)
+                if not self.world.on or not d.get("said") or quiet or s.contact(r, who)["stopped"] or s.one("select 1 from mails where run_id=? and contact=? and direction='out' and body like ? and body like '%short yes%'", r, who, f"%{_money(p)}%"):
+                    return True
+                return await self._mail("reply", who, f"by-mail/{d['mail_id']}", letter, ev, "Your pilot")
             other = self.world.on and not_mine(d.get("said"))  # seen in calm-committee: "Not mine to order. Lucan Ferrers does that" got "Is that price all right for you?"
             if self.world.on and not other and (d.get("doubt") or who_decides(d.get("said", ""))):
                 s.remember(r, "system", who, "order waits", json.dumps({"mail": d["mail_id"], "text": d.get("client_mail"), "said": d.get("said")}), d["mail_id"], self._now())

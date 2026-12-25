@@ -188,3 +188,11 @@ def test_and_their_written_yes_orders(rig, go):
 def test_hello_dr(name, hello):
     from operator_agent.mailtext import greeted
     assert greeted(name) == hello
+
+
+@pytest.mark.parametrize("says, letters", [("Interesting question. Let me think about where I put my notes.", 1), ("Not before the board has met.", 0), ("No.", 0)])
+def test_asked_twice_and_no_clear_answer_gets_one_letter(rig, go, says, letters):
+    r = rig(kind=ByMail, llm=M([("order the pilot", "accept", "")]), data=quiet())
+    r.market.says = says
+    go(play(r, (2, M_, mail("q1_cto", "We would like to order the pilot, the board has seen it.")), (7, "tick", {"day": 7}), (11, "tick", {"day": 11})))
+    assert len([m for m in r.market.sent if m["to"] == "q1_cto" and "short yes" in m["text"]]) == letters, [m["text"] for m in r.market.sent if m["to"] == "q1_cto"]
