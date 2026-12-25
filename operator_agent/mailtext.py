@@ -99,6 +99,13 @@ def who_decides(body: str) -> str | None:
     return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else None
 
 
+def clear_yes(answer: str) -> bool:
+    """A direct answer that starts with a yes and takes nothing back: "Yes. Within the limits of the board's resolution, you may go ahead at that price." """
+    text = " ".join(answer.replace("\u2019", "'").split())
+    return bool(re.match(r"(?:yes|yep|yeah|sure|go ahead|please go ahead|agreed|confirmed)\b", text, re.I)) and not who_decides(text) and not re.search(
+        r"\?|n't\b|\b(?:not|no|never|but|however|unless|until|only|provided|if|once|when|wait|except|instead|less|lower|discount|cheaper|later|first|maybe|perhaps)\b", text, re.I)
+
+
 def their_signer(body: str) -> bool:
     """Do they say that somebody else decides about buying? Not: "our security lead has to approve every release", which is their daily work."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())

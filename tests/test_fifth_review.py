@@ -3,7 +3,7 @@ import pytest
 
 from market.companies import Companies
 from operator_agent.client_market import binding, free_week
-from operator_agent.mailtext import only_a_no, plain_yes, wants_stop, who_decides
+from operator_agent.mailtext import clear_yes, only_a_no, plain_yes, wants_stop, who_decides
 from tests.test_second_review import data, mail, stage
 from tests.test_third_review import LIMITS, asked, day, reads, run
 
@@ -164,3 +164,18 @@ def test_the_owner_is_not_asked_the_same_price_twice(rig, go):
         ("mail.received", mail("q1_cto", "Then 25% less?"), day(4)), no(3, 5))
     assert [a["amount"] for a in asked(r, "teamchat_request_approval", subject="q1")] == [360000, 320000, 300000]
     assert sum("answer is no" in t for t in texts(r, "q1_cto")) == 2
+
+
+# --- two orders the real models lost in the replays
+
+@pytest.mark.parametrize("text, yes", [("Yes. Within the limits of the board's resolution, you may go ahead at that price.", True), ("Yes, go ahead.", True), ("Yes, but the board has to approve it first.", False),
+                                       ("Yes, if you can do $3,600.", False), ("No.", False), ("Yes, once Cornelia has signed.", False), ("Yes, not before March.", False)])
+def test_a_clear_yes_is_a_yes(text, yes):
+    assert clear_yes(text) == yes
+
+
+def test_a_start_week_is_no_wish_for_a_call(rig, go):
+    r = rig(kind=Companies, llm=reads(approved=("meeting", "We name the start week with the order.")))
+    answers(r, "Yes, go ahead.")
+    run(go, r, ("mail.received", mail("q1_cto", "Hi, the pilot is approved on our side and your price is fine. We would like to start in week-3. Can you put us in for week-3?"), day(0)))
+    assert len(r.market.orders) == 1

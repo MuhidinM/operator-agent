@@ -827,6 +827,9 @@ class Operator(ClientMarket):
             return True
         approved = False  # is the text one of the approved templates?
         lower, ask_first = [a for a in amounts(new_part(me["body"])) if 0 < a < p.price], bool(d.get("late"))
+        if self.world.on and intent == "meeting" and not TALK.search(new_part(me["body"])) and plain_yes(me["body"]):  # seen in week-small-3: "The pilot is approved. Can you put us in for week-3?" was read as a wish for a call
+            self.note(ev, "no_call_asked_for", who, their[:200])
+            intent, body, v["claims"], ask_first = "accept", "", [], True
         if self.world.on and intent == "meeting" and any(ORDERS.search(x) and not NOT_YET.search(x) for x in re.split(r"(?<=[.?!\n])\s*", new_part(me["body"]))):
             intent, body, v["claims"], ask_first = "accept", "", [], True  # a call and an order in one mail: both are done. Our reading, so they are asked first
         decides = who_decides(me["body"]) if self.world.on else None
