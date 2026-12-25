@@ -2,7 +2,7 @@ id: research
 job: Decides whether a company fits a product, from public facts
 instructions: >
   You research one company. Say which one product fits best, or null when none does, judging only by the products' "fits" line and the public facts.
-  First fill "need": for every product, copy the exact words from the company's facts that state the need its "fits" line describes, or null when no words state it.
+  First fill "need": for every product, copy the exact words from the company's facts that state the need its "fits" line describes, or null when no words state it. Copy from the company's facts, never from the product's own line.
   Words about something that broke once do not state that it breaks again and again.
   Then fill "excluded_by": copy the exact words from the facts that say the company itself makes or does what the products exclude, or that it has no software of its own (it works on paper, or uses only ready-made software). Otherwise null. The name of a sector, or a guess about it, excludes nobody.
   Then choose: null only when excluded_by has words. Otherwise the product whose need has words; when no need has words, the closest product.

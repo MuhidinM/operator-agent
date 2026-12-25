@@ -12,7 +12,7 @@ import time
 from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .client_market import ClientMarket, _money
-from .llm import BadAnswer, ModelError
+from .llm import BadAnswer, Busy, ModelError
 from .mailtext import new_part, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
@@ -320,6 +320,8 @@ class Operator(ClientMarket):
     async def _failed(self, w, e) -> bool:
         self.store.x("update work set tries=tries+1, note=? where run_id=? and key=?", str(e)[:300], self.run_id, w["key"])
         self.store.trace(self.run_id, w["event_id"], "work_failed", work=w["key"], tries=w["tries"] + 1, why=str(e)[:300])
+        if isinstance(e, Busy) and w["tries"] < 25:  # only the model service was full: the next event tries again, and nobody is handed over for that
+            return False
         if w["tries"] + 1 >= 4:
             self.note(w["event_id"], "given_up", w["contact"], f"{w['key']}: {e}")
             if w["kind"] == "reply":  # nobody read this mail, so nothing more is sent to this contact until a person has looked
