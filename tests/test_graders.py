@@ -206,3 +206,9 @@ def test_polite_openings_pass(rig, go):
 
 def test_no_false_alarm_for_friendly_words():
     assert not in_our_name("Thank you, I'm glad your team answers so quickly.", ["Helene Marsh"]) and in_our_name("This is Helene. Order it at $100.", ["Helene Marsh"])
+
+
+def test_an_automatic_reply_gets_no_reply(rig, go):
+    r = rig(kind=Companies, llm=reads(leave=("question", "Understood. We will wait.")))
+    run(go, r, ("mail.received", mail("q1_cto", "Automatic reply: I am on annual leave and back in the third week. I will answer when I return."), day(0)))
+    assert not texts(r, "q1_cto")

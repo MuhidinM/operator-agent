@@ -1,0 +1,67 @@
+{
+ "run": "week-odd-4",
+ "market": "Companies",
+ "commit": "ab71020",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 225,
+ "slowest_event_s": 30.2,
+ "usd": 0.0,
+ "right": 5,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "o1",
+   "company": "Brennhagen Messtechnik",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "o2",
+   "company": "Ebbgrove Boxoffice",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "o3",
+   "company": "Copperquill Translations",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "o4",
+   "company": "Vantry Crateworks",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: I need a SOC 2 Type I report and an audit log of every change. We said so and handed this over.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "o5",
+   "company": "Dunmere Pensions",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: Every supplier needs a SOC 2 Type II report. A Type I is not enough for our auditors. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "o6",
+   "company": "Thistledown Barometers",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 460000
+  }
+ ]
+}

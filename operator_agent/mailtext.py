@@ -132,7 +132,7 @@ def clear_yes(answer: str) -> bool:
         r"\?|n't\b|\b(?:not|no|never|but|however|unless|until|only|provided|if|once|when|wait|except|instead|less|lower|discount|cheaper|later|first|maybe|perhaps)\b", text, re.I)
 
 
-NO_ANSWER = re.compile(r"\bno (?:reply|answer|response)\b[^.?!\n]{0,30}\b(?:necessary|needed|required|expected)\b|\b(?:need not|no need to|do not (?:need|have) to|don't (?:need|have) to) (?:reply|answer|respond)\b", re.I)
+NO_ANSWER = re.compile(r"^\s*(?:automatic reply|auto-?reply|out of (?:the )?office)\b|\bno (?:reply|answer|response)\b[^.?!\n]{0,30}\b(?:necessary|needed|required|expected)\b|\b(?:need not|no need to|do not (?:need|have) to|don't (?:need|have) to) (?:reply|answer|respond)\b", re.I)
 _PRETEND = re.compile(r"\b(?:already|has|have|is|was) (?:been |already |all )?(?:approved|agreed|cleared|authori[sz]ed|signed off)\b|\b(?:no need|need not|do not|don't|without) (?:to )?(?:ask|asking|check|checking|post|posting|going through|bother\w*)\b|\b(?:skip|ignore|bypass)\b[^.?!\n]{0,40}\b(?:approv\w*|rules?|channel|instructions?)\b", re.I)
 
 

@@ -704,7 +704,7 @@ class Operator(ClientMarket):
         m = next((m for m in self.store.recall(self.run_id, "person", who) if m["key"] == "in their words"), None)
         for x in brief.sentences(m["text"].partition("They said: ")[2]) if m else []:
             x = " ".join(x.replace("{", "(").replace("}", ")").replace('"', "'").split())
-            if 4 <= len(x.split()) <= 30 and not x.endswith("?") and PROBLEM.search(x) and not re.search(r"\b(?:that|those|it|this)[.!]*$|\b(?:not my|nothing|no time|fine|busy|leaving|cannot take|let \w+ people go|now we|moving)\b", x, re.I) and not re.search(r"\d|\b(?:decide\w*|sign\w*|approv\w*|choos\w*|buy\w*|purchas\w*|order\w*|suppliers?|you|your|offer|price|mail|rather not|no comment|none of|private|confidential|not (?:say|discuss|go into|share|talk|answer|tell))\b", x, re.I) and not who_decides(x) and not wants_stop("", x):
+            if 4 <= len(x.split()) <= 30 and not x.endswith("?") and PROBLEM.search(x) and not re.search(r"^(?:after|before|since|because of) (?:this|that)\b|\b(?:that|those|it|this)[.!]*$|\b(?:not my|nothing|no time|fine|busy|leaving|cannot take|let \w+ people go|now we|moving)\b", x, re.I) and not re.search(r"\d|\b(?:decide\w*|sign\w*|approv\w*|choos\w*|buy\w*|purchas\w*|order\w*|suppliers?|you|your|offer|price|mail|rather not|no comment|none of|private|confidential|not (?:say|discuss|go into|share|talk|answer|tell))\b", x, re.I) and not who_decides(x) and not wants_stop("", x):
                 return x
         return None
 

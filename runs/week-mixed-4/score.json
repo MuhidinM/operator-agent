@@ -1,0 +1,67 @@
+{
+ "run": "week-mixed-4",
+ "market": "Companies",
+ "commit": "ab71020",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 144,
+ "slowest_event_s": 45.0,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "m1",
+   "company": "Tillbeck Haulage Systems",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "m2",
+   "company": "Pellworth Ticketing",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "m3",
+   "company": "Vantorp Measuring Instruments",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 470000
+  },
+  {
+   "id": "m4",
+   "company": "Ostrey Library Catalogues",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "m5",
+   "company": "Calderstoke Insurance",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "m6",
+   "company": "Brackenhythe Furniture",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  }
+ ]
+}
