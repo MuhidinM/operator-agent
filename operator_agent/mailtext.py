@@ -109,6 +109,12 @@ def who_decides(body: str) -> str | None:
 _LATER = re.compile(r"\b(?:will|'ll|shall|have to|need to|wants? to|check|talk|first|when|whenever|as long as|in principle|next (?:month|quarter|year)|missing|later|let me|give me|my (?:boss|partner|manager)|tomorrow|if|but|after|unless|soon|formal)\b", re.I)
 
 
+def conditional(answer: str) -> bool:
+    """"Yes, as soon as Bo is satisfied": a yes that is not one yet. A word such as "board" or "legal" alone is no condition."""
+    text = re.sub(r"\b(?:legal|board|auditors?|finance)\b", " ", answer.replace("\u2019", "'"), flags=re.I)
+    return bool(who_decides(text)) or bool(re.search(r"\bas long as\b|\bfirst\b[.!]?$|\b(?:if|when|after)\b(?! (?:it|that|this|(?:the |that |this )?(?:next )?week))", text, re.I))
+
+
 def simple_order(body: str) -> bool:
     """Short, plain, and nothing in it that could still be open. Every other yes is asked back: one question costs less than an order that nobody wanted yet."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())

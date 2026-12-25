@@ -12,7 +12,7 @@ import time
 
 from . import brief
 from .llm import ModelError
-from .mailtext import clear_yes, their_signer, wants_stop, who_decides
+from .mailtext import clear_yes, conditional, their_signer, wants_stop, who_decides
 from .policy import quoted
 from .registry import when
 from .world import WorldError, items
@@ -267,7 +267,8 @@ class ClientMarket:
     async def _agrees(self, who, p, d, event_id, weeks) -> str:
         """The price said plainly, and what they answer: yes, no, unclear, or later when nobody has answered yet. A model that is busy raises, and the order waits."""
         week = f", starting in {weeks}" if weeks else ""
-        q = f"To confirm before I order: the {p.name} pilot costs {_money(p)}{week}. Shall I go ahead?" + (" Can you approve this yourself, or does someone else have to agree first?" if d.get("doubt") else "")
+        met = f"{d['met'][0]} has written to us, and nothing is open on that side any more. " if d.get("met") else ""
+        q = met + f"To confirm before I order: the {p.name} pilot costs {_money(p)}{week}. Shall I go ahead?" + (" Can you approve this yourself, or does someone else have to agree first?" if d.get("doubt") else "")
         for n in (1, 2, 3):
             purpose = f"price/{d['mail_id']}/{p.price:g}/{n}"
             a = self.actions.get(f"{self.run_id}/{who}/ask_person/{purpose}")
@@ -279,6 +280,8 @@ class ClientMarket:
             if said is None:
                 return "later" if n < 3 else "no"
             d["said"] = said
+            if d.get("met"):  # "Yes, at that price, as soon as Ambrus is satisfied." He has told us that he is
+                said = re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said) or said
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
@@ -288,7 +291,7 @@ class ClientMarket:
             if v["answer"] != "yes" and clear_yes(said):  # seen in week-formal-3: "Yes. Within the limits of the board's resolution, you may go ahead at that price." was read as a no
                 self.note(event_id, "answer_read_again", who, f"the agent read '{v['answer']}', the words say yes: {said[:200]}")
                 return "yes"
-            if v["answer"] == "yes" and who_decides(said) not in (None, "hedge"):
+            if v["answer"] == "yes" and conditional(said):
                 return "unclear"  # "Yes, once Cornelia has signed."
             if v["answer"] in ("yes", "no"):
                 return v["answer"]

@@ -80,6 +80,7 @@ def unwrap(p: dict) -> dict:
 
 
 TOLD = re.compile(r"\byou(?:r team)? (?:have |also )?(?:told|said|mentioned|wrote|shared|explained)\b", re.I)
+SETTLED = re.compile(r"\b(?:satisfied|happy with|fine (?:with|for|from|by)|no (?:objections?|concerns?)|approved?|signed|agreed?|cleared|all (?:that )?i needed|go ahead|ok(?:ay)? (?:from|for|with))\b", re.I)
 PROBLEM = re.compile(r"\b(?:releas\w*|tests?|tested|testing|fix\w*|hot-?fix\w*|chang\w*|break\w*|broke\w*|manual\w*|by hand|review\w*|deploy\w*|rollbacks?|bugs?|errors?|outages?|build\w*|merg\w*|wait\w*|code|slow\w*|late)\b", re.I)
 NUMBERS = {w: n for n, w in enumerate("one two three four five six seven eight nine ten".split(), 1)}
 IF_NO = re.compile(r"\bif (?:the answer is |it is |it'?s |that is |that'?s )?(?:a )?(?:no|not)\b(?![^.?!\n]*\b(?:go ahead|order|start|proceed|take it|buy it)\b)[^.?!\n]*\b(?:(?:leave|drop|skip|forget) (?:it|this|that)|leave things|pass on|not buy|look elsewhere|go elsewhere)\b", re.I)
@@ -589,6 +590,19 @@ class Operator(ClientMarket):
                     and not s.one("select 1 from contacts where run_id=? and lead=? and (stopped=1 or stage in ('with_owner','lost'))", r, c["lead"]):
                 s.add_work(r, f"order/{who}/{d['mail']}/again-{tries + 1}", "order", who, event_id, {"mail_id": f"{d['mail']}-again-{tries + 1}", "client_mail": d["text"], "ask_first": True, "doubt": "open", "again": True}, 5)
 
+    def _condition_met(self, who, mail, event_id) -> bool:
+        """A colleague said yes "as soon as Ambrus is satisfied", and this is Ambrus, who is: the colleague is asked once more, and that condition no longer counts."""
+        s, r, c = self.store, self.run_id, self.store.contact(self.run_id, who)
+        names = [n for n in str(c["name"] or "").split() if len(n) > 1]
+        found = False
+        for m in s.q("select m.subject,m.text from memory m join contacts x on x.run_id=m.run_id and x.contact=m.subject where m.run_id=? and m.scope='system' and m.key='order waits' and m.replaced_by is null and x.lead=? and x.contact<>? and x.stopped=0",
+                     r, c["lead"], who) if c["lead"] and names else []:
+            d = json.loads(m["text"])
+            if any(re.search(rf"\b{re.escape(n)}\b", str(d["text"])) for n in names) and not self._ordered(m["subject"]) and not self._unmet(m["subject"]):
+                s.add_work(r, f"order/{m['subject']}/{mail}/met", "order", m["subject"], event_id, {"mail_id": f"{mail}-met", "client_mail": d["text"], "ask_first": True, "again": True, "met": names}, 3)
+                found = True
+        return found
+
     def _waits_for_colleague(self, who) -> bool:
         """They told us that somebody else signs, and we have written to that colleague or heard from them: this person has nothing to add."""
         c = self.store.contact(self.run_id, who)
@@ -995,6 +1009,8 @@ class Operator(ClientMarket):
                 self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
             if intent == "accept":
                 s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": booked + answer, "ask_first": ask_first, "doubt": decides}, 3)
+            elif self.world.on and intent in ("question", "unclear") and SETTLED.search(new_part(me["body"])) and not re.search(r"n't\b|\bnot\b|\bno\b(?! (?:objections?|concerns?|further|more|open))|\b(?:once|until|before|as soon as|if|unless)\b", new_part(me["body"]).replace("\u2019", "'"), re.I):
+                self._condition_met(who, mail, ev)
             elif intent == "not_interested" and not taken_back:
                 self._stage(who, "talking" if self._no_say(who) else "lost", ev, "they said no")
             elif s.contact(r, who)["stage"] in ("new", "contacted", "lost", "no_fit"):
@@ -1093,6 +1109,8 @@ class Operator(ClientMarket):
         c = s.contact(r, who)
         told, weeks = json.loads(c["told"] or "null"), ""
         if self.world.on:
+            if self._no_say(who) and self._condition_met(who, d["mail_id"], ev):
+                return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("settled", who, p), ev, "Your pilot")
             if self._no_say(who):  # the company's own state stays what its buyers made it
                 self._stage(who, "talking", ev, "someone without buying authority asked for an order; a person who may buy has to confirm")
                 s.add_work(r, f"tell/{d['mail_id']}", "tell", who, ev, {"text": "Asked for an order without the authority to buy. Nothing was ordered."}, 4)
@@ -1139,6 +1157,8 @@ class Operator(ClientMarket):
                     s.x("update memory set replaced_by=id where run_id=? and subject=? and key='may not buy alone' and replaced_by is null", r, who)
                 if s.contact(r, who)["stopped"]:
                     return True
+                if said != "yes" and not d.get("again") and self._condition_met(who, d["mail_id"], ev):  # they do not buy, they were the condition
+                    return await self._mail("reply", who, f"noted/{d['mail_id']}", self._fill("settled", who, p), ev, "Your pilot")
         if told != self._terms(p):
             if d.get("again"):
                 return True  # still not settled: nothing new to write

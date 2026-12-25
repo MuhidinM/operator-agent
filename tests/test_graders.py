@@ -212,3 +212,26 @@ def test_an_automatic_reply_gets_no_reply(rig, go):
     r = rig(kind=Companies, llm=reads(leave=("question", "Understood. We will wait.")))
     run(go, r, ("mail.received", mail("q1_cto", "Automatic reply: I am on annual leave and back in the third week. I will answer when I return."), day(0)))
     assert not texts(r, "q1_cto")
+
+
+@pytest.mark.parametrize("words, intent, ordered", [
+    ("Thank you, that is all I needed. I am satisfied, so the yes stands and you can go ahead.", "accept", 1), ("Thanks, I am satisfied now.", "question", 1),
+    ("I am not satisfied with this.", "question", 0), ("I will look at it, and if all is fine I am satisfied.", "question", 0)])
+def test_a_condition_is_met_when_the_named_colleague_says_so(rig, go, words, intent, ordered):
+    """Seen in week-odd-5: the buyer's yes hung on Ambrus, Ambrus was satisfied, and nobody put the two together."""
+    r = rig(kind=Companies, llm=reads(condition=("accept", "Good."), **{"satisfied": (intent, "Thank you.")}))
+    r.market._asked = lambda who, q: {"persona_id": who, "reply": "Nothing special." if not q.startswith(("To confirm", "Bo has")) else "Yes, at that price, as soon as Bo is satisfied." if who == "q1_cto" else "I only look at security. The money is Ines's side."}
+    run(go, r, ("mail.received", mail("q1_cto", "I want the pilot. One condition: Bo must be happy first, he will write to you. As soon as he is, take this as my yes."), day(0)), ("mail.received", mail("q1_em", words), day(1)), ("tick", {}, day(2)))
+    assert len(r.market.orders) == ordered
+    assert not any("One thing first" in t for t in texts(r, "q1_em"))
+
+
+def test_a_yes_with_a_condition_is_no_yes():
+    from operator_agent.mailtext import conditional
+    assert all(conditional(x) for x in ("Yes, at that price, as soon as Bo is satisfied.", "Yes, if Marta is fine with it.", "Yes, once legal has looked at it.", "Yes, as long as we start in May."))
+    assert not any(conditional(x) for x in ("Yes, go ahead.", "Yes. The board released the money, please go ahead.", "Yes, I sign for that. Go ahead at that price.", "Yes. Send the invoice to finance."))
+
+
+def test_a_yes_that_only_names_another_week_is_a_yes():
+    from operator_agent.mailtext import conditional
+    assert not conditional("Yes, go ahead at that price. If week-3 is full, the next free week after it is fine.")
