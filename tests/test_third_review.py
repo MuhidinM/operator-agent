@@ -203,3 +203,16 @@ def test_code_checks_what_the_reader_of_changes_says(rig, go, change, price):
     r = rig(kind=Companies, llm=M())
     run(go, r, ("tick", {}, day(0)), ("owner.changed", {"new_rule": change["quote"]}, day(1)))
     assert [p.price for p in r.front.registry.products("r1").values()] == [price]
+
+
+def test_rewording_does_not_change_what_they_asked(rig, go):
+    """Found in runs/final-2: told to leave a number out, the model wrote a better reply and called the request for a lower price a question."""
+    class M(Model):
+        def conversation(self, u):
+            again = "## correction" in u
+            return {"claims": [], "item": None, "ask_owner": None, "facts": [], "promises": [], "intent": "question" if again else "discount", "wanted_price": None if again else 3200,
+                    "reply": "The pilot price is $4,000. I will ask the owner." if again else "I will ask the owner about 3200."}
+    r = rig(kind=Companies, llm=M())
+    run(go, r, ("mail.received", mail("q1_cto", "We want this, could it be 3200?"), day(0)))
+    assert [a["amount"] for a in asked(r, "teamchat_request_approval")] == [320000]
+    assert not any("3200" in m["text"] for m in r.market.sent)

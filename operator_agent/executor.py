@@ -769,9 +769,13 @@ class Operator(ClientMarket):
         me = s.one("select subject,body from mails where run_id=? and mail_id=?", r, mail)  # not only the unread ones: this task may run a second time
         known, almost = {c.id for c in [*p.claims, *p.limits]}, []
 
+        wrong = lambda bad: "the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out of the reply, also when refusing them. Keep the other fields as they were"
+
         def fits(v):
             if v["intent"] not in INTENTS:
                 raise ValueError(f"intent must be one of {sorted(INTENTS)}")
+            if almost and v["intent"] != "stop":  # the second try is about our wording; it may not change what the mail wants
+                v |= {k: almost[0][k] for k in ("intent", "wanted_price", "ask_owner")}
             almost.append(v)  # what the mail wants is clear; from here on only our own wording can fail
             if bad := [c for c in v["claims"] or [] if c not in known]:
                 raise ValueError(f"claims may only hold ids from the product entry, which are {sorted(known)}, not {bad}")
@@ -783,7 +787,9 @@ class Operator(ClientMarket):
             if ids := [c for c in known if re.search(rf"\b{c}\b", text)]:
                 raise ValueError(f"do not write the ids {sorted(ids)} in the reply; say it in words")
             if bad := text_problems(text, self._product(who)):
-                raise ValueError("the reply goes beyond the product entry: " + "; ".join(bad) + ". Leave such numbers out of the reply, also when refusing them. Keep the other fields as they were")
+                raise ValueError(wrong(bad))
+            if (n := wanted_price(text, p.price)) and re.search(rf"(?<!\d){n:g}(?!\d)", new_part(me["body"]).replace(",", "")):
+                raise ValueError(wrong([f"{n:g} is the number they named"]))
         their = "\n---\n".join(f"{m['subject']}\n{m['body']}" for m in unread or [me])[-2500:]
         try:
             v = await self.agents.run("conversation", f"reply/{mail}", ev, self.end, contact=who, product=p.id, check=fits)
