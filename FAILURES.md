@@ -290,3 +290,19 @@ Three reviewers attacked the version, and three others tried to refute what they
 **Seen:** Brightforge Agency, case MW-09, marked wrong by the platform. The founder signs only with 20% off. The owner said no, and we wrote that the price stays. Nothing followed, and on the last day the company still stood at "qualified".
 **Root cause:** The brief allows four ends: a call, an order, a reasoned hand-over or refusal, a respected opt-out. After a refusal we waited for a mail that did not have to come. Our check for open companies looked only at the last two days, and the last event came three days before the end.
 **Change:** After a refusal the person is asked directly whether they buy at the price in force. A clear yes orders. Anything else goes to the owner with their words. The last check now covers three days.
+
+## 38. The fixes for graded run 1 had 18 faults of their own
+
+**Seen:** 25 December, 22:41. Before a second graded run three separate reviewers attacked the changes of numbers 30 to 37, and a fourth checked each finding against the version before them. All 18 were confirmed. Most were new, made by the fixes. No real run had shown them yet.
+**The worst three:**
+- "Please order the pilot. Bo has signed off on it." We asked Bo and ordered nothing. The fix of number 32 saw a colleague's name next to "signed".
+- "Ines opted out on behalf of Tidewater." We wrote on. The fix of number 34 left out the whole sentence about her.
+- "Go ahead. We need FedRAMP High and refuse vendors that only claim it." We ordered. The fix of number 30 took the whole sentence for a remark about other vendors.
+**Root cause:** Each fix was tested on the mail that had failed, and not on the mails next to it that had to stay as they were.
+**Change:** All 18 are fixed. Every changed reader now has tests for both directions (`tests/test_attack1.py` to `test_attack3.py`, `tests/test_words_after_graded_run.py`).
+
+## 39. Unseen week `signoff`: "she told me that she is ready to order"
+
+**Seen:** run `calm-signoff`, 5 of 6 companies right, no violations. The checker of Brackenholt Tram Signals writes that he is done and that "she" will order. We asked him to confirm the order, he answered "That is not for me to say. Marguerite Oldacre places the orders", and we asked nobody else.
+**Change:** When the person we ask says that somebody else orders, and names one colleague or did so in the mail, that colleague is asked.
+**Also seen in that run:** a call booked for 10:00 although the mail came at 15:00 the same day, and an order for "week 2 of next month" that became week-3. Both fixed.
