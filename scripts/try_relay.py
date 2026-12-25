@@ -18,15 +18,20 @@ from test_relay import START, Hours, tick
 
 async def serve(app, port):
     s = uvicorn.Server(uvicorn.Config(app, port=port, log_level="error"))
-    asyncio.create_task(s.serve())
+    task = asyncio.create_task(s.serve())
     while not s.started:
         await asyncio.sleep(0.05)
+
+    async def close():
+        s.should_exit = True
+        await task
+    return close
 
 
 async def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--env"); a = ap.parse_args()
     h, m, name = Hours(), Market(), f"try-{int(time.time())}"
-    await serve(h.app, 47821); await serve(app_for(m, "t"), 47822)
+    close = [await serve(h.app, 47821), await serve(app_for(m, "t"), 47822)]
     env = os.environ | {"RELAY_URL": "http://127.0.0.1:47821/api/mcp/relay", "RELAY_KEY": "k", "NVIDIA_API_KEY": settings(a.env)["NVIDIA_API_KEY"], "PYTHONUTF8": "1"}
     start = lambda: subprocess.Popen([sys.executable, "-m", "operator_agent.relay", "--name", name], cwd=ROOT, env=env)
     p = start()
@@ -48,8 +53,12 @@ async def main():
         first = Counter(x["direction"] == "to_prospect" for s in m.state.values() for x in s["mails"])[True]
         most = max(sum(x["direction"] == "to_prospect" for x in s["mails"]) for s in m.state.values())
         print("stop:", (await h.call("stop", {"stop_id": "s", "reason": "end", "virtual_now": START["virtual_now"]}))["output"])
-        print(f"\n{first} mails sent, at most {most} to one person: {'nothing twice' if most == 1 else 'SENT TWICE'}")
+        result = f"\n{'PASSED' if most == 1 else 'FAILED'}: {first} mails sent, at most {most} to one person"
     finally:
         p.kill()
+        p.wait()
+        for c in close:
+            await c()
+    print(result)
 
 asyncio.run(main())
