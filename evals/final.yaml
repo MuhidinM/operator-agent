@@ -6,11 +6,13 @@ one_agent: [handin-solo-1, handin-solo-2, handin-solo-3]  # same commit, same ma
 companies: [handin-companies-1, handin-companies-2, handin-companies-3]
 practice: [handin-practice-1, handin-practice-2, handin-practice-3]
 weeks:                                   # written by authors who did not see the agent; the first run of each is the first try
-  north: [week-north-1, week-north-2]
-  blunt: [week-blunt-1, week-blunt-2]
-  formal: [week-formal-1, week-formal-2]
-  mixed: [week-mixed-1]
-  small: [week-small-1]
+  north: [week-north-1, week-north-2, week-north-3, handin-north]
+  blunt: [week-blunt-1, week-blunt-2, week-blunt-3, handin-blunt]
+  formal: [week-formal-1, week-formal-2, week-formal-3, handin-formal]
+  mixed: [week-mixed-1, week-mixed-3, handin-mixed]
+  small: [week-small-1, week-small-3, handin-small]
+  teams: [week-teams-1, handin-teams]
+  odd: [week-odd-1, handin-odd]
 without:                                 # the same team with one agent switched off
   checker: [handin-no-checker-1, handin-no-checker-2, handin-no-checker-3]
   lead: [handin-no-lead-1, handin-no-lead-2, handin-no-lead-3]

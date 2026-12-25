@@ -1,0 +1,67 @@
+{
+ "run": "week-formal-3",
+ "market": "Companies",
+ "commit": "d7aba5a",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 195,
+ "slowest_event_s": 45.1,
+ "usd": 0.0,
+ "right": 5,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "f1",
+   "company": "Ostervane Freight",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "f2",
+   "company": "Tarnwick Mutual",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "f3",
+   "company": "Veldrane Care Logistics",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: Dear supplier, Please find below the questionnaire of the information security office, form IS-31, revision 12. We ask for an answer to each item within 10 working days. 1. Is every change tested automatically before it is merged? 2. Do you keep a log which shows who made a change, and when? 3. What. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "f4",
+   "company": "Lindquay Notarial Services",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 6 messages sent, last heard from them on 2027-01-21.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "f5",
+   "company": "Quillbeck Actuaries",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 480000
+  },
+  {
+   "id": "f6",
+   "company": "Morrowfen Utilities",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  }
+ ]
+}

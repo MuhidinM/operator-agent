@@ -126,7 +126,9 @@ def only_a_no(body: str) -> bool:
     """A plain refusal that says nothing about writing to them, such as "No thanks." We write no more, but they have not asked to be put on the stop list."""
     text = new_part(body).replace("\u2019", "'")
     asks = re.search(r"\b(?:do not|don't|please no|no more|not to)\b(?! (?:need|have|want (?:it|this|a|the)|think|see|buy|use|work|know))", text, re.I)  # a request to us: then the reading as a stop stands
-    return bool(_NO.search(text)) and not _CONTACT.search(text) and not asks
+    welcome = any(re.search(r"\b(?:glad|happy|pleased|welcome|feel free|like)\b[^.?!]*\b(?:hear|write|contact|talk|know|come back|get back)\b", x, re.I) and not re.search(r"\b(?:not|never|no|stop)\b|n't\b", x, re.I)
+                  for x in re.split(r"(?<=[.?!])\s+", text))  # "If that changes one day, we would be glad to hear it."
+    return not asks and (welcome and not re.search(r"\b(?:stop|unsubscribe|remove|delete)\b", text, re.I) or bool(_NO.search(text)) and not _CONTACT.search(text))
 
 
 def wants_stop(subject: str, body: str, more_words=()) -> str | None:

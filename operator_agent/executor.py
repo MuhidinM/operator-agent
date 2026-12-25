@@ -889,6 +889,12 @@ class Operator(ClientMarket):
             for f in v["facts"] if isinstance(v["facts"], list) else []:
                 if isinstance(f, dict) and f.get("key") and f.get("text"):
                     s.remember(r, "person", who, str(f["key"]), str(f["text"]), mail, self._now())
+            taken_back = intent in ("stop", "not_interested") and self._ordered(who)  # the order is in and cannot be called back from here: a person has to settle it
+            if taken_back:
+                why = f"Their pilot is already ordered, and now they write: {' '.join(new_part(me['body']).split())[:400]} Please settle it with them."
+                self.note(ev, "order_taken_back", who, why)
+                if self.world.on:
+                    s.add_work(r, f"tell/back/{mail}", "tell", who, ev, {"text": why}, 2)
             if intent == "stop":
                 self._stop_contact(who, ev, f"read as a stop in {mail}")
                 return True
@@ -905,10 +911,12 @@ class Operator(ClientMarket):
                 self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
             if intent == "accept":
                 s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": booked + answer, "ask_first": ask_first, "doubt": decides}, 3)
-            elif intent == "not_interested":
+            elif intent == "not_interested" and not taken_back:
                 self._stage(who, "talking" if self._no_say(who) else "lost", ev, "they said no")
             elif s.contact(r, who)["stage"] in ("new", "contacted", "lost", "no_fit"):
                 self._stage(who, "talking", ev, "they answered")
+        if taken_back and self.world.on:
+            return await self._mail("reply", who, f"back/{mail}", self._fill("order_taken_back", who, p), ev, "Your pilot")
         if v["ask_owner"] and intent not in SILENT:
             await self._act("hand_over", who, f"ask/{mail}", {"question": str(v["ask_owner"])}, ev)
             if self.world.on and intent != "discount":  # we say that we ask the owner, so the owner has to read it

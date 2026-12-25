@@ -179,3 +179,20 @@ def test_a_start_week_is_no_wish_for_a_call(rig, go):
     answers(r, "Yes, go ahead.")
     run(go, r, ("mail.received", mail("q1_cto", "Hi, the pilot is approved on our side and your price is fine. We would like to start in week-3. Can you put us in for week-3?"), day(0)))
     assert len(r.market.orders) == 1
+
+
+# --- what the two unseen weeks showed
+
+@pytest.mark.parametrize("text, no", [("Thank you for a plain answer. Then it cannot go ahead for now. If that changes one day, we would be glad to hear it.", True), ("We would be happy not to hear from you.", False),
+                                      ("I would be glad if you removed us. Stop, please, and let me know when it is done.", False), ("I would like to never hear from you again.", False)])
+def test_an_invitation_is_no_stop(text, no):
+    assert only_a_no(text) == no
+
+
+def test_an_order_taken_back_reaches_the_owner_and_gets_an_answer(rig, go):
+    r = rig(kind=Companies, llm=reads(order=("accept", "Good."), back=("not_interested", "I will not start anything.")))
+    answers(r, "Yes, go ahead.")
+    run(go, r, ("mail.received", mail("q1_cto", "Please order the pilot, go ahead."), day(0)), ("mail.received", mail("q1_cto", "Sorry, I have to take it back. We cannot spend the money now."), day(1)))
+    assert len(r.market.orders) == 1 and stage(r, "q1") == "pilot_ordered"
+    assert "already ordered" in texts(r, "q1_cto")[-1] and "cannot take an order back" in texts(r, "q1_cto")[-1]
+    assert [d for d in r.front.store.q("select 1 from work where key like 'tell/back/%' and state='done'")]

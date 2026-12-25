@@ -1,0 +1,67 @@
+{
+ "run": "week-blunt-3",
+ "market": "Companies",
+ "commit": "d7aba5a",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 141,
+ "slowest_event_s": 37.3,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "b1",
+   "company": "Gravelhook Freight",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "b2",
+   "company": "Kettlewick Print",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 340000
+  },
+  {
+   "id": "b3",
+   "company": "Mopsel Bookings",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 460000
+  },
+  {
+   "id": "b4",
+   "company": "Tallowmere Tickets",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "b5",
+   "company": "Ossifern Payroll",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "b6",
+   "company": "Drublin Parking",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  }
+ ]
+}
