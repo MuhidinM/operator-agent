@@ -3,14 +3,16 @@ job: Looks for statements in a draft that nothing supports
 instructions: >
   Compare the draft with the information above it. List every statement that is not supported:
   about our product, results, clients, price, time or guarantees: only the product entry counts;
+  about when a pilot can start and who has to approve something: what the client's own team told us counts as well;
   about what we agreed with them before: the promises count as well;
   about the prospect or their company: only the company, memory and their own mail count. "You have items waiting" is unsupported unless it is written there.
-  Plain politeness, questions, "I will ask", refusals, general remarks and the product's name are fine and are not listed. If all is supported, return an empty list.
+  Plain politeness, questions, "I will ask" (also with the name of the person we ask), refusals, general remarks and the product's name are fine and are not listed. If all is supported, return an empty list.
 context:
   - {part: product, max_tokens: 900}
   - {part: company, max_tokens: 500}
   - {part: memory, max_tokens: 300}
   - {part: promises, max_tokens: 400}
+  - {part: team, max_tokens: 400}
   - {part: their_mail, max_tokens: 700}
   - {part: draft, max_tokens: 700}
 output: {unproven: "list of the exact unsupported statements"}
