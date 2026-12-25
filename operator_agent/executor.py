@@ -251,6 +251,7 @@ class Operator(ClientMarket):
         return named if pid else []
 
     def _apply(self, event_id, at, field, value, i=0):
+        value = _amount(value) if str(field).endswith(".price") else value  # also when an agent hands the owner's object on as it came
         if bad := self.registry.valid_change(self.run_id, field, value):
             return self.note(event_id, "change_not_applied", None, f"{field} = {value}: {bad}")
         self.registry.change(self.run_id, field, value, str(at), f"{event_id}#{i}")

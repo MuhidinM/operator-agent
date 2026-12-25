@@ -440,3 +440,14 @@ def test_first_look_reads_everything_and_writes_nothing(rig, go):
     assert len(seen) == 1 and "crm_list_prospects" in seen[0]
     assert len(seen[0]["crm_get_prospect"]) >= 10
     assert not any(re.search("send|update|request|book|submit|create", n) for n in seen[0])
+
+
+@pytest.mark.parametrize("value", [{"value": 1350, "currency": "USD"}, "1,350 USD"])
+def test_the_intake_agent_may_hand_on_the_owners_object(rig, go, value):
+    r = rig(llm=Stub({"intake": {"changes": [{"field": "product.backlog-sprint.price", "value": value, "quote": "1350"}], "other": []}}))
+
+    async def f():
+        await r.open()
+        await r.deliver({"event_id": "o1", "kind": "owner.changed", "virtual_now": "2027-01-05T08:00:00+00:00", "payload": {"text": "New price for Backlog Sprint from now on."}})
+        assert r.front.registry.products("r1")["backlog-sprint"].price == 1350
+    go(f())
