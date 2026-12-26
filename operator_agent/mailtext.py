@@ -143,7 +143,7 @@ def business_only(text: str) -> str:
 
 def second_look_text(mail: str, question: str, answer: str) -> str:
     """What the second look reads. An answer that only points back to the mail is left out: with it, the model read 20 of 44 open mails as orders (evals/second_look)."""
-    letter = f"<mail from=\"BUYER\">\n{str(mail).strip()[:4500]}\n</mail>"
+    letter = f"<mail from=\"BUYER\">\n{str(mail).strip()[:12000]}\n</mail>"
     said = str(answer or "").strip()
     if not said or points_to_mail(said) and not clear_yes(said) and len(said.split()) <= 30 and not conditional(re.sub(r"\b(?:when|if) (?:we|i) (?:want to |do )?order\b", " ", said, flags=re.I)) or re.fullmatch(r"\W*(?:as written|see (?:there|my mail|above)|my mail has all you need|please (?:just )?go by my (?:mail|letter))\W*", said, re.I):
         return letter

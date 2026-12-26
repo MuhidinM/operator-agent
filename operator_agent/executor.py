@@ -721,7 +721,7 @@ class Operator(ClientMarket):
                                            r, c["lead"], theirs["seq"] + 1, theirs["seq"]):  # a stop counts for one person: whoever wrote to us after a colleague's stop or no is still owed this question
                 continue
             doubt = self._doubt(who) or who_decides(theirs["body"])
-            s.add_work(r, f"order/{who}/{ours['mail_id'].rsplit('/', 1)[1]}/silent", "order", who, event_id, {"mail_id": f"{theirs['mail_id']}-again-9", "client_mail": new_part(theirs["body"])[:1500], "ask_first": True, "again": True, "silent": True} | ({"doubt": "open"} if doubt else {}), 5)
+            s.add_work(r, f"order/{who}/{ours['mail_id'].rsplit('/', 1)[1]}/silent", "order", who, event_id, {"mail_id": f"{theirs['mail_id']}-again-9", "client_mail": new_part(theirs["body"])[:12000], "ask_first": True, "again": True, "silent": True} | ({"doubt": "open"} if doubt else {}), 5)
 
     def _not_before(self, body) -> int:
         """The day after which a call may lie: today, or the end of this week when they ask for next week."""
@@ -1311,7 +1311,7 @@ class Operator(ClientMarket):
             if intent in ("not_interested", "accept"):
                 self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
             if intent == "accept":
-                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": (booked if state == "done" else "") + answer, "ask_first": ask_first, "doubt": decides}, 3)
+                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:12000], "booked": (booked if state == "done" else "") + answer, "ask_first": ask_first, "doubt": decides}, 3)
             elif self.world.on and intent in ("question", "unclear") and self._is_settled(me["body"]):
                 self._condition_met(who, mail, ev)
             elif self.world.on and intent == "not_interested" and not taken_back and not no_words and not (ended and not DOOR.search(plainly)) and self._unmet(who) and s.contact(r, who)["stage"] == "with_owner":  # seen in week partners: "Without the agreement I cannot approve a start. If the person who decides sees a way, they may write to me"
@@ -1382,7 +1382,7 @@ class Operator(ClientMarket):
                 mates = {x["contact"]: x["body"] for x in s.q("select m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, lead, who)} if lead else {}
                 doubt = self._doubt(who) or any(who_decides(b) in ("wait", "else", "open") and not self._no_say(c) for c, b in mates.items())
                 again = any(i != "accept" for i in self._newer(who, m["mail_id"])) or not all(only_a_price_wish(x["body"], (p.name,)) for x in rows[n + 1:])
-                return {"mail_id": m["mail_id"], "client_mail": new_part(m["body"])[:1500], "ask_first": doubt or again} | ({"doubt": "open"} if doubt else {})
+                return {"mail_id": m["mail_id"], "client_mail": new_part(m["body"])[:12000], "ask_first": doubt or again} | ({"doubt": "open"} if doubt else {})
         return None
 
     def _held_by_owner(self, key) -> str | None:
