@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .llm import ModelError
-from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, start_wish, their_signer, wants_stop, who_decides, without_past_dates
+from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -592,6 +592,7 @@ class ClientMarket:
         open_ = re.sub(r"\b(?:as long as|if|provided(?: that)?) (?:it|that|this|the price|the pilot)\b[^.?!,;]{0,25}\b(?:more than|less than|under|below|exceeds?|up to|within)\s+[$\u20ac\u00a3]?([\d,]*\d)\b(?!,?\d)(?!,?\s*(?:and|or|but|plus|as long|provided|if|an?|per|each|every|including|incl|with|for (?:both|all|each|every|two|three|the (?:whole|first|entire)))\b)(?!\s*(?:%|/)),?", lambda m: " " if float(m[1].replace(",", "")) >= p.price else m[0], mail, flags=re.I)  # the ceiling is met, so it is no open condition: seen in week handover
         begins = re.search(r"(?<!\w)(?<!week )(?<!when )(?<!whether )(?<!soon )(?<!early )(?<!if )(?<!day )(?<!date )you(?:r (?:people|team|colleagues|engineers))? (?:may|can) (?:now |then )?(?:begin|start|proceed|go ahead)\b(?=\s*(?:[.,;!]|$|(?:and|in|on|from|next|this|as soon|when(?:ever)?|right away|immediately|straight away|at once|today|tomorrow|now)\b|(?:with )?(?:the |your |our )?(?:pilot|work|it)\b))(?![^.?!]*(?:\?|\bby \w+ing\b))", mail, re.I)  # "The $4,000 have been released, and your people may begin."
         open_ = re.sub(r"\b(?:our |the )?(?:board|legal(?: team)?|finance|auditors?) (?:has|have) (?:now |already )?(?:met|approved|agreed|signed|cleared|released|seen)\b", " ", open_, flags=re.I)  # done, so nothing is open
+        open_ = business_only(open_)
         if who_decides(open_) or conditional(open_) or re.search(r"\b(?:if|as long as|provided(?: that)?) (?:it|that|this)\b(?!'s (?:ok|okay|fine|possible|easier))[^.?!]*\b(?:and|but)\b", open_, re.I) or not (plain_yes(open_) or begins):
             return False
         v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}/mail", event_id, self.end, contact=who, product=p.id, answer=mail)

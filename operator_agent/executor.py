@@ -17,7 +17,7 @@ from .agents import Agents
 from .client_market import ClientMarket, _money, binding, free_week, need_in, we_have
 from .desk import slot_day
 from .llm import BadAnswer, Busy, ModelError
-from .mailtext import NO_ANSWER, wants_new_call, conditional, only_a_price_wish, orders_if_granted, named_date, time_to_come, wished_day, wished_time, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, start_wish, plain_yes, they_said, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
+from .mailtext import NO_ANSWER, no_one_else, wants_new_call, conditional, only_a_price_wish, orders_if_granted, named_date, time_to_come, wished_day, wished_time, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, start_wish, plain_yes, they_said, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
 from .world import WorldError, pick, stage_in, truth, words
@@ -82,7 +82,8 @@ def _slot(r, first=None) -> str:
 
 def not_mine(text) -> bool:
     """Somebody else orders: "I can't order, only Emeric can." Not "I can't sign without Cornelia", who still orders once she agrees."""
-    text = (lambda t: t if re.search(r"\bplease ask\b", t, re.I) else re.sub(r"\b(?:(?i:some(?:one|body) else|my (?:boss|colleague|manager))|[A-Z]\w+) (?:\w+ )?(?:has to|must|needs to) (?:(?:also )?agree|also (?:sign|approve)|(?:sign|approve)(?= (?:it |this )?(?:too|also|as well)))\b[^.?!]*", " ", t))(str(text or "").replace("\u2019", "'"))  # one more signature is a condition, not another buyer
+    text = (lambda t: t if re.search(r"\bplease ask\b", t, re.I) else re.sub(r"\b(?:(?i:some(?:one|body) else|my (?:boss|colleague|manager))|[A-Z]\w+) (?:\w+ )?(?:has to|must|needs to) (?:(?:also )?agree|also (?:sign|approve)|(?:sign|approve)(?= (?:it |this )?(?:too|also|as well)))\b[^.?!]*", " ", t))(str(text or "").replace("\u2019", "'"))
+    text = no_one_else(text)  # one more signature is a condition, not another buyer
     return bool(NOT_MINE.search(text)) and not re.search(r"\b(?:without|until|before|unless|alone|first|yet|once|as soon as)\b", text, re.I)
 
 

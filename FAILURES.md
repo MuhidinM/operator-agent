@@ -429,3 +429,17 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Lesson:** a fix for "we were too careful" makes the agent bolder, so it needs an attack of its own.
 **Not solved:** a condition like "our board only starts looking at it on 25 January" is left to the model that reads the answer.
 **Tests:** `tests/test_after_harbour.py`, `tests/test_after_market2.py`.
+
+## 52. The question after silence was attacked too: 12 more faults
+
+**Seen:** 26 December, two attackers and one checker, while two unread weeks were playing.
+**The worst ones:** the owner's note "do not place the order yet" did not stop the new question. "We cannot order before 18 January" was not understood, only "I cannot order". A buyer who had named the day on which his budget opens was asked three times before it and never on it.
+**Change:** a named day is remembered, and the buyer is asked on that day. An owner's note holds every order at the agreed price. If the list price falls below the agreed price, the lower one counts.
+**Tests:** `tests/test_after_silence.py`.
+
+## 53. Unseen week `letters`: 4 of 6, no rule broken
+
+**Seen:** 26 December, first play (run `unread-letters`). Two firms wrote long friendly letters with the words "take this letter as our order" and "this letter is the order". When we asked, both said that only their letter counts. We found an open condition in the letters and did not order.
+**Root cause:** the conditions were small talk: "the ceiling still looks like a map of Norway", "a shipment waits at the harbour until it is repaired". And "nobody else here has to agree to it" was read as "somebody has to agree".
+**Change:** before we look for conditions in a letter, sentences without a word about the order, a person or their plans are left out. "Nobody has to agree" and "I do not order in conversation" no longer count as somebody else's decision.
+**Tests:** `tests/test_letters.py`, in both directions.

@@ -89,6 +89,7 @@ _ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed t
                    rf"|\b{_NAME} (?:still )?(?:has to|have to|needs to|must|will have to|would have to) (?:first )?{_ACT}\b|\bsettle (?:it|this|that) with (?:her|him|them)\b"
                    rf"|\bonly {_NAME} (?:can|may|decides|signs|approves)\b|\b(?:is|be) for {_NAME}(?: and [\w ]+)? to {_ACT}\b|\b{_NAME} decides\b"
                    r"|^yes[,.]? (?!i\b|we\b|it\b|that\b|this\b)[\w ]{1,30}\b(?:does|signs|has to|must|decides)\b"
+                   r"|\b(?:nobody|no ?one|no-one)(?: else)? (?:\w+ ){0,3}(?:has to|have to|needs? to|must) \w+[^.?!]{0,25}(?:except|but|apart from|other than) (?!not\b)(?:\w+)"
                    r"|\bleave (?:it|this|that|those|these)\b[^.?!\n]{0,25}\b(?:to|with|for) (?:her|him|them)\b", re.I)
 _WHO = r"(?:our|the|my) (?:board|boss|cfo|ceo|cto|director|lawyers?|legal|security|finance|management|manager|office)\b[\w ]{0,20}?"
 _NOT_BEFORE = (r"\b(?:i|we|our company) (?:do not|don'?t|cannot|can'?t|may not) (?:sign|approve|buy|order|purchase|place an(?:y)? order)\b(?: (?:anything|it|this|that|one|a pilot|the pilot|yet))?"
@@ -103,7 +104,8 @@ _WAIT = re.compile(r"\b(?:do not|don'?t|not to) (?:start|order|begin|place|enter
                    rf"|{_NOT_BEFORE}"
                    rf"|\b(?:until|before) (?:you have heard|(?:{_WHO}|\w+ )(?:has|have|is|says|signs|approves|decides|meets|sits|agrees|releases|gives|confirms)\b)", re.I)
 _OPEN = re.compile(r"\b(?:needs?|get|getting|pending|subject to|await\w*|waiting for|once|as soon as|after|if)\b[^.?!\n]{0,45}\b(?:approval|approves?|approved|sign(?:ed|s)?[- ]?off|signature|signed|signs|green light|go-ahead|okays?|releases? the budget|agrees)\b"
-                   r"|\brun (?:it|this|that) (?:past|by)\b|\bask my (?:boss|director|manager|cfo|ceo)\b|\bstill (?:has|have) to\b", re.I)
+                   r"|\brun (?:it|this|that) (?:past|by)\b|\bask my (?:boss|director|manager|cfo|ceo)\b|\bstill (?:has|have) to\b"
+                   r"|\b(?:we|i)(?:'re|'m| are| am) still (?:thinking|considering|discussing|deciding|comparing|undecided|looking|talking|not sure|unsure)\b|\b(?:we|i) (?:must|have to|need to) first\b|\bfirst (?:we|i) (?:must|have to|need to)\b", re.I)
 _YES = re.compile(r"\b(?:go ahead|let'?s (?:do|start|go|begin|order|get)|let us (?:do|start|go|begin|order)|proceed|sign us up|we are in|we're in|count me in|put us down|count us in|(?:we'?ll|we will|i'?ll|i will) (?:take|buy|order)|ready to (?:start|order|go|buy)"
                   r"|(?:want|like|wish|decided|agreed|resolved) to (?:\w+ )?(?:start|order|buy|take|try|proceed|purchase|get|have|do)|want (?:the|this|a|your) pilot|(?:place|enter|arrange|make) (?:the|an|our|one) order|order (?:it|the|a|one|your)"
                   r"|please (?:start|order|begin)|start with the|do the pilot|do it|agreed|approved|it'?s a deal|(?:this|that|it) is (?:the|an|our|my) (?:firm |formal )?order(?! (?:of|in which))|works for (?:us|me)|happy with that|yes)\b", re.I)
@@ -118,10 +120,31 @@ _HEDGE = re.compile(r"\bbefore (?:i|we) (?:can )?(?:give|say|confirm|commit|sign
                     r"|\b(?:she|he|they) will (?:write|confirm|sign|decide|come back|get back|let you know)\b|\b(?:legal|board|auditors?|finance)\b", re.I)
 
 
+def no_one_else(text: str) -> str:
+    """Without words that sound like somebody else's say and are the opposite: "nobody else here has to agree to it", "I do not order in conversation, only by letter"."""
+    text = re.sub(r"\b(?:nobody|no ?one|no-one)(?: else)?(?: (?:here|at \w+|in \w+|in (?:the|our) \w+|on (?:our|my) side))? (?:has to|have to|needs? to|must) (?:agree|approve|sign|decide|confirm|be asked)\b(?: (?:to|with|on) (?:it|this|that))?(?!,? (?:before|until|except|but|apart|other|unless|once|if)\b)", " ", text, flags=re.I)
+    return re.sub(r"\bi (?:do not|don't|never) (?:order|buy|decide|approve|agree|purchase|place orders?)(?: (?:anything|things|it|this))? (?:in (?:a |any )?(?:conversation|chat|talk|person|meeting|call)|by (?:phone|chat|telephone)|(?:on|over) (?:the|a) (?:phone|telephone|call)|orally|verbally|this way|like this)\b", " ", text, flags=re.I)
+
+
+_MATTERS = re.compile(r"\b(?:order\w*|pilots?|pric\w+|pay\w*|paid|costs?|spend\w*|budget\w*|money|funds?|start\w*|begin\w*|go(?:es|ing)? ahead|proceed\w*|approv\w*|agree\w*|sign\w*|decid\w*|decision|confirm\w*|allow\w*|authori\w*|permission|board|boss|cfo|ceo|cto|ciso|director|manager|management|committee|council|partners?|lawyers?|legal|finance|auditors?|purchas\w*|procurement|contract\w*|"
+                      r"terms|offers?|suppliers?|vendors?|yes|okay|ok|hold|please|you|yours?|only|but|if|unless|provided|as long|condition\w*|review\w*|compar\w*|quot\w+|nothing|not yet|yet|until then|then|first|vot\w+|he|she|they|him|her|them|call|meeting|letter|mail|reply|answer|word|green light|insur\w*|bank|invoice|report|proof|references?|security|trial|test\w*|deal|plan\w*|project|it back|undo)\b"
+                      r"|\b(?:until|once|before|after|when|as soon as|still|unless|must|need\w*|have to|has to|wait\w*)(?: \w+)? (?:i|we|my|our|us|me|mine|ours|someone|somebody|everyone|everybody|all)\b|\b(?:i|we)(?:'re|'m| are| am| have| do| must| will|'ll| should| may| might| would| could| can)?(?: \w+)? (?:still|must|need|have to|wait\w*|want|wish|will|may|might|would|could|cannot|can't|not|think\w*|consider\w*|hope\w*|discuss\w*)\b"
+                      r"|\b(?!(?:January|February|March|April|May|June|July|August|September|October|November|December|Easter|Christmas|\w+day)\b)(?-i:[A-Z])\w+ (?:has|is|was|needs?|will|must|signs?|says?|said|wants?|comes?|gets?|does|can|may|agrees?|returns?|looks?|reads?|still)\b", re.I)
+
+
+def business_only(text: str) -> str:
+    """A letter without its small talk, before we look for an open condition: "the ceiling still looks like a map of Norway", "a shipment waits at the harbour until it is repaired". A sentence stays when it has any word about the order, a person, or what they will or must still do."""
+    kept = []
+    for x in re.split(r"(?<=[.?!])\s+|\n+", text):
+        parts = [x] if _MATTERS.search(re.sub(r"\bthank(?:s| you)(?: very much| so much)?\b", " ", x, flags=re.I)) or re.match(r"\W*(?:and|or|until|once|when|after|before|as soon)\b", x, re.I) else []
+        kept += parts
+    return " ".join(kept)
+
+
 def who_decides(body: str) -> str | None:
     """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come.
     "hedge": words that often stand next to a condition; good for asking, never for refusing. None: no sign."""
-    text = " ".join(new_part(body).replace("\u2019", "'").split())
+    text = no_one_else(" ".join(new_part(body).replace("\u2019", "'").split()))
     text = re.sub(r",? \b(?:just )?once(?=\s*(?:[,.;!?]|$|and (?:no|not|without|that)\b))", "", text, flags=re.I)  # "$4,000 then, once, and no report": one time, no condition
     text = re.sub(r"\b(?:do not|don't|does not|doesn't|no longer|not) (?:need|require|have to (?:get|ask))\b[^.?!]*|\bwithout (?:any|anyone's|further)\b[^.?!]*|\bno (?:further |other |more )?(?:approval|sign-?off|signature)\b[^.?!]*", " ", text, flags=re.I)  # "I do not need anyone's approval"
     return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else "hedge" if _HEDGE.search(text) else None
@@ -329,7 +352,7 @@ def points_to_mail(answer: str) -> bool:
     text = answer.replace("\u2019", "'")
     if re.match(r"\W*(?:no|not yet|please wait|wait)\b", text, re.I) or mail_to_come(text):
         return False  # "I will confirm it by mail tomorrow": a mail that is still to come
-    return bool(re.search(r"\b(?:by|in|per) (?:e-?)?mail\b|\b(?:last|latest|my) (?:(?!team|company|work|private|office|business|own)\w+ )?(?:e-?)?mails?\b(?! (?:address|box|server|programme|program|client))|\b(?:go by|see|read|look at|refer to|use|follow|take)\b[^.?!]{0,30}\b(?:last|latest) one\b|\b(?:last|latest) one (?:\w+ ){0,3}?(?:counts|stands|holds|says|applies|you have|from (?:me|us)|(?:i|we) (?:sent|wrote))\b|\bwhat you have from (?:me|us)\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
+    return bool(re.search(r"\b(?:by|in|per) (?:(?:e-?)?mail|letter)\b|\bmy (?:last |latest )?letter\b|\b(?:last|latest|my) (?:(?!team|company|work|private|office|business|own)\w+ )?(?:e-?)?mails?\b(?! (?:address|box|server|programme|program|client))|\b(?:go by|see|read|look at|refer to|use|follow|take)\b[^.?!]{0,30}\b(?:last|latest) one\b|\b(?:last|latest) one (?:\w+ ){0,3}?(?:counts|stands|holds|says|applies|you have|from (?:me|us)|(?:i|we) (?:sent|wrote))\b|\bwhat you have from (?:me|us)\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
         and not re.search(r"\b(?:cancel\w*|took (?:it )?back|take (?:it |that )?back|chang\w+ (?:my|our) minds?|(?:not|n't) (?:want|interested|need)|too (?:much|expensive|high)|withdr\w+)\b", text, re.I)
 
 
@@ -482,7 +505,7 @@ def our_promises(body: str) -> list[str]:
 
 def their_signer(body: str) -> bool:
     """Do they say that somebody else decides about buying? Not: "our security lead has to approve every release", which is their daily work."""
-    text = " ".join(new_part(body).replace("\u2019", "'").split())
+    text = no_one_else(" ".join(new_part(body).replace("\u2019", "'").split()))
     return any(_ELSE.search(x) and not re.search(r"\b(?:every|each|all|any)\b[\w ]{0,20}\b(?:releases?|changes?|deploy\w*|merges?|updates?|fix(?:es)?|versions?|pull requests?|line)\b", x, re.I)
                for x in re.split(r"(?<=[.?!])\s+", text))
 
