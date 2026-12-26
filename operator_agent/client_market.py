@@ -161,6 +161,10 @@ class ClientMarket:
                     self._apply(event_id, at, "owner.min_company_size", size, f"{n}/{i}/size")
                 elif size is None and re.search(r"\b(?:every|each|any|all)\s+(?:new\s+)?(?:pilot\s+)?(?:orders?|pilots?)\b", x, re.I) and not re.search(r"\d|\b(?:price|below|under|above|over|less|lower|more than|larger|smaller|if|when|where|that|which|compan\w*|firms?|teams?|clients?|customers?|for|from|with|outside)\b", x, re.I):
                     self._apply(event_id, at, "rule.EVERY", {"id": "EVERY", "text": x[:300], "scope": "orders", "owner": "the client", "check": "owner_decides", "tier": "wait"}, f"{n}/{i}/every")
+            if re.search(r"\b(?:discounts?|lower price|reduction|\d+ ?%)", x, re.I) and re.search(r"(?<!not )(?<!n't )(?<!never )\b(?:tak(?:e|ing)|took)\b(?: \w+){0,6}? back\b|(?<!not )(?<!n't )(?<!never )\b(?:withdr[ae]w\w*|revok\w+|cancel\w*)\b", x, re.I):  # "I take back the discount for Tidewater Apps."
+                for c in self.store.q("select contact,body from contacts where run_id=? and agreed_price is not null", self.run_id):
+                    if (name := json.loads(c["body"] or "{}").get("company")) and re.search(rf"\b{re.escape(name)}\b", x, re.I):
+                        self.store.x("update contacts set agreed_price=null where run_id=? and contact=?", self.run_id, c["contact"])
             if re.search(r"\b(?:do not|don't|no longer|stop|never)\s+(?:writ\w*|contact\w*|e-?mail\w*|mail\w*)\b", x, re.I) and not re.search(r"\b(?:before|until|unless|about|if|whatsapp|linkedin|twice|more than|except)\b", x, re.I):
                 names = [c for c in self._companies() if re.search(rf"\b{re.escape(c)}\b", x, re.I)]
                 for c in self.store.q("select contact,body from contacts where run_id=? and stopped=0 and stage<>'won'", self.run_id) if names else []:
@@ -513,6 +517,8 @@ class ClientMarket:
                 near = rf"\b(?:{name})\b(?: [A-Z][\w-]+)?"
                 others |= set(re.findall(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?({role})|({role}),? (?:and|or|&|as well as|plus) {near}", said)) if re.search(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?{role}|{role},? (?:and|or|&|as well as|plus) {near}", said) else set()  # "once Bo and our lawyer have agreed"
                 said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said, flags=re.I) or said
+            later = not_before(said, self._today())
+            later = bool(later) and later[0] > self._today().isoformat()  # "Yes, but place the order on 18 January": not ordered today
             words_, wishes = start_wish(said)  # seen in week harbour: "Yes, go ahead. But please start not before 25 January, until then we have inventory" was taken for a yes that is still open
             if wishes:
                 d.pop("start_again", None)
@@ -521,6 +527,8 @@ class ClientMarket:
                 if wish and wish > int(asked[0]):  # later than the week we named: the order goes in for theirs
                     d["start_again"] = wish
                 said = words_
+            elif (asked := re.search(r"\d+", weeks or "")) and (wish := self._start_in_words(said, int(asked[0]))) and wish > int(asked[0]):  # "Please start in the first week of February."
+                d["start_again"] = wish
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
@@ -530,6 +538,10 @@ class ClientMarket:
             if self._other_price(said, p):  # "Yes, go ahead at $3,500."
                 d["names_price"] = True
                 return "no"
+            if later:
+                self._mark_not_before(who, d["said"], "their own answer")
+                d["put_off"] = True
+                return "unclear"
             if v["answer"] != "yes" and clear_yes(said):  # seen in week-formal-3: "Yes. Within the limits of the board's resolution, you may go ahead at that price." was read as a no
                 self.note(event_id, "answer_read_again", who, f"the agent read '{v['answer']}', the words say yes: {said[:200]}")
                 return "yes"
@@ -680,6 +692,22 @@ class ClientMarket:
                 week = (self._day() + (d - today).days) // 7 + 1
             (never if how == "not on" else on).append(week)
         return max(on) if on else asked + 1 if asked in never else None
+
+    def _start_in_words(self, text, asked) -> int | None:
+        """The run's week of a start they wish for in words: "please start in the first week of February", "please start a week later"."""
+        for x in brief.sentences(str(text or "")):
+            if not re.search(r"\b(?:start|begin|kick)\w*\b", x, re.I) or THEIR_START.search(x) or re.search(r"\b(?:start|begin)\w* (?:with )?(?:our|my)\b|\b(?:now|immediately|right away|straight away|at once)\b|\b(?:not|n't|never)\b(?! (?:before|earlier))|(?<!not )\b(?:before|by|until|till)\b", x, re.I):
+                continue
+            if m := re.search(r"\b(a|one|two|three) weeks? later\b", x, re.I):
+                return asked + {"a": 1, "one": 1, "two": 2, "three": 3}[m[1].lower()]
+            n = self._next_month(x)[0]
+            if n and not re.search(r"\b(?:end|last|mid|middle|late)\b", x, re.I):
+                d = (self._today().replace(day=1) + timedelta(31)).replace(day=1)
+                d += timedelta(-d.weekday() % 7 + 7 * (n - 1))  # its first Monday
+                return (self._day() + (d - self._today()).days) // 7 + 1
+            if not n and (week := self._named_week(x)[0]):
+                return week
+        return None
 
     def _week_from(self, week: int) -> str:
         """The first day of this week of the run, in words."""

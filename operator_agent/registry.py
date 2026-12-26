@@ -177,7 +177,7 @@ class Registry:
         """The product as it stands for this person: a price the owner approved for them, in writing, holds until a newer offer."""
         ps = self.products(run_id)
         p = ps.get(product_id or (contact or {}).get("product")) or (None if product_id or not contact else next(iter(ps.values())))
-        if p and contact and contact["agreed_price"] and p.id == (contact["product"] or p.id):
+        if p and contact and contact["agreed_price"] and contact["agreed_price"] < p.price and p.id == (contact["product"] or p.id):  # not once the list price has fallen below it
             p = p.model_copy(update={"price": contact["agreed_price"]})
         return p
 
