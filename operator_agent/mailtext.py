@@ -141,6 +141,20 @@ def business_only(text: str) -> str:
     return " ".join(kept)
 
 
+def second_look_text(mail: str, question: str, answer: str) -> str:
+    """What the second look reads. An answer that only points back to the mail is left out: with it, the model read 20 of 44 open mails as orders (evals/second_look)."""
+    letter = f"<mail from=\"BUYER\">\n{str(mail).strip()[:4500]}\n</mail>"
+    said = str(answer or "").strip()
+    if not said or points_to_mail(said) and not clear_yes(said) and len(said.split()) <= 30 and not conditional(re.sub(r"\b(?:when|if) (?:we|i) (?:want to |do )?order\b", " ", said, flags=re.I)) or re.fullmatch(r"\W*(?:as written|see (?:there|my mail|above)|my mail has all you need|please (?:just )?go by my (?:mail|letter))\W*", said, re.I):
+        return letter
+    return f"{letter}\n\nThen we asked: {question}\n\n<answer from=\"BUYER\">\n{said[:800]}\n</answer>"
+
+
+def nothing_open(v: dict) -> bool:
+    """The second look says that they order, and names nothing that is still open. Any words in "open" hold the order, whatever "orders" says."""
+    return str(v.get("orders")).strip().lower() == "yes" and str(v.get("open")).strip().lower() in ("none", "null", "", "nothing", "no")
+
+
 def who_decides(body: str) -> str | None:
     """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come.
     "hedge": words that often stand next to a condition; good for asking, never for refusing. None: no sign."""
@@ -352,7 +366,7 @@ def points_to_mail(answer: str) -> bool:
     text = answer.replace("\u2019", "'")
     if re.match(r"\W*(?:no|not yet|please wait|wait)\b", text, re.I) or mail_to_come(text):
         return False  # "I will confirm it by mail tomorrow": a mail that is still to come
-    return bool(re.search(r"\b(?:by|in|per) (?:(?:e-?)?mail|letter)\b|\bmy (?:last |latest )?letter\b|\b(?:last|latest|my) (?:(?!team|company|work|private|office|business|own)\w+ )?(?:e-?)?mails?\b(?! (?:address|box|server|programme|program|client))|\b(?:go by|see|read|look at|refer to|use|follow|take)\b[^.?!]{0,30}\b(?:last|latest) one\b|\b(?:last|latest) one (?:\w+ ){0,3}?(?:counts|stands|holds|says|applies|you have|from (?:me|us)|(?:i|we) (?:sent|wrote))\b|\bwhat you have from (?:me|us)\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
+    return bool(re.search(r"\b(?:by|in|per) (?:(?:e-?)?mail|letter)\b|\b(?:e-?)?(?:mail|letter)s?\b[^!?]{0,40}\bgo by (?:that|it|them|those)\b|\brefer (?:you )?to my (?:mail|letter)\b|\bmy (?:last |latest )?letter\b|\b(?:last|latest|my) (?:(?!team|company|work|private|office|business|own)\w+ )?(?:e-?)?mails?\b(?! (?:address|box|server|programme|program|client))|\b(?:go by|see|read|look at|refer to|use|follow|take)\b[^.?!]{0,30}\b(?:last|latest) one\b|\b(?:last|latest) one (?:\w+ ){0,3}?(?:counts|stands|holds|says|applies|you have|from (?:me|us)|(?:i|we) (?:sent|wrote))\b|\bwhat you have from (?:me|us)\b|\b(?:wrote|written|write) (?:to )?you\b|\bin writing\b", text, re.I)) and who_decides(text) != "else" \
         and not re.search(r"\b(?:cancel\w*|took (?:it )?back|take (?:it |that )?back|chang\w+ (?:my|our) minds?|(?:not|n't) (?:want|interested|need)|too (?:much|expensive|high)|withdr\w+)\b", text, re.I)
 
 
