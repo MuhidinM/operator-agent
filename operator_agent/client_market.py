@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .llm import BadAnswer, ModelError
-from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
+from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, may_hang, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -510,9 +510,9 @@ class ClientMarket:
         try:
             v = await self.agents.run("second_look", f"look/{who}/{d['mail_id']}/{p.price:g}", event_id, min(self.end, time.monotonic() + 40), contact=who, buyer=second_look_text(mail, q, said))
         except BadAnswer:
-            return verdict
+            return "unclear" if verdict == "yes" and may_hang(start_wish(mail)[0]) else verdict
         except ModelError:
-            if verdict == "yes":
+            if verdict == "yes" and not may_hang(start_wish(mail)[0]):
                 return verdict  # the rules were sure enough
             raise  # busy: the order waits and is tried again
         if nothing_open(v):

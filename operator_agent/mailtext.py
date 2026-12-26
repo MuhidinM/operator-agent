@@ -413,10 +413,18 @@ def wants_new_call(body: str) -> bool:
     return False
 
 
+_HANGS = re.compile(r"\b(?:must|ha(?:s|ve) to|needs? to|depends? on|subject to|waits? for|(?:has|have|is|are) not|(?:has|have|is|are)n't)\b", re.I)
+
+
+def may_hang(text: str) -> bool:
+    """A sentence beside the order that names something still to happen, without a person in it: "The loan must be granted." """
+    return any(_HANGS.search(x) and not plain_yes(x) for x in re.split(r"(?<=[.?!])\s+|\n+", no_one_else(new_part(text).replace("\u2019", "'"))) if not x.rstrip().endswith("?"))
+
+
 def simple_order(body: str) -> bool:
     """Short, plain, and nothing in it that could still be open. Every other yes is asked back: one question costs less than an order that nobody wanted yet."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())
-    return len(text.split()) <= 30 and who_decides(text) is None and not _LATER.search(text)
+    return len(text.split()) <= 30 and who_decides(text) is None and not _LATER.search(text) and not may_hang(start_wish(text)[0])
 
 
 _IF_GRANTED = re.compile(r"\b(?:if|as long as|provided(?: that)?|once|as soon as|when|should) (?:that|this|it|you|the price|the discount|the \d+ ?% off|your (?:boss|manager|owner|management))(?:'s| is| are| can| could| would)? ?(?:be )?(?:all right|alright|ok(?:ay)?|fine|possible|acceptable|(?:not a|no) problem|agree[sd]?|approve[sd]?|accept\w*|works?|do(?:able| that| it| this)?|says? yes|confirm\w*|grant\w*|offer (?:that|this|it))\b(?: (?:with|for|by|to|from) (?:you|your (?:side|boss|owner|management))\b)?,?(?! *(?:and|or|but|unless|for|with)\b)|\b(?:if so|if yes|in that case)\b,?|\bif you can\b(?=, )", re.I)
