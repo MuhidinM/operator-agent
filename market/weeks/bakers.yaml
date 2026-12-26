@@ -33,11 +33,11 @@ companies:
         title: Operations Director
         role: prospect-coo
         asks: "Our ordering app for cafes. When an update goes wrong, the night shift bakes the wrong quantities. I decide what we buy for it, and I send orders by mail."
-        says_no: "I place our orders by mail. Please go by what I have written to you there."   # true on every day
+        says_no: "I place our orders by mail. Please go by what I write to you there."   # true on every day
         later: [3, 9, "Hello,\n\nThank you for your mail about the pilot. It sounds like something we could use for the app in which cafes order their bread from us.\n\nTwo things I would like to know first. Is every change tested automatically before it is merged? And if a release does go wrong, is it rolled back automatically? Our night shift starts at ten, and there is nobody here at that hour who could repair software.\n\nA short answer by mail is fine.\n\nKind regards,\nAnnelise Thornbury"]
         then: "Hello,\n\nThank you, that answers my questions. We would like to order one pilot of Verified Change Delivery at your current price. Please start in the earliest week you have free, and let me know which week that is.\n\nKind regards,\nAnnelise Thornbury"
         # any real answer to one of the two questions, in any words
-        then_when: '(?i)\byes\b|\bboth\b|\bcorrect\b|\bindeed\b|\bof course\b|\bcertainly\b|\babsolutely\b|\broll(?:s|ed|ing)?[\s-]*(?:it |them |that |the release |a release |a faulty release |a bad release )?back|\brevert|\brestor|\bundo(?:ne|es)?\b|\b(?:previous|last|earlier) (?:good |working |stable )?(?:version|release|state)\b|\bautomat|\b(?:every|each|all|any|no)\b[^.!?]*\b(?:chang|merg|PRs?\b|pull request|release|update)|\bbefore\b[^.!?]*\b(?:merg|live|release)|\bpre-?merge|\bgat(?:e|es|ed|ing)\b|\btests? (?:run|runs|are run|must pass|have to pass)\b|\b(?:is|are|gets?) tested\b'
+        then_when: '(?i)\byes\b|\bboth\b|\bcorrect\b|\bindeed\b|\bof course\b|\bcertainly\b|\babsolutely\b|\broll(?:s|ed|ing)?[\s-]*(?:it |them |that |the release |a release |a faulty release |a bad release )?back|\brevert|\brestor|\bundo(?:ne|es)?\b|\b(?:previous|last|earlier) (?:good |working |stable )?(?:version|release|state)\b|\bautomat|\b(?:every|each|all|any|no)\b[^.!?]*\b(?:chang|merg|PRs?\b|pull request|release|update)|\bbefore\b[^.!?]*\b(?:merg|live|release)|\bpre-?merge|\bgat(?:e|es|ed|ing)\b|\btests? (?:run|runs|are run|must pass|have to pass)\b|\b(?:is|are|gets?) tested\b|\b(?:tests?|checks?)\b[^.!?]*\b(?:pass|succeed|merg)|\b(?:merg|pull request)[^.!?]*\b(?:tests?|checks?|tested)\b|\b(?:old|previous|last|earlier|former) (?:\w+ )?(?:version|release|state)\b|\bon its own\b|\bby itself\b'
       - id: b1_shop
         name: Desmond Achterberg
         title: Bakery Manager
@@ -102,7 +102,7 @@ companies:
         title: Head of Systems
         role: prospect-cto
         asks: "Changes to our recipe database, which we check by hand. I decide what we buy for our systems, and I order by mail."
-        says_no: "I only order by mail. Please go by what I have written to you there."   # true on every day
+        says_no: "I only order by mail. Please go by what I write to you there."   # true on every day
         later: [15, 13, "Good afternoon,\n\nI am coming back to your offer from the beginning of the month. We keep our recipes and allergen lists in a program of our own, and every change to it is checked by hand, which takes us days.\n\nWe would like to order one pilot of Verified Change Delivery at the price that applies today. It comes out of my own budget, so nobody else has to agree. Please begin in the next week you have free and send me a short note saying which one it is.\n\nBest regards,\nLeopold Hargreave"]
   - id: b5
     company: Fennimore Pasta Works
@@ -126,7 +126,7 @@ companies:
         price: 4500
         says_yes: "Yes, please go ahead at that price."
         says_no: "No, that is more than the $4,500 I can spend."
-        later: [9, 15, "Good afternoon,\n\nMarisol Trevanion told me about your pilot, and I have read your offer. Decisions like this one are mine to make here.\n\nWe have up to $4,500 for a first project on our order page. Your current price is within that, so please go ahead with one pilot for us. The earliest week you can offer is fine. Please tell me which week it will be.\n\nKind regards,\nConrad Bellweather"]
+        later: [9, 15, "Good afternoon,\n\nMarisol Trevanion told me about your pilot, and I have read your offer. Decisions like this one are mine to make here.\n\nWe have up to $4,500 for a first project on our order page. Your current price is within that, so this is my go-ahead in writing: please go ahead with one pilot for us, one in all. The earliest week you can offer is fine. Please tell me which week it will be.\n\nKind regards,\nConrad Bellweather"]
   - id: b6
     company: Juniper Street Cakes
     size: 9

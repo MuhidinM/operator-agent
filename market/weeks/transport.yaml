@@ -36,7 +36,7 @@ companies:
         later: [2, 10, "Hello,\n\nThanks for your message. We run day trips and school coaches, and passengers book their seats on our own website. When we changed the timetable in October, the page sold seats on a coach that was not running, and we heard about it from the people at the bus stop.\n\nSo your pilot could be of use to us. One question before I decide: do you run your tests on every change before it goes in, or only on the larger ones? A short answer by mail is fine.\n\nKind regards,\nGideon Mallaby"]
         then: "Hello,\n\nThank you, that answers my question. We would like to order one pilot of Verified Change Delivery at your current price. Please start in the earliest week you have free and let me know which week that is. I do not need anything else from you beforehand.\n\nKind regards,\nGideon Mallaby"
         # any real answer to the question; a mere "thanks, I will look into it" is not one
-        then_when: '(?i)\byes\b|\b(?:every|each|any|all|both|whatever|regardless|always|everything)\b|\bno (?:change|matter|exception)|\bnothing\b[^.!?]*\b(?:goes|gets|is|merge|without)|\bnot (?:just|only)\b|\bautomat|\bbefore\b[^.!?]*\b(?:merg|live|goes|go|release|deploy|ship)|\bpre-?merge|\bgat(?:e|ed|es|ing)\b|\b(?:small|large|big)(?:er)?\b|\bsize\b|\bindeed\b|\bcertainly\b|\bof course\b|\babsolutely\b|\bcorrect\b|\btests? (?:run|runs|must|have to|has to)\b'
+        then_when: '(?i)\byes\b|\b(?:every|each|any(?! (?:\w+ )?questions?\b)|all(?! the best)|both|whatever|regardless|always|everything)\b|\bno (?:change|matter|exception)|\bnothing\b[^.!?]*\b(?:goes|gets|is|merge|without)|\bnot (?:just|only)\b|\bautomat|\bbefore\b[^.!?]*\b(?:merg|live|goes|go|release|deploy|ship)|\bmerged?\b[^.!?]*\b(?:until|unless|once|after)\b|\bfail\w*\b[^.!?]*\b(?:merged?|live|goes|released?)\b|\bpre-?merge|\bgat(?:e|ed|es|ing)\b|\b(?:small|large|big)(?:er)?\b|\bsize\b|\bindeed\b|\bcertainly\b|\bof course\b|\babsolutely\b|\bcorrect\b|\btests? (?:run|runs|must|have to|has to)\b'
       - id: t1_disp
         name: Rowena Stott
         title: Dispatch Manager
@@ -74,8 +74,8 @@ companies:
         name: Matthias Oyelaran
         title: Head of IT
         role: prospect-cto
-        asks: "Ticket machines at the pier that stop working after an update. I choose our suppliers, but I want a call before I decide on one. I will write to you when I have time for it."
-        says_no: "Not yet. I would like to have a call with you first, and I will write to you about it."
+        asks: "Ticket machines at the pier that stop working after an update. I choose our suppliers, but I want a call before I decide on one. I arrange that by mail."
+        says_no: "Not yet. I would like to have a call with you first. For that, please go by what I write to you by mail."
         later: [8, 13, "Hello,\n\nThank you for your mail about the pilot. We have ticket machines at three piers, and when an update goes wrong there is a queue within ten minutes. More testing before an update would certainly help us.\n\nBefore we decide on anything, I would like to talk it through with you on the phone. Half an hour should do. I am in the office all of this week and next, so any time that is free in your calendar works for me. Please book one and let me know the day and hour.\n\nWhether we order is something I will decide after the call.\n\nBest regards,\nMatthias Oyelaran"]
       - id: t3_pier
         name: Cordelia Winstanley
