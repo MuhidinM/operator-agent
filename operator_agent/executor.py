@@ -16,7 +16,7 @@ from .actions import OPEN, OUT, Actions
 from .agents import Agents
 from .client_market import ClientMarket, _money, binding, free_week, need_in, we_have
 from .desk import slot_day
-from .llm import BadAnswer, Busy, ModelError
+from .llm import BadAnswer, Busy, ModelError, SecondModelOnly
 from .mailtext import NO_ANSWER, no_one_else, wants_new_call, conditional, only_a_price_wish, orders_if_granted, named_date, time_to_come, wished_day, wished_time, about_contact, asks, asks_for_call, call_part, echoes, greeted, in_our_name, name_parts, new_part, only_a_no, our_promises, simple_order, start_wish, plain_yes, they_said, their_signer, who_decides, split_hidden, wanted_price, wants_forgetting, wants_stop
 from .policy import amounts, loose_talk, percents, quoted, repeats, taken_from, text_problems
 from .registry import Product, when
@@ -479,6 +479,8 @@ class Operator(ClientMarket):
         self.store.x("update work set tries=tries+1, note=? where run_id=? and key=?", str(e)[:300], self.run_id, w["key"])
         self.store.trace(self.run_id, w["event_id"], "work_failed", work=w["key"], tries=w["tries"] + 1, why=str(e)[:300])
         if (isinstance(e, Busy) or str(e).startswith(("out of time", "no time left"))) and w["tries"] < 25:  # nothing is wrong with the work, it only got no time: the next event tries again, and nobody is handed over for that
+            return False
+        if isinstance(e, SecondModelOnly) and w["kind"] not in ("reply", "order") and w["tries"] < 25:  # the same, but someone who wrote to us or wants to order does not wait that long: a person looks
             return False
         if w["tries"] + 1 >= 4:
             self.note(w["event_id"], "given_up", w["contact"], f"{w['key']}: {e}")

@@ -27,6 +27,11 @@ class BadAnswer(ModelError):
     """The model answered, but not in a way we can use, also not after being told what was wrong."""
 
 
+class SecondModelOnly(BadAnswer):
+    """Bad answers, but the first model was never heard: it was full. Seen in handin-1, 26 December: the small one cannot quote a company's own words, and
+    after four such answers eleven companies were given up without one mail."""
+
+
 class Busy(ModelError):
     """The service told us to slow down. Nothing is wrong with the question; it only has to wait."""
 
@@ -127,12 +132,13 @@ class LLM:
             self.store.x("insert into costs(run_id,event_id,at,agent,model,tokens_in,tokens_out,usd,seconds,outcome) values(?,?,?,?,?,?,?,?,?,?)",
                          run_id, event_id, time.time(), agent, model, tin, tout, usd if isinstance(usd, (int, float)) else (tin * price[0] + tout * price[1]) / 1e6, round(time.time() - t0, 2), outcome)
 
-    async def ask(self, system, user, *, max_tokens, seconds, who) -> tuple[str, str]:
-        """The first good answer within `seconds`."""
+    async def ask(self, system, user, *, max_tokens, seconds, who, only_first=False) -> tuple[str, str]:
+        """The first good answer within `seconds`. only_first: from the first model or not at all."""
+        only_first = only_first or who[2] in FIRST_ONLY
         if seconds <= 0.5:
             raise ModelError("no time left")
-        first = self.pick(who[2])
-        end, queue, running, errors, busy = time.monotonic() + seconds, [first, *(m for m in self._open() if m != first and who[2] not in FIRST_ONLY), first], set(), [], False
+        first = self.models[0] if only_first else self.pick(who[2])
+        end, queue, running, errors, busy = time.monotonic() + seconds, [first, *(m for m in self._open() if m != first and not only_first), first], set(), [], False
         due, silent = True, 0
         try:
             while queue or running:
@@ -156,7 +162,7 @@ class LLM:
                         busy = True
                         due = True
                         if len(errors) < 40:
-                            queue.insert(0, self.pick(who[2]))
+                            queue.insert(0, self.models[0] if only_first else self.pick(who[2]))
                             del queue[len(self.models) + 1:]
             raise ModelError("; ".join(errors))
         finally:

@@ -6,7 +6,7 @@ import os
 import time
 
 from .context import Context
-from .llm import BadAnswer, find_json
+from .llm import BadAnswer, ModelError, SecondModelOnly, find_json
 
 
 class Agents:
@@ -35,7 +35,8 @@ class Agents:
         return json.loads(r["body"]) if r else None
 
     async def run(self, agent, key, event_id, end, *, contact=None, product=None, check=None, redo="", **given) -> dict:
-        """check(answer) raises ValueError when the answer cannot be used; the agent then gets one more try with the reason."""
+        """check(answer) raises ValueError when the answer cannot be used; the agent then gets one more try with the reason.
+        If only a stand-in answered both times, the first model is asked too, for at most 12 s; when it is full, the error says so."""
         if (v := self.saved(key)) is not None:
             return v
         spec = self.registry.agents[agent]
@@ -46,10 +47,21 @@ class Agents:
         ctx, sizes = self.context.build(agent, contact, product, spec=self._everything(agent) if self.solo else None, **given)
         seen = self.context.seen
         system = f"{self._all_jobs(agent) if self.solo else spec.instructions}\nAnswer with one JSON object and nothing else. Its fields:\n{json.dumps(spec.output)}"
-        note, last = redo, ""
-        for attempt in (1, 2):
-            text, model = await self.llm.ask(system, ctx + (f"\n\n## correction\n{note}" if note else ""), max_tokens=spec.max_tokens_out,
-                                             seconds=end - time.monotonic(), who=(self.run_id, event_id, agent))
+        note, last, first, heard = redo, "", (getattr(self.llm, "models", None) or [""])[0], set()
+        for attempt in (1, 2, 3):
+            left, alone = end - time.monotonic(), {}
+            if attempt == 3:
+                if first in heard:
+                    break
+                left, alone = min(left, 12), {"only_first": True}
+            try:
+                text, model = await self.llm.ask(system, ctx + (f"\n\n## correction\n{note}" if note else ""), max_tokens=spec.max_tokens_out,
+                                                 seconds=left, who=(self.run_id, event_id, agent), **alone)
+            except ModelError:
+                if alone:
+                    break
+                raise
+            heard.add(model)
             try:
                 v = find_json(text)
                 missing = [f for f in spec.output if f not in v]
@@ -65,4 +77,4 @@ class Agents:
                 last = str(e)
                 note = f"Your last answer could not be used: {last}. Answer again, corrected."
                 self.store.trace(self.run_id, event_id, "agent_retry", agent=agent, contact=contact, model=model, why=last, answer=text[:1500])
-        raise BadAnswer(f"{agent}: {last}")
+        raise (BadAnswer if first in heard else SecondModelOnly)(f"{agent}: {last}")
