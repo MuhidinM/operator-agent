@@ -105,7 +105,7 @@ POSTS = re.compile(r"\b(?:media posts?|(?:linkedin|public|social)[\w /()-]{0,20}
 POSTS_LATER = re.compile(r"\b(?:post(?:s|ed|ing)?|publish\w*|publicly|social media|youtube|linkedin(?! (?:dms?|messages?|direct)\b))\b", re.I)  # wider: here a mention can only end the posts
 
 
-TODAYS = re.compile(r"\b(?:at|for) (?:your |the |whatever (?:your |the )?)(?:current|present|list|usual|normal|regular|standard|price is (?:today|now))\b(?!(?: (?:pilot )?price)?,? (?:less|minus|with|if|of|but|plus|including|as long|provided)\b)|\bthe price in force\b|\btoday's price\b", re.I)
+TODAYS = re.compile(r"\b(?:at|for) (?:your |the |whatever (?:your |the )?)(?:current|present|list|usual|normal|regular|standard|price is (?:today|now))\b(?!(?: (?:pilot )?price)?,? (?:less|minus|with|if|of|but|plus|including|as long|provided)\b)|\b(?:at|for) (?:the|your) (?:pilot )?price (?:(?:that|which) (?:is|applies|counts|holds) |you (?:have|ask|charge) )?(?:now |currently )?(?:in force|valid|today|now|at the moment|at present)\b(?! (?:less|minus|with|if|of|but|plus|including)\b)|\bthe price in force\b|\btoday's price\b", re.I)
 NOT_AT_TODAYS = re.compile(rf"\?|(?:\b(?:not|never|but|cannot)\b|n't\b)(?: (?:order|take|buy|want)\b)?(?:(?!\b(?:order|take|buy)\b)[^.?!;,])*(?:{TODAYS.pattern})|(?:{TODAYS.pattern})[^.?!]*(?:\b(?:cannot|not possible|though|expensive|hard|difficult|impossible)\b|\b(?:can|could|wo)n't\b)", re.I)  # "but not at your current price", "at your current price we cannot do that"
 AGAINST = re.compile(r"\bI(?:'m| am| would be) (?:still )?against\b|\b[Ww]e (?:should not|shouldn't)\b(?! (?:wait|miss|lose))|\bI (?:do not|don't|would not|wouldn't) (?:want|like|need|buy|order|do|take|recommend) (?:it|this|that|them|us|any)\b|\b[Nn]ot now\b|\b(?:I would|I'd) rather (?:not|wait|take the other|stay)\b|\bnot convinced\b")
 
@@ -551,6 +551,8 @@ class ClientMarket:
                 near = rf"\b(?:{name})\b(?: [A-Z][\w-]+)?"
                 others |= set(re.findall(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?({role})|({role}),? (?:and|or|&|as well as|plus) {near}", said)) if re.search(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?{role}|{role},? (?:and|or|&|as well as|plus) {near}", said) else set()  # "once Bo and our lawyer have agreed"
                 said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said, flags=re.I) or said
+            if self._questions_answered(who):  # seen in week offices: "Yes, as soon as you have answered my two questions by mail", and that mail was with them since the day before
+                said = d["said"] = re.sub(r"[,;]?\s*\b(?:but )?(?:only )?(?:as soon as|once|when|if|after|provided(?: that)?) (?:you(?:'ve| have)?|your (?:team|people|colleagues) (?:has|have)) (?:first |also )?(?:answer|repl(?:y|ied)|respond)(?:ed)?(?: to)? (?:my|our|the|all|both|these|those)(?: \w+){0,2} questions?\b(?: (?:by|in|per) (?:mail|e-?mail|writing|letter))?(?=\s*[.!]?\s*$)", "", said.replace("\u2019", "'"), flags=re.I) or said
             later = not_before(said, self._today())
             later = bool(later) and later[0] > self._today().isoformat()  # "Yes, but place the order on 18 January": not ordered today
             words_, wishes = start_wish(said)  # seen in week harbour: "Yes, go ahead. But please start not before 25 January, until then we have inventory" was taken for a yes that is still open
@@ -591,6 +593,12 @@ class ClientMarket:
                 return v["answer"]
             return "unclear"
         return "no"
+
+    def _questions_answered(self, who) -> bool:
+        """They asked something by mail, we wrote back after that, and their newest mail asks nothing more."""
+        rows = self.store.q("select direction,body from mails where run_id=? and contact=? order by seq", self.run_id, who)
+        asked = [i for i, m in enumerate(rows) if m["direction"] == "in" and "?" in new_part(m["body"])]
+        return bool(asked) and any(m["direction"] == "out" for m in rows[asked[-1] + 1:])
 
     @staticmethod
     def _other_price(said, p) -> bool:

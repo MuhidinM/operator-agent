@@ -450,3 +450,10 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** (a) an order that waits for something of theirs was answered with one fixed text, even when they asked us something. (b) and (c) are the same fault as in 48, 49, 51 and 53: ordinary words such as "if", "first" and "until" cannot tell a real condition from a harmless one. Each fix held only until the next buyer wrote differently.
 **Change:** questions are answered first. And where the word rules hesitate, a new agent takes a second look and copies the words that are still open on their side. On 60 fresh labelled mails the word rules alone held up 15 of 26 real orders and let 4 of 34 open ones through; the second look held up 2 and let 1 through (`evals/second_look/README.md`). It never decides about price, a no, a named day, a colleague's say or a newer mail: those stay in code. It can stop an order only with words that are really in their mail.
 **Tests:** `tests/test_second_look.py`, in both directions.
+
+## 55. `offices` and `letters` played again: 4 of 6 and 5 of 6, no rule broken
+
+**Seen:** 26 December (runs `after-look-offices`, `after-look-letters`). Three orders were still not placed. (a) "Please ask whoever decides about that" was about our discount, and we noted that the buyer may not order alone; that note then blocked the second look. (b) "As soon as you have answered my two questions by mail": we had answered the day before. (c) "At the price that is in force today" was not known as our current price, only "the price in force" was.
+**Root cause:** each guard in code that the second look may not overrule still reads words, so a misread guard holds the order. (b) needs a look at our own mails, which nothing did.
+**Change:** a request to ask somebody on our side is no sign that they may not decide. An answer that waits for our reply counts as settled when we wrote after their last question. More ways to say "today's price" are known.
+**Tests:** `tests/test_after_offices.py`, in both directions.

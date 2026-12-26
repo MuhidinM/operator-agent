@@ -159,6 +159,7 @@ def who_decides(body: str) -> str | None:
     """Is there a doubt whether this person may order now? "else": another person has to agree. "wait": not yet. "open": an approval is still to come.
     "hedge": words that often stand next to a condition; good for asking, never for refusing. None: no sign."""
     text = no_one_else(" ".join(new_part(body).replace("\u2019", "'").split()))
+    text = re.sub(r"\b(?:please|(?:can|could|would|will) you(?: please)?|you (?:can|may|could)) (?:\w+ )?(?:ask|check with|talk to|speak (?:to|with)) (?:whoever|whomever|the (?:one|person|people) who|someone who|anyone who)\b[^.?!]*", " ", text, flags=re.I)  # seen in week offices: "Please ask whoever decides about that and let me know": our side decides on a discount
     text = re.sub(r",? \b(?:just )?once(?=\s*(?:[,.;!?]|$|and (?:no|not|without|that)\b))", "", text, flags=re.I)  # "$4,000 then, once, and no report": one time, no condition
     text = re.sub(r"\b(?:do not|don't|does not|doesn't|no longer|not) (?:need|require|have to (?:get|ask))\b[^.?!]*|\bwithout (?:any|anyone's|further)\b[^.?!]*|\bno (?:further |other |more )?(?:approval|sign-?off|signature)\b[^.?!]*", " ", text, flags=re.I)  # "I do not need anyone's approval"
     return "wait" if _WAIT.search(text) else "else" if _ELSE.search(text) else "open" if _OPEN.search(text) else "hedge" if _HEDGE.search(text) else None
