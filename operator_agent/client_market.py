@@ -499,7 +499,7 @@ class ClientMarket:
         verdict = await self._agrees_by_words(who, p, d, event_id, weeks)
         said, mail, q = str(d.get("said") or ""), str(d.get("client_mail") or ""), str(d.get("asked") or "")
         firm = bool(re.match(r"\W*(?:yes|yep|yeah|sure|ok(?:ay)?|agreed|please go ahead|go ahead)\b", said, re.I))
-        if not self.world.on or not said or not q or verdict == "later" or d.get("met") or d.get("via") or d.get("names_price") or d.get("put_off") or verdict == "yes" and clear_yes(said) or verdict == "no" and not (firm and plain_yes(said)) or self.store.contact(self.run_id, who)["stopped"]:
+        if not self.world.on or not said or not q or verdict == "later" or d.get("met") or d.get("via") or d.get("names_price") or d.get("put_off") or verdict == "yes" and clear_yes(said) and not points_to_mail(said) or verdict == "no" and not (firm and plain_yes(said)) or self.store.contact(self.run_id, who)["stopped"]:
             return verdict
         if verdict != "yes":  # may a second look turn this into an order at all?
             from .executor import PUT_OFF, REFUSED, not_mine
