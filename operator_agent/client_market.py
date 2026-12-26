@@ -12,8 +12,8 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from . import brief
-from .llm import ModelError
-from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
+from .llm import BadAnswer, ModelError
+from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, may_hang, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -499,7 +499,7 @@ class ClientMarket:
         verdict = await self._agrees_by_words(who, p, d, event_id, weeks)
         said, mail, q = str(d.get("said") or ""), str(d.get("client_mail") or ""), str(d.get("asked") or "")
         firm = bool(re.match(r"\W*(?:yes|yep|yeah|sure|ok(?:ay)?|agreed|please go ahead|go ahead)\b", said, re.I))
-        if not self.world.on or not said or not q or verdict == "later" or d.get("met") or d.get("via") or d.get("names_price") or d.get("put_off") or verdict == "yes" and clear_yes(said) or verdict == "no" and not (firm and plain_yes(said)) or self.store.contact(self.run_id, who)["stopped"]:
+        if not self.world.on or not said or not q or verdict == "later" or d.get("met") or d.get("via") or d.get("names_price") or d.get("put_off") or verdict == "yes" and clear_yes(said) and not points_to_mail(said) or verdict == "no" and not (firm and plain_yes(said)) or self.store.contact(self.run_id, who)["stopped"]:
             return verdict
         if verdict != "yes":  # may a second look turn this into an order at all?
             from .executor import PUT_OFF, REFUSED, not_mine
@@ -510,9 +510,9 @@ class ClientMarket:
         try:
             v = await self.agents.run("second_look", f"look/{who}/{d['mail_id']}/{p.price:g}", event_id, min(self.end, time.monotonic() + 40), contact=who, buyer=second_look_text(mail, q, said))
         except BadAnswer:
-            return verdict
+            return "unclear" if verdict == "yes" and may_hang(start_wish(mail)[0]) else verdict
         except ModelError:
-            if verdict == "yes":
+            if verdict == "yes" and not may_hang(start_wish(mail)[0]):
                 return verdict  # the rules were sure enough
             raise  # busy: the order waits and is tried again
         if nothing_open(v):
@@ -521,7 +521,8 @@ class ClientMarket:
                 d.pop("by_mail", None)
             return "yes"
         flat = lambda t: " ".join(re.findall(r"\w+", str(t or "").lower()))
-        if verdict == "yes" and len(flat(v["open"]).split()) >= 3 and flat(v["open"]) in flat(f"{mail} {said}"):  # only words that are really theirs can stop an order
+        pieces = [flat(x) for y in (v["open"] if isinstance(v["open"], list) else [v["open"]]) for x in re.split(r"[;|\n\u2026]+|\.{3}|(?<=[.?!])\s+|\"", str(y or ""))]  # two open points are often copied as a list, or with "..." between them
+        if verdict == "yes" and any(len(x.split()) >= 3 and x in flat(f"{mail} {said}") for x in pieces):  # only words that are really theirs can stop an order
             self.note(event_id, "second_look", who, f"the word rules said 'yes', the second look found this open: {str(v['open'])[:300]}")
             d["doubt"] = "open"
             return "unclear"

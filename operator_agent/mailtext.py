@@ -90,6 +90,7 @@ _ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed t
                    rf"|\bonly {_NAME} (?:can|may|decides|signs|approves)\b|\b(?:is|be) for {_NAME}(?: and [\w ]+)? to {_ACT}\b|\b{_NAME} decides\b"
                    r"|^yes[,.]? (?!i\b|we\b|it\b|that\b|this\b)[\w ]{1,30}\b(?:does|signs|has to|must|decides)\b"
                    r"|\b(?:nobody|no ?one|no-one)(?: else)? (?:\w+ ){0,3}(?:has to|have to|needs? to|must) \w+[^.?!]{0,25}(?:except|but|apart from|other than) (?!not\b)(?:\w+)"
+                   r"|\b(?:nobody|no ?one|no-one)(?: else)? (?:\w+ ){0,3}(?:has to|have to|needs? to|must) \w+[^.?!]{0,25}\b(?:only|just|than|besides) (?:(?:our|my|the|a|an|his|her|their)\b|(?-i:[A-Z]))"
                    r"|\bleave (?:it|this|that|those|these)\b[^.?!\n]{0,25}\b(?:to|with|for) (?:her|him|them)\b", re.I)
 _WHO = r"(?:our|the|my) (?:board|boss|cfo|ceo|cto|director|lawyers?|legal|security|finance|management|manager|office)\b[\w ]{0,20}?"
 _NOT_BEFORE = (r"\b(?:i|we|our company) (?:do not|don'?t|cannot|can'?t|may not) (?:sign|approve|buy|order|purchase|place an(?:y)? order)\b(?: (?:anything|it|this|that|one|a pilot|the pilot|yet))?"
@@ -122,7 +123,7 @@ _HEDGE = re.compile(r"\bbefore (?:i|we) (?:can )?(?:give|say|confirm|commit|sign
 
 def no_one_else(text: str) -> str:
     """Without words that sound like somebody else's say and are the opposite: "nobody else here has to agree to it", "I do not order in conversation, only by letter"."""
-    text = re.sub(r"\b(?:nobody|no ?one|no-one)(?: else)?(?: (?:here|at \w+|in \w+|in (?:the|our) \w+|on (?:our|my) side))? (?:has to|have to|needs? to|must) (?:agree|approve|sign|decide|confirm|be asked)\b(?: (?:to|with|on) (?:it|this|that))?(?!,? (?:before|until|except|but|apart|other|unless|once|if)\b)", " ", text, flags=re.I)
+    text = re.sub(r"\b(?:nobody|no ?one|no-one)(?: else)?(?: (?:here|at \w+|in \w+|in (?:the|our) \w+|on (?:our|my) side))? (?:has to|have to|needs? to|must) (?:agree|approve|sign|decide|confirm|be asked)\b(?!(?: (?:(?:to|with|on) )?(?:it|this|that))?(?:,? (?:before|until|except|but|apart|other|unless|once|if)\b|,? (?:and )?(?:only|just|than|besides) (?:(?:our|my|the|a|an|his|her|their)\b|(?-i:[A-Z]))))(?: (?:to|with|on) (?:it|this|that))?", " ", text, flags=re.I)
     return re.sub(r"\bi (?:do not|don't|never) (?:order|buy|decide|approve|agree|purchase|place orders?)(?: (?:anything|things|it|this))? (?:in (?:a |any )?(?:conversation|chat|talk|person|meeting|call)|by (?:phone|chat|telephone)|(?:on|over) (?:the|a) (?:phone|telephone|call)|orally|verbally|this way|like this)\b", " ", text, flags=re.I)
 
 
@@ -141,11 +142,22 @@ def business_only(text: str) -> str:
     return " ".join(kept)
 
 
+_POINTING = frozenset("""i we you your my me us our it that this them those there here what which when if the a an is are was were has have had do did as at in on by to of for from with and so then all only always please just yes ok okay sure thanks thank hello hi dear kind regards best
+    go see read look take use follow refer find want wish need give gave given place placed make made send sent write wrote written writing said say says count counts stand stands hold holds apply applies order orders ordered mail mails email emails e letter letters last latest newest one
+    everything above already conversation chat person talk phone purchase yes's answer answers decision instruction instructions words text valid still""".split()) - {"was", "were", "still"}
+
+
+def only_points(answer: str) -> bool:
+    """Does the answer say nothing but "go by my mail"? "Please go by my letter, but the bank turned us down" adds something, and that has to be read."""
+    text = no_one_else(str(answer or "").replace("\u2019", "'"))
+    return all(w in _POINTING for w in re.findall(r"[a-z']+", text.lower()))
+
+
 def second_look_text(mail: str, question: str, answer: str) -> str:
     """What the second look reads. An answer that only points back to the mail is left out: with it, the model read 20 of 44 open mails as orders (evals/second_look)."""
-    letter = f"<mail from=\"BUYER\">\n{str(mail).strip()[:4500]}\n</mail>"
+    letter = f"<mail from=\"BUYER\">\n{str(mail).strip()[:12000]}\n</mail>"
     said = str(answer or "").strip()
-    if not said or points_to_mail(said) and not clear_yes(said) and len(said.split()) <= 30 and not conditional(re.sub(r"\b(?:when|if) (?:we|i) (?:want to |do )?order\b", " ", said, flags=re.I)) or re.fullmatch(r"\W*(?:as written|see (?:there|my mail|above)|my mail has all you need|please (?:just )?go by my (?:mail|letter))\W*", said, re.I):
+    if not said or points_to_mail(said) and only_points(said) and not clear_yes(said) and len(said.split()) <= 30 and not conditional(re.sub(r"\b(?:when|if) (?:we|i) (?:want to |do )?order\b", " ", said, flags=re.I)) or re.fullmatch(r"\W*(?:as written|see (?:there|my mail|above)|my mail has all you need|please (?:just )?go by my (?:mail|letter))\W*", said, re.I):
         return letter
     return f"{letter}\n\nThen we asked: {question}\n\n<answer from=\"BUYER\">\n{said[:800]}\n</answer>"
 
@@ -403,10 +415,18 @@ def wants_new_call(body: str) -> bool:
     return False
 
 
+_HANGS = re.compile(r"\b(?:must|ha(?:s|ve) to|needs? to|depends? on|subject to|waits? for|(?:has|have|is|are) not|(?:has|have|is|are)n't)\b", re.I)
+
+
+def may_hang(text: str) -> bool:
+    """A sentence beside the order that names something still to happen, without a person in it: "The loan must be granted." """
+    return any(_HANGS.search(x) and not plain_yes(x) for x in re.split(r"(?<=[.?!])\s+|\n+", no_one_else(new_part(text).replace("\u2019", "'"))) if not x.rstrip().endswith("?"))
+
+
 def simple_order(body: str) -> bool:
     """Short, plain, and nothing in it that could still be open. Every other yes is asked back: one question costs less than an order that nobody wanted yet."""
     text = " ".join(new_part(body).replace("\u2019", "'").split())
-    return len(text.split()) <= 30 and who_decides(text) is None and not _LATER.search(text)
+    return len(text.split()) <= 30 and who_decides(text) is None and not _LATER.search(text) and not may_hang(start_wish(text)[0])
 
 
 _IF_GRANTED = re.compile(r"\b(?:if|as long as|provided(?: that)?|once|as soon as|when|should) (?:that|this|it|you|the price|the discount|the \d+ ?% off|your (?:boss|manager|owner|management))(?:'s| is| are| can| could| would)? ?(?:be )?(?:all right|alright|ok(?:ay)?|fine|possible|acceptable|(?:not a|no) problem|agree[sd]?|approve[sd]?|accept\w*|works?|do(?:able| that| it| this)?|says? yes|confirm\w*|grant\w*|offer (?:that|this|it))\b(?: (?:with|for|by|to|from) (?:you|your (?:side|boss|owner|management))\b)?,?(?! *(?:and|or|but|unless|for|with)\b)|\b(?:if so|if yes|in that case)\b,?|\bif you can\b(?=, )", re.I)
