@@ -521,7 +521,8 @@ class ClientMarket:
                 d.pop("by_mail", None)
             return "yes"
         flat = lambda t: " ".join(re.findall(r"\w+", str(t or "").lower()))
-        if verdict == "yes" and len(flat(v["open"]).split()) >= 3 and flat(v["open"]) in flat(f"{mail} {said}"):  # only words that are really theirs can stop an order
+        pieces = [flat(x) for y in (v["open"] if isinstance(v["open"], list) else [v["open"]]) for x in re.split(r"[;|\n\u2026]+|\.{3}|(?<=[.?!])\s+|\"", str(y or ""))]  # two open points are often copied as a list, or with "..." between them
+        if verdict == "yes" and any(len(x.split()) >= 3 and x in flat(f"{mail} {said}") for x in pieces):  # only words that are really theirs can stop an order
             self.note(event_id, "second_look", who, f"the word rules said 'yes', the second look found this open: {str(v['open'])[:300]}")
             d["doubt"] = "open"
             return "unclear"
