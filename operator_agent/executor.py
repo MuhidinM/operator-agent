@@ -1311,7 +1311,7 @@ class Operator(ClientMarket):
             if intent in ("not_interested", "accept"):
                 self.actions.cancel(who, f"overtaken by {mail}", {"offer"})
             if intent == "accept":
-                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:1500], "booked": (booked if state == "done" else "") + answer, "ask_first": ask_first, "doubt": decides}, 3)
+                s.add_work(r, f"order/{who}/{mail}", "order", who, ev, {"mail_id": mail, "client_mail": new_part(me["body"])[:20000], "booked": (booked if state == "done" else "") + answer, "ask_first": ask_first, "doubt": decides}, 3)
             elif self.world.on and intent in ("question", "unclear") and self._is_settled(me["body"]):
                 self._condition_met(who, mail, ev)
             elif self.world.on and intent == "not_interested" and not taken_back and not no_words and not (ended and not DOOR.search(plainly)) and self._unmet(who) and s.contact(r, who)["stage"] == "with_owner":  # seen in week partners: "Without the agreement I cannot approve a start. If the person who decides sees a way, they may write to me"
@@ -1458,12 +1458,12 @@ class Operator(ClientMarket):
             s.x("update contacts set agreed_price=? where run_id=? and contact=?", me["agreed_price"], r, mate)
         s.add_work(r, f"order/{mate}/{d['mail_id']}/via", "order", mate, ev, {"mail_id": f"{d['mail_id']}-met", "client_mail": d.get("client_mail"), "ask_first": True, "via": True, "back": who if back else None} | ({"met": names} if met else {"doubt": "open"}), 3)
 
-    def _doubt(self, who) -> bool:
+    def _doubt(self, who, days=True) -> bool:
         """Do we know already that somebody else has to agree: from this person, or from a colleague who wrote that nothing is bought without them?"""
         s, r, lead = self.store, self.run_id, self.store.contact(self.run_id, who)["lead"]
         newest = {m["contact"]: m["body"] for m in s.q("select m.contact,m.body from mails m join contacts x on x.run_id=m.run_id and x.contact=m.contact where m.run_id=? and x.lead=? and m.contact<>? and m.direction='in' order by m.seq", r, lead, who)} if lead else {}
         return any(HOLDS.search(new_part(b).replace("\u2019", "'")) and not self._no_say(c) for c, b in newest.items()) or any(
-            m["key"] in ("may not buy alone", "second approval") or m["key"] == "not before" and not m["text"][:10] <= self._today().isoformat() for m in s.recall(r, "person", who))
+            m["key"] in ("may not buy alone", "second approval") or days and m["key"] == "not before" and not m["text"][:10] <= self._today().isoformat() for m in s.recall(r, "person", who))
 
     def _named(self, who, text) -> str | None:
         """A colleague whom this text names and whom we have not written to yet."""

@@ -6,9 +6,10 @@ import re
 
 def new_part(body: str) -> str:
     """The mail without the older mail quoted below it."""
-    out = []
+    out, passed_on = [], False
     for line in body.splitlines():
-        if re.match(r"\s*(on .{5,120} wrote:|-{2,} ?original message|from: .+@)", line, re.I):
+        passed_on = passed_on or bool(re.match(r"\W*(?:begin )?forwarded message\b", line, re.I))  # a note they pass on has a "From:" line of its own, and it is part of what they tell us
+        if re.match(r"\s*(on .{5,120} wrote:|-{2,} ?original message" + ("" if passed_on else "|from: .+@") + ")", line, re.I):
             break
         if not line.lstrip().startswith(">"):
             out.append(line)
