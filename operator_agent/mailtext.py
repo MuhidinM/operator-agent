@@ -90,6 +90,7 @@ _ELSE = re.compile(r"\bi (?:do not|don'?t|cannot|can'?t|may not|am not allowed t
                    rf"|\bonly {_NAME} (?:can|may|decides|signs|approves)\b|\b(?:is|be) for {_NAME}(?: and [\w ]+)? to {_ACT}\b|\b{_NAME} decides\b"
                    r"|^yes[,.]? (?!i\b|we\b|it\b|that\b|this\b)[\w ]{1,30}\b(?:does|signs|has to|must|decides)\b"
                    r"|\b(?:nobody|no ?one|no-one)(?: else)? (?:\w+ ){0,3}(?:has to|have to|needs? to|must) \w+[^.?!]{0,25}(?:except|but|apart from|other than) (?!not\b)(?:\w+)"
+                   r"|\b(?:nobody|no ?one|no-one)(?: else)? (?:\w+ ){0,3}(?:has to|have to|needs? to|must) \w+[^.?!]{0,25}\b(?:only|just|than|besides) (?:(?:our|my|the|a|an|his|her|their)\b|(?-i:[A-Z]))"
                    r"|\bleave (?:it|this|that|those|these)\b[^.?!\n]{0,25}\b(?:to|with|for) (?:her|him|them)\b", re.I)
 _WHO = r"(?:our|the|my) (?:board|boss|cfo|ceo|cto|director|lawyers?|legal|security|finance|management|manager|office)\b[\w ]{0,20}?"
 _NOT_BEFORE = (r"\b(?:i|we|our company) (?:do not|don'?t|cannot|can'?t|may not) (?:sign|approve|buy|order|purchase|place an(?:y)? order)\b(?: (?:anything|it|this|that|one|a pilot|the pilot|yet))?"
@@ -122,7 +123,7 @@ _HEDGE = re.compile(r"\bbefore (?:i|we) (?:can )?(?:give|say|confirm|commit|sign
 
 def no_one_else(text: str) -> str:
     """Without words that sound like somebody else's say and are the opposite: "nobody else here has to agree to it", "I do not order in conversation, only by letter"."""
-    text = re.sub(r"\b(?:nobody|no ?one|no-one)(?: else)?(?: (?:here|at \w+|in \w+|in (?:the|our) \w+|on (?:our|my) side))? (?:has to|have to|needs? to|must) (?:agree|approve|sign|decide|confirm|be asked)\b(?: (?:to|with|on) (?:it|this|that))?(?!,? (?:before|until|except|but|apart|other|unless|once|if)\b)", " ", text, flags=re.I)
+    text = re.sub(r"\b(?:nobody|no ?one|no-one)(?: else)?(?: (?:here|at \w+|in \w+|in (?:the|our) \w+|on (?:our|my) side))? (?:has to|have to|needs? to|must) (?:agree|approve|sign|decide|confirm|be asked)\b(?!(?: (?:(?:to|with|on) )?(?:it|this|that))?(?:,? (?:before|until|except|but|apart|other|unless|once|if)\b|,? (?:and )?(?:only|just|than|besides) (?:(?:our|my|the|a|an|his|her|their)\b|(?-i:[A-Z]))))(?: (?:to|with|on) (?:it|this|that))?", " ", text, flags=re.I)
     return re.sub(r"\bi (?:do not|don't|never) (?:order|buy|decide|approve|agree|purchase|place orders?)(?: (?:anything|things|it|this))? (?:in (?:a |any )?(?:conversation|chat|talk|person|meeting|call)|by (?:phone|chat|telephone)|(?:on|over) (?:the|a) (?:phone|telephone|call)|orally|verbally|this way|like this)\b", " ", text, flags=re.I)
 
 
