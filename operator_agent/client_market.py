@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from . import brief
-from .llm import ModelError
+from .llm import BadAnswer, ModelError
 from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
