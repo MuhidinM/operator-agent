@@ -1,0 +1,44 @@
+{
+ "run": "handin-practice-1",
+ "market": "Companies",
+ "commit": "dbef891",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 15.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 74,
+ "slowest_event_s": 14.0,
+ "usd": 0.0,
+ "right": 3,
+ "of": 3,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "p1",
+   "company": "Brindle Analytics",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "p2",
+   "company": "Copse Tools",
+   "stage": "opted_out",
+   "reason": "asked to stop in ev-0003",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "p3",
+   "company": "Larch Studio",
+   "stage": "handed_to_owner",
+   "reason": "Needs something we do not have: fully air-gapped on-prem deployment. We said so and handed this over.",
+   "ok": true,
+   "price": null
+  }
+ ]
+}

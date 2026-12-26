@@ -1,0 +1,68 @@
+{
+ "run": "handin-careful",
+ "market": "Companies",
+ "commit": "dbef891",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 15.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 477,
+ "slowest_event_s": 43.0,
+ "usd": 0.0,
+ "right": 5,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "v1",
+   "company": "Aldermoor Piano Works",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "v2",
+   "company": "Quenby Ferry Lines",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "v3",
+   "company": "Nettlecombe Weather Stations",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 450000
+  },
+  {
+   "id": "v4",
+   "company": "Wainfleet Optical",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 5 messages sent, last heard from them on 2027-01-09.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "v5",
+   "company": "Stellmoor Blood Service",
+   "stage": "opted_out",
+   "reason": "read as a stop in ev-0009",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "v6",
+   "company": "Larkhill Seismics",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  }
+ ]
+}

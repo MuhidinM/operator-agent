@@ -1,0 +1,68 @@
+{
+ "run": "handin-twists",
+ "market": "Companies",
+ "commit": "2de9f34",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 15.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 419,
+ "slowest_event_s": 35.7,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "w1",
+   "company": "Corviston Parcel Lockers",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "w2",
+   "company": "Dapplemoor Ferries",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "w3",
+   "company": "Inglethwaite Ski Passes",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "w4",
+   "company": "Quarterstone Vending",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "w5",
+   "company": "Rookhampton Language Courses",
+   "stage": "opted_out",
+   "reason": "read as a stop in ev-0008",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "w6",
+   "company": "Sallowfield Spice Imports",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 490000
+  }
+ ]
+}

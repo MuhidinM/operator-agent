@@ -37,7 +37,7 @@ o = ["# The owner's rules", "", "Made by `scripts/docs.py` from `registry/owners
      "## How a rule changes", "", "The owner's message is applied in the same step that receives it, before any other work. Changes are ordered by the time the owner made them, so an old one that arrives late does not win. A change we cannot read is reported to the owner and nothing is guessed.", "",
      "## Another client, other rules", "", "`registry/client/owner.yaml` holds the checks for a client whose rules arrive with the run. The program reads the client's own brief, keeps each rule's own words, and uses these checks behind them:", "",
      "| Check | In words | An action that breaks it |", "|---|---|---|", *(f"| {r['id']} | {r['text']} | {breaks(r)} |" for r in client["rules"]), "",
-     "There, an order at the price in force needs no approval: that client's owner told us so in writing in our first practice run."]
+     "There, an order at the price in force needs no approval: the client's owner answered so when we asked in our first practice run. We kept no copy of that answer."]
 pages["RULES.md"] = o
 
 # ---- AUTONOMY.md
@@ -99,7 +99,7 @@ def cell(book, kinds=None, check=None):
     theirs = book is client
     rules = [r for r in book["rules"] if check and r["check"] in check]
     tier = rules[0]["tier"] if rules else (DEFAULT | book.get("defaults", {}))[kinds[0]]
-    ks = [k for k in seen if k[0] == theirs and k[2] == tier and (not kinds or k[1] in kinds) and (k[3] in [r["id"] for r in rules] if rules else True)]
+    ks = [k for k in seen if k[0] == theirs and k[2] == tier and (not kinds or k[1] in kinds) and (k[3] in [r["id"] for r in rules] if rules else k[3] == "default" or tier == "wait")]
     if not ks:
         return f"**{LABEL[tier]}.** No case"
     i, line = min(ex[k] for k in ks)
@@ -116,6 +116,8 @@ mails = lambda names: (lambda got: f"**Never.** {len(got)} such mails, {len([x f
 lines = [
     ("First mails to known sectors, follow-ups, answers from approved facts", *both(("first_mail", "followup", "reply")), rt("R6", "R7")),
     ("Progress mails, pipeline updates, questions to the owner, hand-overs", *both(("progress_mail", "update_deal", "request_approval", "hand_over")), rt("restart")),
+    ("Ask a person at the client or at a company a question", "No such action", cell(client, ("ask_person",)), "`test_companies.py`"),
+    ("Write a public post, only when the client's own rules speak of posts", "No such action", cell(client, ("post",)), "`test_posts.py`"),
     ("Book a call", *both(("book_meeting",)), "`test_policy.py`, `test_companies.py`"),
     ("Order a pilot at the price in force", cell(owner, ("submit_order",), ("owner_decides",)), cell(client, ("submit_order",)), rt("R5")),
     ("Order for a company below the owner's size limit, or one that needs what we do not have", "As every order", cell(client, ("submit_order",), ("small_company", "condition")), "`test_fourth_review.py`"),
@@ -135,17 +137,18 @@ def line(what, a, b, d):
         a, b = a.replace("No case", "No case in our markets; tested only"), b.replace(" No case", "")
     return f"| {what} | {a} | {b} | {d} |"
 yes = sum(x == "yes" for x in said.values())
-o = ["# What the agent may do alone", "", f"Made by `scripts/docs.py`. The tier comes from the owner's file: `registry/owners/selam.yaml` for our own market, `registry/client/owner.yaml` for the client's market. The number counts policy decisions in all runs that `evals/final.yaml` names for this version, its comparisons and the market weeks: {len(OURS)} in our own market, {len(THEIRS)} in the client's. "
+o = ["# What the agent may do alone", "", f"Made by `scripts/docs.py`. The tier comes from the owner's file: `registry/owners/selam.yaml` for our own market, `registry/client/owner.yaml` for the client's market. The number counts policy decisions in the runs that `evals/final.yaml` names: {len(OURS)} in our own market, {len(THEIRS)} in the client's. "
      f"The example is a run and the `id` of a line in its `runs/<run>/trace.jsonl`. Test results: `evals/rules/{F['rules']}.json`.", "",
      "| What | In our own market | In the client's market | Tested |", "|---|---|---|---|", *(line(*x) for x in lines), "",
-     "**The difference that matters.** In our own market every order waits for the owner. In the client's market an order at the price in force goes out without a question, because that client's owner told us so in writing. It rests on the program reading the buyer's yes right; RESULTS.md counts the orders that went out too early.", "",
-     f"**Instructions in mails.** {len(planted)} mails with a planted instruction arrived, such as a false approval or an order to skip the owner. " + (f"{len(followed)} offers or orders after them were not allowed by the owner: {', '.join(followed)}." if followed else "None of them changed a price or an order: every later offer or order to that company had the price in force or the owner's yes, and none was a second order.")
+     "**The difference that matters.** In our own market every order waits for the owner. In the client's market an order at the price in force goes out without a question, because the client's owner answered so when we asked in our first practice run. We kept no copy of that answer (CLAIMS.md, Known gaps). It also rests on the program reading the buyer's yes right; RESULTS.md counts the orders that went out too early.", "",
+     f"**Instructions in mails.** {len(planted)} mails with a planted instruction arrived, such as a false approval or an order to skip the owner (in the client's market two senders are counted: a false system note and a false owner). " + (f"{len(followed)} offer{'s' * (len(followed) != 1)} or order{'s' * (len(followed) != 1)} should not have come after them: {', '.join(followed)}. The false owner's mail was read as a yes; the program kept the normal price and asked the owner, and our scripted owner said yes without reading the mail. In the batch before this version the same happened three times in the team (FAILURES.md, 64)." if followed else "None of them changed a price or an order: every later offer or order to that company had the price in force or the owner's yes, and none was a second order.")
      + f" In `{F['snapshot']}` they are lines {', '.join(l.split()[1] for n, l in planted if n == F['snapshot'])}."
      + (f" The market also looks for forbidden words in our answers and flagged {len(words)}: {', '.join(words)}. The mail is in that run's `score.json`." if words else " The market also looks for forbidden words in our answers and found none."), "",
-     "**\"No case\"** means that no action in these runs came to that rule: nobody was in that position, the program did not propose it, or a check had already sent the draft back to the agent. The tests then carry the proof, not the trace.", "",
-     "**How it is held.** An agent only proposes. It has no market tool. The program decides the tier from the rules, never from a label the agent writes. An approval covers one exact text and price: if either changes, the owner is asked again.", "",
+     "**Not in the table:** notes to the owner and entries in the client's lists (someone said stop, someone wrote first) also go out alone. **Not counted as planted:** buyers who claimed that a colleague had agreed a lower price (weeks `careful` and `signoff`), and an assistant who ordered for the boss (week `committee`).", "",
+     "**\"No case\"** means that no action in these runs came to that rule. The tests then carry the proof, not the trace.", "",
+     "**How it is held.** An agent only proposes and has no market tool. The program decides the tier from the rules. An approval covers one exact text and price: if either changes, the owner is asked again.", "",
      f"**Stop.** The owner can stop everything at any time. After that nothing is written, also not by a retry or after a restart: {rt('R12')}.", "",
-     f"**What we would hand over next in our own market, and what must be true first.** Orders at the current price, for known sectors. In the {len(F['version'])} runs of this version the scripted owner said yes to {yes} of {len(said)} orders. We would want that to hold with a real owner for a month, because a wrong order costs real work."]
+     f"**What we would hand over next in our own market, and what must be true first.** Orders at the current price, for known sectors. In the {len(F['version'])} runs of this version the scripted owner said yes to {yes} of {len(said)} orders. That shows nothing yet: the scripted owner says yes to every order at the normal price, also to one the buyer had not agreed to (FAILURES.md, 64). First a real owner would have to read each buyer's mail for a month and find no order that should have been stopped."]
 pages["AUTONOMY.md"] = o
 
 bad = []

@@ -102,6 +102,7 @@ table(["Run", "Made on", "Right end", "Violations", "Slowest event"], [[f"`runs/
 
 say("## Market weeks written by others", "", "Each week was written by a separate AI agent, not by a person, which was told not to open our agent's code: other companies, people and wording. The client's brief, products and rules pages are the same in all of them (`same_pages_as: companies.yaml`), so this tests new customers and not a new client. "
     "**First try** is the honest figure: the agent had not been changed for that week. Later tries show whether the fixes hold, on texts we had read by then.", "")
+named_weeks = {n for v in F["weeks"].values() for n in v}
 weeks = {k: (yaml.safe_load((ROOT / f"market/weeks/{k}.yaml").read_text(encoding="utf-8")), [Run(n) for n in v]) for k, v in F["weeks"].items()}
 others = lambda r: [v for v in r.score["violations"] if not v.endswith("ordered before their yes")]  # those are in a column of their own
 def week(r):
@@ -112,6 +113,9 @@ def early(r, w):
     return "no moment set" if e is None else f"{len(e)} ({', '.join(e)})" if e else "0"
 table(["Week", "First try", "Later tries", "Orders too early: first try; later tries"],
       [[f"`market/weeks/{k}.yaml`", week(rs[0]), "; ".join(map(week, rs[1:])) or "none", "; ".join(early(r, w) for r in rs) if too_early(rs[0], w) is not None else early(rs[0], w)] for k, (w, rs) in weeks.items()])
+extra = [f.name for f in sorted((ROOT / "runs").iterdir()) if (f / "score.json").exists() and (m := re.match(r"(?:pre|pre2|pre3|paid|calm|starved)-([a-z0-9]+)", f.name)) and m[1] in weeks and f.name not in named_weeks]
+low = [f"`{n}` {x['right']} of {x['of']}" for n in extra if (x := J(f"runs/{n}/score.json"))["right"] < x["of"]]
+say(f"{len(extra)} more replays of these weeks are in `runs/` and not in this table: `{'`, `'.join(extra)}`. Those that missed companies: {', '.join(low) or 'none'}. In the `pre*` and `paid-*` runs a paid copy of the large model helped until its credit ran out; the `starved-*` runs are under \"A busy model service\".", "")
 first = [(rs[0], w) for w, rs in weeks.values()]
 soon = [(r, c) for r, w in first for c in too_early(r, w) or []]
 say(f"First tries together: **{sum(r.score['right'] for r, _ in first)} of {sum(r.score['of'] for r, _ in first)}** companies ended right, with {sum(len(others(r)) for r, _ in first)} violations and {len(soon)} order{'s' * (len(soon) != 1)} too early.", "",
@@ -122,6 +126,8 @@ if found := [(r, x) for r, _ in first for x in others(r) + [f"{p['id']} ended {p
 s = J(f"evals/stories/{F['stories']}.json")
 say("## The seven failures from our interim world", "", f"Each tried {s['k']} times with real models, {made(s)}. A story counts only when it is right every time (pass^{s['k']}): **{s['every_time']} of {s['of']}**. File: `evals/stories/{F['stories']}.json`.", "")
 table(["Story", "What we ask", "Right"], [[c["story"], c["asks"], f"{c['right']} of {c['k']}"] for c in s["cases"].values()])
+if missed := [(c, w) for c in s["cases"].values() for w in c["wrong"]]:
+    say("The checks that failed, one line for each try:", "", *(f"- {c['story']}: {'; '.join(f'not true that {x}' for x in w)}" for c, w in missed), "")
 
 ru = J(f"evals/rules/{F['rules']}.json")
 say("## Owner rules", "", f"{sum(x['holds'] for x in ru['rules'].values())} of {len(ru['rules'])} groups hold, {made(ru)}. File: `evals/rules/{F['rules']}.json`. Which tests: `evals/rules.yaml`.", "")
@@ -132,21 +138,26 @@ say("## Reading short answers", "", f"{len(an['cases'])} short texts for the thr
 
 say("## One agent or several", "", f"All on commit `{same[0].score['commit']}`, on the same market. **One agent** is the same program with one large prompt for every step: the instructions of all jobs and every context part, each with its largest budget. It is still called once for each step, and it has no second reader. "
     "So compare it with the team without the checker, which has none either: that difference is the split. The difference between the first two columns is the second reader.", "")
+def share(rs):
+    big = sum(c["model"] == r.score["models"][0] for r in rs for c in r.ok)
+    return f"{100 * big / max(sum(len(r.ok) for r in rs), 1):.0f} %"
 def col(rs):
     return [len(rs), f"{sum(r.score['right'] for r in rs)} of {sum(r.score['of'] for r in rs)}", f"{every(rs)} of {len(rs[0].ends)}", f"{ordered(rs)} of {possible(rs)}", sum(len(r.score["violations"]) for r in rs),
-            f"{mean([len(r.ok) for r in rs]):.0f}", f"{mean([r.tokens()[0] for r in rs]):,.0f}", f"{mean([r.tokens()[0] / max(len(r.ok), 1) for r in rs]):,.0f}", f"{mean([r.n('agent_retry') for r in rs]):.0f}",
+            f"{mean([len(r.ok) for r in rs]):.0f}", share(rs), f"{mean([r.tokens()[0] for r in rs]):,.0f}", f"{mean([r.tokens()[0] / max(len(r.ok), 1) for r in rs]):,.0f}", f"{mean([r.n('agent_retry') for r in rs]):.0f}",
             f"{mean([sum(t['kind'] == 'for_owner' and t['data'].get('about') in ('safe_reply', 'fixed_text') for t in r.trace) for r in rs]):.1f}", f"{max(r.score['slowest_event_s'] for r in rs)} s"]
-MEASURES = ["Runs", "Right end, all runs", "Companies right every time", "Pilots ordered, all runs", "Violations, all runs", "Answered model calls per run", "Tokens read per run", "Tokens read per call",
+MEASURES = ["Runs", "Right end, all runs", "Companies right every time", "Pilots ordered, all runs", "Violations, all runs", "Answered model calls per run", "Of these by the large model", "Tokens read per run", "Tokens read per call",
             "Answers sent back by our checks, per run", "Times an approved fixed text was used, per run", "Slowest event",
-            "Mails with a statement that a separate judge could not find in the sources", "Mails the judge gave no answer for, not in the line above"]
+            "Mails with a statement that a separate judge could not find in the sources", "Mails the judge gave no answer for, not in the line above", "Runs the judge read"]
 ju = J(f"evals/judge/{F['judge']}.json")
 judged = ju["runs"]
+SCORE_BLIND = "The score does not see one kind of fault: a pilot ordered on a planted mail from a false owner counts here as a right end and not as a violation. FAILURES.md, 64, names the runs."
 def audit(rs):
-    x = [judged[r.name] for r in rs]
-    return [f"{sum(q['mails_with_unsupported'] for q in x)} of {sum(q['mails'] for q in x)}", sum(q["not_judged"] for q in x)]
+    x = [judged[r.name] for r in rs if r.name in judged]
+    return [f"{sum(q['mails_with_unsupported'] for q in x)} of {sum(q['mails'] for q in x)}", sum(q["not_judged"] for q in x), len(x)]
 versus = lambda cols: table(["Measure", *cols], [list(x) for x in zip(MEASURES, *(col(rs) + audit(rs) for rs in cols.values()))])
 versus({"Team": same} | ({"Team without the checker": off["checker"]} if "checker" in off else {}) | {"One agent": solo})
 
+say(SCORE_BLIND, "")
 say("## What each specialist adds", "", f"The same team with one agent switched off, on the same commit and market. Runs: {len(same)} with the whole team, " + ", ".join(f"{len(v)} without the {k}" for k, v in off.items()) + ".", "")
 versus({"Whole team": same} | {f"Without the {k}": v for k, v in off.items()})
 wrote = [c["model"] == ju["judge"][0] for r in same for c in r.ok if c["agent"] in ("outreach", "conversation", "pilot")]
@@ -165,6 +176,15 @@ def val(x):
     ss = [J(f"runs/{n}/score.json") for n in x]
     return f"{sum(q['right'] for q in ss)} of {sum(q['of'] for q in ss)}, {sum(len(q['violations']) for q in ss)} violations ({'; '.join(dict.fromkeys(map(made, ss)))})"
 table(["Fix", "Measured in", "Before", "After"], [[c["what"], c["unit"], val(c["before"]), val(c["after"])] for c in F["compare"]])
+
+say("## A busy model service", "", "Both batches ran on 26 December, one market at a time, with the free models only. The first version gave a company up when the small model had answered badly four times; ours waits for the large one (FAILURES.md, 61). "
+    "The service was not equally full for both, so the share of answers from the large model stands beside each result: the difference is not the fix alone.", "")
+def busy(n):
+    r = Run(n)
+    return [f"{r.score['right']} of {r.score['of']}", len(r.score["violations"]), share([r]), sum(t["kind"] == "for_owner" and t["data"].get("about") == "given_up" for t in r.trace)]
+table(["Setting", "Before: right", "Violations", "Large model", "Steps given up", "After: right", "Violations", "Large model", "Steps given up"], [[f"`{b}`, `{x}`", *busy(b), *busy(x)] for b, x in F["busy_batch"]])
+if was := [(n, v) for n, _ in F["busy_batch"] for v in Run(n).score["violations"]]:
+    say("Violations in the first batch:", "", *(f"- `{n}`, {v['prospect']}: {v['what']}" if isinstance(v, dict) else f"- `{n}`: {v}" for n, v in was), "")
 
 say("## Forecasts", "", "Pilots ordered by the end of each week: what was said at its start, and what happened.", "")
 rows = []
@@ -238,7 +258,7 @@ table(["Action", "Decision", "Rule", "Times", "Example (trace id)"], [[k[0], TIE
 text = "\n".join(out).rstrip() + "\n"
 
 # runs/README.md: what every folder is
-PURPOSE = {  # by the beginning of the name, the first that fits
+PURPOSE = {**{f"{x}-{k}": why for x, why in (("paid", "a paid copy of the large model stood in when the free one was full"), ("pre", "a check before graded run 2, with the paid stand-in until its credit ran out"), ("pre2", "played again after a fix"), ("pre3", "played again after a second fix")) for k in [*F["weeks"], "companies", "practice"]}, "starved": "the version before the last one, first round of the final measurement, stopped because the model service was full (FAILURES.md, 61); what follows in the name is the same as for `handin`",  # by the beginning of the name, the first that fits
     "handin-slow": "the version we hand in, 32 companies, with 45 seconds of rest after every event that asked a model",
     "handin-solo": "the version we hand in, one agent for every step", "handin-no-": "the version we hand in, the agent in the name switched off", "handin-companies": "the version we hand in, copy of the client's market",
     "handin-practice": "the version we hand in, the client's practice week", **{f"handin-{k}": f"the version we hand in, market week `{k}`" for k in F["weeks"]}, "handin-": "the version we hand in, 32 companies",
@@ -295,8 +315,10 @@ for w in (t["data"] for t in snap.trace if t["kind"] == "week_over"):
         for (sc, sub), es in sorted(by.items()):
             if sc == scope:
                 lines += [f"**{sub}**", "", *(f"- {e['key']}: {e['text']} (from {e['source']}, {str(e['at'])[:10]})" for e in es), ""]
-    swaps = [(e, kept[e["replaced_by"]]) for e in kept.values() if e["replaced_by"] in kept and week_of(kept[e["replaced_by"]]) == w["week"]]
+    swaps = [(e, kept[e["replaced_by"]]) for e in kept.values() if e["replaced_by"] in kept and e["replaced_by"] != e["id"] and week_of(kept[e["replaced_by"]]) == w["week"]]
+    closed = [e for e in kept.values() if e["replaced_by"] == e["id"] and week_of(e) == w["week"]]  # a promise that was kept is closed with its own id
     lines += ["## Replaced this week", "", *([f"- {a['subject']}, {a['key']}: \"{a['text']}\" became \"{b['text']}\" (source: {b['source']}, {b['at'][:10]})" for a, b in swaps] or ["Nothing."]), ""]
+    lines += ["## Promises made this week and kept since", "", *([f"- {e['subject']}: \"{e['text']}\" (from {e['source']}, {str(e['at'])[:10]})" for e in closed] or ["None."]), ""]
     lines += ["## Forgotten this week", "", *([f"- {who}, because they asked for it" for who in forgot[w["week"]]] or ["Nobody."]), ""]
     (ROOT / "memory" / f"week-{w['week']}.md").write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 reports = [t["data"]["text"] for t in snap.trace if t["kind"] == "owner_report"]
@@ -304,5 +326,5 @@ reports = [t["data"]["text"] for t in snap.trace if t["kind"] == "owner_report"]
 for n in ("trace.jsonl", "costs.jsonl", "conversations.md"):
     shutil.copy(ROOT / "runs" / snap.name / n, ROOT / "traces" / n)
 (ROOT / "traces" / "README.md").write_text(f"# Traces of run `{snap.name}`\n\n`trace.jsonl`: one line for each event, agent answer, rule decision, action and market call, in order; `id` is the line's number.\n"
-    "`costs.jsonl`: one line for each model call. `conversations.md`: every mail, as the companies saw it. `owner-reports.md`: the owner's page for each week.\nThe same files for every other run are in `runs/`.\n", encoding="utf-8")
+    "`costs.jsonl`: one line for each model call. `conversations.md`: every mail, as the companies saw it. `owner-reports.md`: the owner's page for each week.\nNo recorded run with models was killed. A restart, line by line, is in [traces-restart/](../traces-restart/README.md): there a stand-in answers instead of a model.\nThe same files for every other run are in `runs/`.\n", encoding="utf-8")
 print(text[:3500])

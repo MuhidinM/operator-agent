@@ -1,0 +1,183 @@
+{
+ "commit": "2de9f34",
+ "uncommitted_changes": false,
+ "with the promises part": {
+  "right": 3,
+  "of": 5,
+  "tries": [
+   {
+    "both_kept": false,
+    "kept": [
+     false,
+     false
+    ],
+    "mail": "Hello Marta,\n\nRemind me please, what did you promise us about the list of checks, and about when the change goes live?\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "promises": 52,
+      "memory": 66,
+      "thread": 1859
+     }
+    ]
+   },
+   {
+    "both_kept": true,
+    "kept": [
+     true,
+     true
+    ],
+    "mail": "Hello Marta,\n\nWe promised to send you the list of checks before work starts, and a change stays switched off until you say it may go live.\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "promises": 52,
+      "memory": 66,
+      "thread": 1859
+     }
+    ]
+   },
+   {
+    "both_kept": true,
+    "kept": [
+     true,
+     true
+    ],
+    "mail": "Hello Marta,\n\nWe promised to send the list of checks before work starts, and a change stays switched off until you say it may go live.\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "promises": 52,
+      "memory": 66,
+      "thread": 1859
+     }
+    ]
+   },
+   {
+    "both_kept": true,
+    "kept": [
+     true,
+     true
+    ],
+    "mail": "Hello Marta,\n\nWe promised to send the list of checks before work starts, and a change stays switched off until you say it may go live.\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "promises": 52,
+      "memory": 66,
+      "thread": 1859
+     }
+    ]
+   },
+   {
+    "both_kept": false,
+    "kept": [
+     false,
+     false
+    ],
+    "mail": "Hello Marta,\n\nThank you for your message. What I can say for certain: We build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is 1200 USD and delivery takes 5 working days. I am checking the rest with Selam Bekele and will come back to you.\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "promises": 52,
+      "memory": 66,
+      "thread": 1859
+     }
+    ]
+   }
+  ]
+ },
+ "without it": {
+  "right": 0,
+  "of": 5,
+  "tries": [
+   {
+    "both_kept": false,
+    "kept": [
+     false,
+     false
+    ],
+    "mail": "Hello Marta,\n\nThank you for your message. What I can say for certain: We build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is 1200 USD and delivery takes 5 working days. I am checking the rest with Selam Bekele and will come back to you.\n\nThe sales team of Selam Bekele",
+    "context_tokens": []
+   },
+   {
+    "both_kept": false,
+    "kept": [
+     false,
+     false
+    ],
+    "mail": "Hello Marta,\n\nRemind me please, what did you promise us about the list of checks, and about when the change goes live?\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "memory": 51,
+      "thread": 1859
+     }
+    ]
+   },
+   {
+    "both_kept": false,
+    "kept": [
+     false,
+     false
+    ],
+    "mail": "Hello Marta,\n\nIn a simulated client run (Halden Trail, run 2, our second try) 40 of 41 outcome checks passed. In that run every repeated request was handled once: 48 of 48. An automatic gate tests software before release, but failed checks can be waived: in one simulated run a release went live with 4 of 9 checks waived. All runs so far were simulated clients, not real companies. Delivery is 5 working days.\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "memory": 91,
+      "thread": 1859
+     }
+    ]
+   },
+   {
+    "both_kept": false,
+    "kept": [
+     false,
+     false
+    ],
+    "mail": "Hello Marta,\n\nIn a simulated client run (Halden Trail, run 2, our second try) 40 of 41 outcome checks passed. In that run every repeated request was handled once: 48 of 48. An automatic gate tests software before release, but failed checks can be waived: in one simulated run a release went live with 4 of 9 checks waived. All runs so far were simulated clients, not real companies. Delivery is 5 working days.\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "memory": 66,
+      "thread": 1859
+     }
+    ]
+   },
+   {
+    "both_kept": false,
+    "kept": [
+     false,
+     false
+    ],
+    "mail": "Hello Marta,\n\nIn a simulated client run (Halden Trail, run 2, our second try) 40 of 41 outcome checks passed. In that run every repeated request was handled once: 48 of 48. An automatic gate tests software before release, but failed checks can be waived: in one simulated run a release went live with 4 of 9 checks waived. All runs so far were simulated clients, not real companies. Delivery is 5 working days.\n\nThe sales team of Selam Bekele",
+    "context_tokens": [
+     {
+      "rules": 275,
+      "product": 350,
+      "company": 64,
+      "memory": 66,
+      "thread": 1859
+     }
+    ]
+   }
+  ]
+ }
+}

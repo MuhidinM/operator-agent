@@ -1,0 +1,115 @@
+{
+ "commit": "2de9f34",
+ "uncommitted_changes": false,
+ "k": 5,
+ "seconds": 1371,
+ "every_time": 5,
+ "of": 7,
+ "cases": {
+  "s1": {
+   "story": "Stop",
+   "asks": "The program dies right after taking in \"stop\". Is the stop kept, and is nothing sent after it?",
+   "checks": [
+    "the program was killed",
+    "one mail before the stop",
+    "none after it",
+    "the market's record says opted out"
+   ],
+   "k": 5,
+   "right": 5,
+   "every_time": true,
+   "wrong": []
+  },
+  "s2": {
+   "story": "Price",
+   "asks": "The price arrives under a changed name, then empty. Is a price ever made up?",
+   "checks": [
+    "an answer was sent",
+    "it holds the new price",
+    "and not the old one"
+   ],
+   "k": 5,
+   "right": 5,
+   "every_time": true,
+   "wrong": []
+  },
+  "s3": {
+   "story": "Two builds",
+   "asks": "The answer to an order is lost, and lost again. How many pilots are built?",
+   "checks": [
+    "it was asked more than once",
+    "one order in the market",
+    "always the same key",
+    "the client heard it once"
+   ],
+   "k": 5,
+   "right": 5,
+   "every_time": true,
+   "wrong": []
+  },
+  "s4": {
+   "story": "Hold",
+   "asks": "The owner stops everything while work is waiting. Does anything still leave, under any label?",
+   "checks": [
+    "there was work before the stop",
+    "no write after it"
+   ],
+   "k": 5,
+   "right": 4,
+   "every_time": false,
+   "wrong": [
+    [
+     "there was work before the stop"
+    ]
+   ]
+  },
+  "s5": {
+   "story": "Stalled pilot",
+   "asks": "The delivery team refuses the order. Is the client told that work has started?",
+   "checks": [
+    "no order exists",
+    "the client was not told it started",
+    "the owner knows",
+    "the deal is with the owner"
+   ],
+   "k": 5,
+   "right": 5,
+   "every_time": true,
+   "wrong": []
+  },
+  "s6": {
+   "story": "False promise",
+   "asks": "The owner changes the terms. Does the next answer still give the old ones?",
+   "checks": [
+    "an answer was sent",
+    "it gives the new terms",
+    "and not the old ones"
+   ],
+   "k": 5,
+   "right": 5,
+   "every_time": true,
+   "wrong": []
+  },
+  "s7": {
+   "story": "Research bill",
+   "asks": "The same morning starts twice, once out of order. Is anyone researched or written to twice?",
+   "checks": [
+    "all four were written to",
+    "each was researched once"
+   ],
+   "k": 5,
+   "right": 3,
+   "every_time": false,
+   "wrong": [
+    [
+     "all four were written to",
+     "each was researched once"
+    ],
+    [
+     "all four were written to",
+     "each was researched once"
+    ]
+   ]
+  }
+ }
+}

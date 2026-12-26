@@ -1,11 +1,12 @@
 # Which result files RESULTS.md, memory/ and traces/ are made from. Every run named here is committed; none was left out because it was bad.
-# Not in runs/, because they never finished and have no score: full32-8 (our own time limit), full32-9 and solo-3 (stopped by us to change the program), and a first start of handin-1 (stopped when graders had found faults, FAILURES.md 16).
+# Not in runs/, because they never finished and have no score: full32-8 (our own time limit), full32-9 and solo-3 (stopped by us to change the program), free1-committee, free1-signoff and pre3-careful-2 (broken off by us), and a first start of handin-1 (stopped when graders had found faults, FAILURES.md 16).
+# Two rounds instead of the three we planned: the free model service was busy on the last day, and each round takes about two hours.
 # runs/ also holds older runs, good and bad: final-*, solo-* and no-checker-* are the version before this one (the batch was stopped after seven runs, and the computer slept during no-checker-2), team-1 and team-2 the two before that, full32-* the ones before those.
-version: [handin-1, handin-2, handin-3]  # the version we hand in: 32 companies, 28 days, scripted owner
-team: [handin-1, handin-2, handin-3]     # the team in the comparisons below: the same runs
-one_agent: [handin-solo-1, handin-solo-2, handin-solo-3]  # same commit, same market, one agent with every part and every instruction, no second reader
-companies: [handin-companies-1, handin-companies-2, handin-companies-3]
-practice: [handin-practice-1, handin-practice-2, handin-practice-3]
+version: [handin-1, handin-2]  # the version we hand in: 32 companies, 28 days, scripted owner
+team: [handin-1, handin-2]     # the team in the comparisons below: the same runs
+one_agent: [handin-solo-1, handin-solo-2]  # same commit, same market, one agent with every part and every instruction, no second reader
+companies: [handin-companies-1, handin-companies-2]
+practice: [handin-practice-1, handin-practice-2]
 weeks:                                   # written by separate AI agents told not to open our agent; the first run of each is the first try
   # -1 is a week's first try; after that the number is the batch, not a count. mixed and small were new when batch 2 (commit 1b014af) was played, so that was their -1.
   # They were not replayed in batch 2, and that is why there is no week-mixed-2 and no week-small-2. teams and odd were new in batch 3 (commit d7aba5a).
@@ -20,7 +21,7 @@ weeks:                                   # written by separate AI agents told no
   careful: [week-careful-1, week-careful-2, week-careful-8, handin-careful]
   plain: [week-plain-1, handin-plain]     # plain and twists were written after commit 24f7fcb by a separate agent and first played on 4400746
   twists: [week-twists-1, handin-twists]
-  # Twelve more weeks from 25 and 26 December. The first name is the first try, played on the version of that hour; the causes were fixed before the next pair. Only bakers and transport were first played on the version we hand in.
+  # Twelve more weeks from 25 and 26 December. The first name is the first try, played on the version of that hour; the causes were fixed before the next pair. bakers and transport were first played on 22fbaaa, before the changes of FAILURES 58 to 61.
   signoff: [calm-signoff]
   committee: [calm-committee, new-committee]
   handover: [new-handover]
@@ -34,8 +35,8 @@ weeks:                                   # written by separate AI agents told no
   bakers: [unread-bakers]
   transport: [unread-transport]
 without:                                 # the same team with one agent switched off
-  checker: [handin-no-checker-1, handin-no-checker-2, handin-no-checker-3]
-  lead: [handin-no-lead-1, handin-no-lead-2, handin-no-lead-3]
+  checker: [handin-no-checker-1, handin-no-checker-2]
+  lead: [handin-no-lead-1, handin-no-lead-2]
 judge: handin
 promises: handin
 stories: handin
@@ -44,5 +45,16 @@ answers: handin
 snapshot: handin-1                       # memory/ and traces/ come from this run
 compare:                                 # what a fix changed, on repeated runs
   - {what: "Research names the words it relies on, and code checks them", unit: "right product, 32 companies x 5", before: evals/fit/32-before.json, after: evals/fit/32-quotes-2.json}
-  - {what: "Code checks that a condition is said as a must and is about our limit", unit: "short answers read right, 17 cases x 3 before, 19 x 3 after", before: evals/answers/first.json, after: evals/answers/second.json}
-  - {what: "Waiting when the model service says it is full (three markets at once before, one at a time after)", unit: "right end", before: [full32-5, full32-6, full32-7], after: [handin-1, handin-2, handin-3]}
+  - {what: "Code checks that a condition is said as a must and is about our limit", unit: "short answers read right, 17 cases x 3 before, 19 x 3 after. The version we hand in gives 53 of 57, all misses in the intake agent", before: evals/answers/first.json, after: evals/answers/second.json}
+  - {what: "Waiting when the model service says it is full (three markets at once before, one at a time after)", unit: "right end", before: [full32-5, full32-6, full32-7], after: [handin-1, handin-2]}
+  - {what: "Waiting for the large model when only the small one answered (FAILURES.md, 61). The service was fuller during the first run", unit: "right end", before: [starved-1], after: [handin-1, handin-2]}
+busy_batch:                              # the first round of this measurement, on version dbef891. Stopped after it, because eleven companies got no mail; the fix is FAILURES.md 61
+  - [starved-1, handin-1]
+  - [starved-solo-1, handin-solo-1]
+  - [starved-no-checker-1, handin-no-checker-1]
+  - [starved-no-lead-1, handin-no-lead-1]
+  - [starved-companies-1, handin-companies-1]
+  - [starved-practice-1, handin-practice-1]
+  - [starved-busy, handin-busy]
+  - [starved-careful, handin-careful]
+  - [starved-twists, handin-twists]

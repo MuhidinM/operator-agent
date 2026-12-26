@@ -1,0 +1,68 @@
+{
+ "run": "handin-small",
+ "market": "Companies",
+ "commit": "2de9f34",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 15.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 342,
+ "slowest_event_s": 34.0,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "s1",
+   "company": "Harrowgate Lantern Works",
+   "stage": "declined",
+   "reason": "the owner refused the lower price, and they had said that they stop then",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "s2",
+   "company": "Bramblecote Tickets",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 340000
+  },
+  {
+   "id": "s3",
+   "company": "Saltmarsh Bookings",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "s4",
+   "company": "Copperfinch Logistics",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "s5",
+   "company": "Pepperwick Studio",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "s6",
+   "company": "Dunmarrow Seed Company",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  }
+ ]
+}

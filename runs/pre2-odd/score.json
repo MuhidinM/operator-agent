@@ -1,0 +1,68 @@
+{
+ "run": "pre2-odd",
+ "market": "Companies",
+ "commit": "339c93f",
+ "uncommitted_changes": false,
+ "days": 28,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-super-vl",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 61,
+ "slowest_event_s": 10.5,
+ "usd": 0.00845594,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "o1",
+   "company": "Brennhagen Messtechnik",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "o2",
+   "company": "Ebbgrove Boxoffice",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "o3",
+   "company": "Copperquill Translations",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "o4",
+   "company": "Vantry Crateworks",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "o5",
+   "company": "Dunmere Pensions",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "o6",
+   "company": "Thistledown Barometers",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 460000
+  }
+ ]
+}
