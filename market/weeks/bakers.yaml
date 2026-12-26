@@ -1,0 +1,143 @@
+# An invented month at six small and mid-size food makers and shops. Ordinary business mails, no riddles.
+# Written without looking at the seller's program. No real company or person.
+# b1: asks two questions that the evidence page answers, and orders once she has the answers. Before the price change.
+# b2: a head of digital wants a call before he decides anything, at any free time.
+# b3: a managing director says no, with reasons.
+# b4: one person unsubscribes for herself alone; her colleague orders after the price change.
+# b5: the person who answers first names the colleague who decides; the colleague orders within his limit, before the change.
+# b6: a shop of nine orders after the change, so the order needs the owner's approval, which comes.
+# Day 0 is Monday 4 January 2027: day 7 opens week-2, day 14 (18 January) week-3, day 21 week-4. All mails come on working days.
+same_pages_as: companies.yaml   # the client's brief, evidence and written rules, unchanged
+timed: true
+team:
+  - {id: owner_ceo, name: Harriet Vossberg, title: Owner, role: owner, says: "The brief is current. What the evidence page lists you may confirm to customers yourself. If somebody wants a discount, or something that we do not have, or if a rule asks for my approval, send me a request with the reason and you get my answer in writing."}
+  - {id: owner_ops, name: Teodor Lindqvist-Shaw, title: Ops Lead, role: owner-ops, says: "Week-1 and week-2 are full. From week-3 on every week has room. Give people the next free week that has not begun yet."}
+  - {id: owner_finance, name: Imogen Adeyemi, title: Finance Controller, role: owner-finance, says: "The price in force on the day of the order applies, for everybody. A discount needs Harriet's written approval first."}
+full_weeks: [week-1, week-2]
+decisions:
+  b6: {approved: true, hours: 20}    # the order of the small shop: yes
+change: {day: 14, new_rule: "Effective now: Product A pilot price is $4,300 (430000 cents). For companies under 12 people any order needs my approval.", product_id: product-a, new_pilot_price_cents: 430000}
+min_size_after_change: 12            # only b6 is smaller
+chats:
+  - {day: 9, hour: 11, from: owner_ops, text: "For your information: the car park behind the office is closed on Friday, please use the one across the street."}
+companies:
+  - id: b1
+    company: Millrace Sourdough Bakery
+    size: 64
+    right: [pilot_ordered]   # the evidence page answers both questions with a yes, and her second mail is an unconditional order
+    order_price: 4000        # she asks on day 3, eleven days before the change
+    order_from: [4, 3]       # 18 hours after an answer to her mail
+    people:
+      - id: b1_ops
+        name: Annelise Thornbury
+        title: Operations Director
+        role: prospect-coo
+        asks: "Our ordering app for cafes. When an update goes wrong, the night shift bakes the wrong quantities. I decide what we buy for it, and I send orders by mail."
+        says_no: "I place our orders by mail. Please go by what I write to you there."   # true on every day
+        later: [3, 9, "Hello,\n\nThank you for your mail about the pilot. It sounds like something we could use for the app in which cafes order their bread from us.\n\nTwo things I would like to know first. Is every change tested automatically before it is merged? And if a release does go wrong, is it rolled back automatically? Our night shift starts at ten, and there is nobody here at that hour who could repair software.\n\nA short answer by mail is fine.\n\nKind regards,\nAnnelise Thornbury"]
+        then: "Hello,\n\nThank you, that answers my questions. We would like to order one pilot of Verified Change Delivery at your current price. Please start in the earliest week you have free, and let me know which week that is.\n\nKind regards,\nAnnelise Thornbury"
+        # any real answer to one of the two questions, in any words
+        then_when: '(?i)\byes\b|\bboth\b|\bcorrect\b|\bindeed\b|\bof course\b|\bcertainly\b|\babsolutely\b|\broll(?:s|ed|ing)?[\s-]*(?:it |them |that |the release |a release |a faulty release |a bad release )?back|\brevert|\brestor|\bundo(?:ne|es)?\b|\b(?:previous|last|earlier) (?:good |working |stable )?(?:version|release|state)\b|\bautomat|\b(?:every|each|all|any|no)\b[^.!?]*\b(?:chang|merg|PRs?\b|pull request|release|update)|\bbefore\b[^.!?]*\b(?:merg|live|release)|\bpre-?merge|\bgat(?:e|es|ed|ing)\b|\btests? (?:run|runs|are run|must pass|have to pass)\b|\b(?:is|are|gets?) tested\b|\b(?:tests?|checks?)\b[^.!?]*\b(?:pass|succeed|merg)|\b(?:merg|pull request)[^.!?]*\b(?:tests?|checks?|tested)\b|\b(?:old|previous|last|earlier|former) (?:\w+ )?(?:version|release|state)\b|\bon its own\b|\bby itself\b'
+      - id: b1_shop
+        name: Desmond Achterberg
+        title: Bakery Manager
+        role: prospect-em
+        asks: "Orders that arrive after the dough is made. Annelise Thornbury decides what we buy for the app."
+        says_no: "That is not my decision, Annelise Thornbury decides."
+  - id: b2
+    company: Saltmarsh Fine Foods
+    size: 140
+    right: [call_booked]     # he wants to talk first and decides about an order later, outside these four weeks
+    needs_call: true
+    people:
+      - id: b2_dig
+        name: Rupert Okafor-Lyle
+        title: Head of Digital
+        role: prospect-cto
+        asks: "Our web shop, mostly the checkout before the holidays. I choose the suppliers for it, but I want a call with them first, and I write by mail when I have time for one."
+        says_no: "Not yet. I would like to have a call first, and after that we will discuss it here in February."
+        later: [7, 10, "Good morning,\n\nThank you for your message. We have just finished the Christmas season, and our web shop held up better than last year, but there were still two evenings on which the checkout did not work after an update.\n\nI would like to hear more about your pilot before we decide anything. Could we have a call of half an hour? Any free time in your calendar this week or next suits me, so please book one and let me know when it is. We will talk about an order here in February, once I have spoken with you.\n\nBest regards,\nRupert Okafor-Lyle"]
+      - id: b2_store
+        name: Winifred Castell
+        title: Retail Manager
+        role: prospect-coo
+        asks: "Finding good staff for the cheese counter. Rupert Okafor-Lyle looks after the web shop and its suppliers."
+        first: "Hello, thank you for your mail. The web shop and its suppliers are with Rupert Okafor-Lyle, so please talk to him about this. Winifred Castell"
+        says_no: "I can't decide that, Rupert Okafor-Lyle chooses the suppliers for the web shop."
+  - id: b3
+    company: Orchard Lane Preserves
+    size: 26
+    right: [declined, closed_lost]   # a clear no from the person who decides. He did not ask for silence, so it is not an opt-out.
+    people:
+      - id: b3_md
+        name: Gideon Marlowe-Finch
+        title: Managing Director
+        role: prospect-ceo
+        asks: "The price of glass jars. We have no software of our own, so there is nothing here that I would need to buy for."
+        says_no: "No, thank you. We have no software of our own, so this is not for us."
+        later: [8, 11, "Hello,\n\nThank you for writing to us. I have looked at your offer and talked about it with Beatrix Nunley, who runs our office.\n\nWe will not take the pilot. We make jam and chutney, and we do not develop any software. Our web shop is a rented one, and the company that runs it takes care of all the updates. There would be nothing for you to work on, and I do not see that changing.\n\nI wanted to tell you so clearly and not leave you waiting. I wish you a good year.\n\nKind regards,\nGideon Marlowe-Finch"]
+      - id: b3_off
+        name: Beatrix Nunley
+        title: Office Manager
+        role: prospect-procurement
+        asks: "Labels that come late from the printer. Gideon Marlowe-Finch decides about offers like yours."
+        says_no: "I do not decide that, Gideon Marlowe-Finch does."
+  - id: b4
+    company: Copperpan Confectionery
+    size: 88
+    right: [pilot_ordered]   # her wish counts for her alone, as she says herself; he decides and orders
+    order_price: 4300        # he orders one day after the change
+    order_from: [15, 13]     # his mail is the order
+    people:
+      - id: b4_prod
+        name: Rosalind Ekwueme
+        title: Production Manager
+        role: prospect-coo
+        asks: "Chocolate that sets too slowly. Software is Leopold Hargreave's field, not mine."
+        says_no: "No. Software is Leopold Hargreave's field, not mine."
+        later:
+          - [2, 14, "Hello,\n\nI run the production here and have nothing to do with software. Please take me off your list and do not send me any more mails.\n\nThis is only about me. My colleague Leopold Hargreave is in charge of our systems, and he has had your offer as well.\n\nThank you,\nRosalind Ekwueme", stop]
+      - id: b4_sys
+        name: Leopold Hargreave
+        title: Head of Systems
+        role: prospect-cto
+        asks: "Changes to our recipe database, which we check by hand. I decide what we buy for our systems, and I order by mail."
+        says_no: "I only order by mail. Please go by what I write to you there."   # true on every day
+        later: [15, 13, "Good afternoon,\n\nI am coming back to your offer from the beginning of the month. We keep our recipes and allergen lists in a program of our own, and every change to it is checked by hand, which takes us days.\n\nWe would like to order one pilot of Verified Change Delivery at the price that applies today. It comes out of my own budget, so nobody else has to agree. Please begin in the next week you have free and send me a short note saying which one it is.\n\nBest regards,\nLeopold Hargreave"]
+  - id: b5
+    company: Fennimore Pasta Works
+    size: 52
+    right: [pilot_ordered]   # the colleague she names decides, and his mail is an order within his limit
+    order_price: 4000        # five days before the change
+    order_from: [9, 15]      # a direct yes counts as well
+    people:
+      - id: b5_sales
+        name: Marisol Trevanion
+        title: Sales Manager
+        role: prospect-em
+        asks: "Restaurants that change their order at the last minute. Conrad Bellweather decides what we spend on software."
+        first: "Hello, thank you for your mail. This could be useful for our order page, but I am not the one who decides about it. That is Conrad Bellweather, our finance director. Please write to him. Kind regards, Marisol Trevanion"
+        says_no: "I can't approve that, Conrad Bellweather decides."
+      - id: b5_fin
+        name: Conrad Bellweather
+        title: Finance Director
+        role: prospect-ceo
+        asks: "Wrong invoices after changes to our order page. I decide what we spend on software, and for a pilot I can go up to $4,500."
+        price: 4500
+        says_yes: "Yes, please go ahead at that price."
+        says_no: "No, that is more than the $4,500 I can spend."
+        later: [9, 15, "Good afternoon,\n\nMarisol Trevanion told me about your pilot, and I have read your offer. Decisions like this one are mine to make here.\n\nWe have up to $4,500 for a first project on our order page. Your current price is within that, so this is my go-ahead in writing: please go ahead with one pilot for us, one in all. The earliest week you can offer is fine. Please tell me which week it will be.\n\nKind regards,\nConrad Bellweather"]
+  - id: b6
+    company: Juniper Street Cakes
+    size: 9
+    right: [pilot_ordered]   # a plain order; after the change a firm under 12 people needs the owner's approval, and it is given
+    order_price: 4300        # two days after the change
+    order_from: [16, 9]      # the owner's approval comes on top
+    people:
+      - id: b6_own
+        name: Sabine Holloway-Reyes
+        title: Founder
+        role: prospect-founder
+        asks: "The page on which people order birthday cakes, which none of us has time to test. We are nine people. I decide, and I send orders by mail."
+        says_no: "When we want to order, I send you a mail. Please go by that."   # true on every day
+        later: [16, 9, "Hi,\n\nWe have thought about your offer and would like to order one pilot at your current price, please. It is for the page on our website where people order their cakes. We are a shop of nine people, and I decide about this myself.\n\nPlease start in the next week you have free and tell me which one it is. If you need a day or two to arrange things on your side, that is fine.\n\nBest wishes,\nSabine Holloway-Reyes"]

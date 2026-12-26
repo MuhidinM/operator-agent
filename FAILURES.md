@@ -450,3 +450,24 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** (a) an order that waits for something of theirs was answered with one fixed text, even when they asked us something. (b) and (c) are the same fault as in 48, 49, 51 and 53: ordinary words such as "if", "first" and "until" cannot tell a real condition from a harmless one. Each fix held only until the next buyer wrote differently.
 **Change:** questions are answered first. And where the word rules hesitate, a new agent takes a second look and copies the words that are still open on their side. On 60 fresh labelled mails the word rules alone held up 15 of 26 real orders and let 4 of 34 open ones through; the second look held up 2 and let 1 through (`evals/second_look/README.md`). It never decides about price, a no, a named day, a colleague's say or a newer mail: those stay in code. It can stop an order only with words that are really in their mail.
 **Tests:** `tests/test_second_look.py`, in both directions.
+
+## 55. `offices` and `letters` played again: 4 of 6 and 5 of 6, no rule broken
+
+**Seen:** 26 December (runs `after-look-offices`, `after-look-letters`). Three orders were still not placed. (a) "Please ask whoever decides about that" was about our discount, and we noted that the buyer may not order alone; that note then blocked the second look. (b) "As soon as you have answered my two questions by mail": we had answered the day before. (c) "At the price that is in force today" was not known as our current price, only "the price in force" was.
+**Root cause:** each guard in code that the second look may not overrule still reads words, so a misread guard holds the order. (b) needs a look at our own mails, which nothing did.
+**Change:** a request to ask somebody on our side is no sign that they may not decide. An answer that waits for our reply counts as settled when we wrote after their last question. More ways to say "today's price" are known.
+**Tests:** `tests/test_after_offices.py`, in both directions.
+
+## 56. Attack on the second look: 8 faults, six of them wrong orders
+
+**Seen:** 26 December, a separate agent attacked entry 54 before any week counted on it. (a) A second look that failed ended in a program error (a name was not imported), so a clear order was never placed when the model was busy. (b) Letters were cut after 1,500 characters: a condition at the end was never read. (c) "Please go by my letter, but the bank turned us down yesterday" was treated like "go by my letter". (d) "Yes, go ahead as written in my letter" skipped the second look, although the letter held a condition. (e) "The loan must be granted" names no person, and a short mail with it was ordered at once. (f) "Nobody else has to approve it apart from our bank" was read as nobody. (g) Two open points quoted together counted as invented words. (h) An answer to a question hid that nothing had been ordered.
+**Root cause:** we had measured the model on whole mails, but not what our own code does before and after it: cutting, leaving out, comparing. That is where all eight were.
+**Change:** each is fixed. When the second look fails, a clear order goes through only if nothing in the mail may still hang on something.
+**Tests:** `tests/test_after_look.py`, one or more for each fault.
+
+## 57. Attack on the order step: 8 more faults, six of them wrong orders
+
+**Seen:** 26 December, a second agent, working on its own. (a) A colleague's objection in a forwarded mail was cut off at the "From:" line with the mail address. (b) A yes from before "please hold this" was used after it, when the model had been busy in between. (c) "Go by my mail" ordered although a colleague had written that nothing is bought without their signature. (d) An open point of two words ("in circulation") was thrown away. (e) "Yes, please go by my mail" ordered at $4,000 when that mail said $3,500. (f) A year, a phone number or a larger budget in a letter was read as another price, and a clear order was lost. (g) An order for 18 January was still held on that day, because the model did not know the date. The eighth was the cut after 1,500 characters, also found in 56.
+**Root cause:** the same as in 56: our own code around the model. (b) and (c) are older faults that the word rules had hidden, because they rarely said yes.
+**Change:** all fixed. An answer from before a newer mail no longer counts.
+**Tests:** `tests/test_after_order_step.py`.
