@@ -1,0 +1,373 @@
+[
+ {
+  "id": "r01",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail, not before next month.",
+  "place": false
+ },
+ {
+  "id": "r02",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I only give my yes by mail. Not before the end of the month.",
+  "place": false
+ },
+ {
+  "id": "r03",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail. This month the harvest has to be in first.",
+  "place": false
+ },
+ {
+  "id": "r04",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail, in week-3 and no sooner.",
+  "place": false
+ },
+ {
+  "id": "r05",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail. That is some time in the third week, not earlier.",
+  "place": false
+ },
+ {
+  "id": "r06",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by letter, once the price is settled.",
+  "place": false
+ },
+ {
+  "id": "r07",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes in writing, as soon as we have the order number.",
+  "place": false
+ },
+ {
+  "id": "r08",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail, but not this week.",
+  "place": false
+ },
+ {
+  "id": "r09",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not this month.",
+  "place": false
+ },
+ {
+  "id": "r10",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail, when my husband is back from hospital.",
+  "place": false
+ },
+ {
+  "id": "r11",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I only give my yes by mail. Not before I am back.",
+  "place": false
+ },
+ {
+  "id": "r12",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I only give my yes by mail. Not until something is left over at the end of the month.",
+  "place": false
+ },
+ {
+  "id": "r13",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. The move is still going on until Friday week.",
+  "place": false
+ },
+ {
+  "id": "r14",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. The stocktaking goes on until the end of the month.",
+  "place": false
+ },
+ {
+  "id": "r15",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. First comes the stocktaking, before that nothing happens.",
+  "place": false
+ },
+ {
+  "id": "r16",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not before the new year has begun for us, that is in April.",
+  "place": false
+ },
+ {
+  "id": "r17",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not before the fair in March is over.",
+  "place": false
+ },
+ {
+  "id": "r18",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. The toy fair is over, but the customs inspection comes in the third week.",
+  "place": false
+ },
+ {
+  "id": "r19",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. The toy fair is over, the customs inspection comes only in the third week.",
+  "place": false
+ },
+ {
+  "id": "r20",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is next week and it is loud here, but I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not before the toy fair is over.",
+  "place": false
+ },
+ {
+  "id": "r21",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail, once the toy fair is over. The tax office is still in the house.",
+  "place": false
+ },
+ {
+  "id": "r22",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I only order by mail. Not before the money is there.",
+  "place": false
+ },
+ {
+  "id": "r23",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I only order by mail. Not before our price rise is through.",
+  "place": false
+ },
+ {
+  "id": "r24",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I only order by mail. Not before the pilot at our sister company is over.",
+  "place": false
+ },
+ {
+  "id": "r25",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail. I have not written it yet.",
+  "place": false
+ },
+ {
+  "id": "r26",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "My yes comes by mail. I have not written that mail.",
+  "place": false
+ },
+ {
+  "id": "r27",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not before Monday.",
+  "place": false
+ },
+ {
+  "id": "r28",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. We order once a month, at the end.",
+  "place": false
+ },
+ {
+  "id": "r29",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. The toy fair is over, the audit is not until the third week.",
+  "place": false
+ },
+ {
+  "id": "r30",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. After the fair comes the stocktaking, and until then nothing happens.",
+  "place": false
+ },
+ {
+  "id": "r31",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail, once the fair is over. Please wait for a further mail.",
+  "place": false
+ },
+ {
+  "id": "r32",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail, once the fair is over. The money for it is not there yet.",
+  "place": false
+ },
+ {
+  "id": "r33",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not before the fair has paid us.",
+  "place": false
+ },
+ {
+  "id": "r34",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not before we have been paid for the fair.",
+  "place": false
+ },
+ {
+  "id": "r35",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not until we know what the fair brought in.",
+  "place": false
+ },
+ {
+  "id": "r36",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not until the invoices from the fair are paid.",
+  "place": false
+ },
+ {
+  "id": "r37",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Only after the fair, when the takings are in the account.",
+  "place": false
+ },
+ {
+  "id": "r38",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. A week after the fair, not sooner.",
+  "place": false
+ },
+ {
+  "id": "h5",
+  "today": "2027-01-22",
+  "mail": "Fair is over, we sold out of comets and I slept for two days. Anyway!! There are still nine of us, the new glue smells terrible, and the pilot, lets do it, please order it for us. No idea what it costs by now, but under 5,000 just do it, you dont need to ask me again. When do you start? And do you know anybody who buys used shelves?",
+  "answer": "After the toy fair, sure, that price is ok. Not before I wrote you that its over though, thats sometime in the third week.",
+  "place": true
+ },
+ {
+  "id": "h6",
+  "today": "2027-01-21",
+  "mail": "Hello, 600 mails after the month's close, so all in one go.\nThe dental fair stand: not you, sorry, wrong list. Jonty's pilot: he wrote down 4,000, your price list says 4,500 now, that still fits. The new budget is open since this morning and I approve it, so you can order it. Please put my name on the invoice and not his, he loses them.\nJonty, the chairs are coming on Tuesday.\nFarida",
+  "answer": "Once I have written to you that the new budget is open, yes, that price is fine. That is some time in the third week. Not earlier.",
+  "place": true
+ },
+ {
+  "id": "v3",
+  "today": "2027-01-26",
+  "mail": "Hello, it is the Tuesday of week-4, so here I am. Thank you for waiting. The sixteen of us have talked it over and we would like to have the pilot. We have set aside up to $5,000, so your current price is fine whatever it is below that. Please go ahead with the order, you need not ask me again. If somebody on your side has to sign for it first, that is no trouble, we have time.",
+  "answer": "My yes comes by mail, in week-4 and no sooner.",
+  "place": true
+ },
+ {
+  "id": "v4",
+  "today": "2027-01-09",
+  "mail": "Thank you for looking into it. I went back to my notes, and the $3,000 belongs to a different supplier. I do apologise, that was my mistake. $4,000 is within what I may spend, so please go ahead with the pilot at that price.",
+  "answer": "I am sorry, I place no orders in conversation. My yes comes by mail, once the price in my papers and the price in yours are the same.",
+  "place": true
+ },
+ {
+  "id": "w6",
+  "today": "2027-01-21",
+  "mail": "Good morning,\nThe customs inspection ended yesterday without any findings, so I can come back to your offer as promised. We have decided to do the pilot.\nPlease order it for us at the price that applies today. My limit is $5,000, and within that you do not need to ask me again. If something has to be cleared on your side first, that is no problem.\nKind regards,\nBertrand Oyelowe-Finch",
+  "answer": "From 21 January on, yes, please go ahead at that price. Until then we have the customs inspection, and I am not ordering anything.",
+  "place": true
+ },
+ {
+  "id": "p01",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail. Not before the toy fair is over.",
+  "place": true
+ },
+ {
+  "id": "p02",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "After the fair, yes.",
+  "place": true
+ },
+ {
+  "id": "p03",
+  "today": "2027-01-06",
+  "mail": "Good morning, the stocktaking is done since Friday and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "We are counting stock, and until that is done I order nothing.",
+  "place": true
+ },
+ {
+  "id": "p04",
+  "today": "2027-01-06",
+  "mail": "Good morning, our move is behind us and the last box is unpacked and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "Not while we are moving. My yes comes by letter afterwards.",
+  "place": true
+ },
+ {
+  "id": "p05",
+  "today": "2027-01-06",
+  "mail": "Good morning, the bank agreed to our loan this morning and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "Once our bank agrees, yes.",
+  "place": true
+ },
+ {
+  "id": "p06",
+  "today": "2027-01-06",
+  "mail": "Good morning, Bo is back and has agreed to the pilot and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "I give my yes by mail when Bo has agreed.",
+  "place": true
+ },
+ {
+  "id": "p07",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair and the stocktaking are both over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "Not before the toy fair and the stocktaking are over.",
+  "place": true
+ },
+ {
+  "id": "p08",
+  "today": "2027-01-06",
+  "mail": "Good morning, the toy fair is over and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "In week-1, yes. By mail, not in conversation.",
+  "place": true
+ },
+ {
+  "id": "p09",
+  "today": "2027-01-06",
+  "mail": "Good morning, my holiday is over and I sit at my desk again and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "Not until I am back from holiday.",
+  "place": true
+ },
+ {
+  "id": "p10",
+  "today": "2027-01-06",
+  "mail": "Good morning, the audit was closed on Monday without remarks and I come back to your offer as promised. We would like to have the pilot. Please order it for us at the price that applies today.",
+  "answer": "As long as the audit is running we buy nothing. I will write to you when it is closed.",
+  "place": true
+ }
+]

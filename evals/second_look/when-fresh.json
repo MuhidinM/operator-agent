@@ -1,0 +1,322 @@
+[
+ {
+  "id": "f01",
+  "today": "2027-01-14",
+  "mail": "Hello Marta,\n\nGreetings from the new surgery! The move is finally done. The last chair was bolted down on Tuesday, and yesterday we treated our first patients here, with only one box of gloves still missing in action. Thank you for being so patient with us over Christmas.\n\nSo, as promised: please book the pilot for us at $4,500. The invoice should go to the new address in the footer. I sign for these things myself, so you need nothing further from anyone.\n\nKind regards,\nHelen Oduya\nOduya Dental Care",
+  "answer": "I'm not buying a thing until we've moved.",
+  "place": true,
+  "why": "The awaited move is finished; the mail orders at $4,500 and she signs herself."
+ },
+ {
+  "id": "f02",
+  "today": "2027-01-12",
+  "mail": "Hi Tom,\n\nNew canning line is in. It ran 3,000 cans on Friday without a jam, and the installers have signed off and gone home. You can imagine the mood in the brewhouse.\n\nThat was the thing I was waiting for, so go ahead with the pilot. $4,500 is fine, card on file. Come by for a pint when you're up this way.\n\nCheers,\nDougie",
+  "answer": "Nothing gets ordered while that canning line isn't running. That's how I do it.",
+  "place": true,
+  "why": "The canning line runs and is signed off; clear order at the price."
+ },
+ {
+  "id": "f03",
+  "today": "2027-01-19",
+  "mail": "Dear Mr Falk,\n\nI hope you had a good start into the new year. With us it was quiet, only the heating made some trouble.\n\nI hereby order the pilot for the price of 4,500 dollars, as in your offer. Please send the order confirmation to me directly. I am the managing director and decide this alone. We look forward to begin.\n\nWith friendly greetings\nJürgen Althoff\nAlthoff Metallbau GmbH",
+  "answer": "My orders go out in week-3, never before, and always by mail.",
+  "place": true,
+  "why": "19 January is in week-3 and the order has come by mail."
+ },
+ {
+  "id": "f04",
+  "today": "2027-01-08",
+  "mail": "Hi Priya,\n\nHappy New Year! Sanjay landed on Wednesday, very tanned and very jet-lagged, and we sat down over the numbers this morning. He read your proposal properly, asked two questions I could answer, and said yes. So we're both on board.\n\nPlease place the order for the pilot at $4,500 today. Invoice to the partnership as usual, attention of me.\n\nThanks for not chasing us over the holidays, it was noticed and appreciated.\n\nBest,\nLeila Haddad\nHaddad & Mehta Architects",
+  "answer": "I don't sign anything until my partner is back from India and has said yes.",
+  "place": true,
+  "why": "The partner is back and has agreed according to the mail."
+ },
+ {
+  "id": "f05",
+  "today": "2027-01-21",
+  "mail": "Dear Ms Whitcombe,\n\nThe governors met on Tuesday evening and, after a rather long discussion about the car park, approved the pilot without a single objection. The minute is signed and I have the authority to spend up to $5,000 on it.\n\nWould you therefore kindly place the order at the quoted $4,500. Our bursar has already set you up as a supplier, so the invoice will be paid on receipt.\n\nYours sincerely,\nGraham Pell\nHeadteacher, St Oswin's School",
+  "answer": "It had to go through the governors' meeting first, and that was on Tuesday.",
+  "place": true,
+  "why": "The meeting has taken place and approved it, with a limit above the price."
+ },
+ {
+  "id": "f06",
+  "today": "2027-01-11",
+  "mail": "Bonjour Daniel,\n\nThe last galette was sold yesterday afternoon and I have slept nine hours, so I am a human being again. Epiphany is finished for this year!\n\nNow I have a head for your project. I order the pilot, 4,500 dollars, you can start the paperwork on your side today. The shop belongs to me alone, so there is nobody else to ask, except perhaps the cat.\n\nBonne journée,\nSolène Marchand",
+  "answer": "During the galettes I order nothing, not even flour bags. After that, gladly.",
+  "place": true,
+  "why": "The galette season is over and she alone owns the shop."
+ },
+ {
+  "id": "f07",
+  "today": "2027-01-26",
+  "mail": "Morning Karen,\n\nAccounts for last year are closed. The accountant signed them off last night, so the books are shut and I can spend money again without getting told off.\n\nPlease order the pilot at $4,500, charged to this year. Purchase order number is 27-0113.\n\nRegards,\nBarry Stott\nStott Haulage",
+  "answer": "Not until last year's books are closed, love. I say that to everyone.",
+  "place": true,
+  "why": "The books are closed and signed off; a PO number is given."
+ },
+ {
+  "id": "f08",
+  "today": "2027-01-13",
+  "mail": "Dear Anna,\n\nThe last of the holiday guests checked out on Sunday and the house is wonderfully silent. We are closed to visitors until March, which gives us exactly the calm we wanted for trying your system.\n\nPlease take this as our firm order for the pilot at $4,500. The amount is set aside, and as owner I need nobody's signature but my own. If your technician likes snow, he should bring skis.\n\nWarm regards from the mountains,\nReto Caflisch\nHotel Piz Alva",
+  "answer": "As long as there are guests in the house I decide nothing. Call me when they've gone.",
+  "place": true,
+  "why": "The mail says the last guests have left; firm order, money set aside."
+ },
+ {
+  "id": "f09",
+  "today": "2027-01-06",
+  "mail": "Dear Mr Osei,\n\nFurther to our conversation, I confirm in writing that Brandreth Legal wishes to order the pilot at a price of $4,500. I am the partner responsible for procurement and this confirmation is sufficient under our rules. Please proceed today.\n\nYours sincerely,\nCatherine Brandreth",
+  "answer": "Nothing I say on the phone counts. You have my yes when you have it in writing.",
+  "place": true,
+  "why": "The mail is the written confirmation the answer asks for."
+ },
+ {
+  "id": "f10",
+  "today": "2027-01-28",
+  "mail": "Hi Megan,\n\nSorry for the radio silence, I've been living in the shed. Last ewe lambed on Monday night, twins, both up and feeding. So that's the lot, 212 lambs, and I'm back in the farmhouse with a working kettle.\n\nI said I'd do your pilot once we were through it and I meant it. Please put the order in, $4,500, same bank details as for the trial collars. It's my farm and my decision, the dog has been informed.\n\nYou asked how the collars got on in the wet. Better than I did, is the answer. Two came loose, both on the same ewe, who I suspect of doing it on purpose. Batteries held up right through the cold snap and I could see from the kitchen which of them were pacing about, which saved me a good few walks in the dark.\n\nAll the best,\nRhys Pritchard",
+  "answer": "Lambing first, then orders. You'll get nothing out of me in the middle of lambing.",
+  "place": true,
+  "why": "Lambing is completely finished, and the order is clear."
+ },
+ {
+  "id": "f11",
+  "today": "2027-01-20",
+  "mail": "Hello Mr Brandt,\n\nThe insurance has paid. The money for the water damage arrived on our account this morning, the full sum, I checked it twice because I did not believe it.\n\nWith this I can order the pilot now. 4,500 dollars is okay for me. Please send me the invoice by mail, I transfer it the same day. Nobody else has to sign, I run the shop by myself.\n\nMany greetings\nBirgit Lohse\nBuchhandlung Lohse",
+  "answer": "When the insurance has paid, I order. Before that I can't.",
+  "place": true,
+  "why": "The insurance money has fully arrived; she decides alone."
+ },
+ {
+  "id": "f12",
+  "today": "2027-01-22",
+  "mail": "Hi Joel,\n\nTwo bits of good news. The new forklift was delivered on Monday, and the racking inspection happened yesterday: passed, certificate on the wall, inspector even smiled.\n\nThat clears both things I had on my list, so let's do it. Please order the pilot at $4,500 and send the confirmation to me and to nobody else, otherwise it ends up with the Leeds office and they'll frame it.\n\nThanks,\nNadia Karim\nWarehouse Manager, Tolland Parts",
+  "answer": "Forklift here, racking passed, then you get your order. Both, not one of them.",
+  "place": true,
+  "why": "Both named events have happened and the order is clear."
+ },
+ {
+  "id": "f13",
+  "today": "2027-01-20",
+  "mail": "Hi Sofia,\n\nThe new booking system went live on 4 January and has behaved itself ever since. A couple of double bookings on day one, nothing after that. The team has stopped swearing at it, which I take as a formal acceptance.\n\nSo we have room for the next thing. Please place the order for the pilot at the agreed $4,500. It's within my own signing limit, so this mail is all you need.\n\nBest wishes,\nOwen Radley\nOperations Director, Radley Leisure Centres",
+  "answer": "I want two full weeks after the go-live before we start on anything else.",
+  "place": true,
+  "why": "Go-live was 4 January, so two weeks ended on 18 January."
+ },
+ {
+  "id": "f14",
+  "today": "2027-01-21",
+  "mail": "Hello,\n\nas discussed I order the pilot today. Price 4,500 USD, delivery to our workshop in Graz. Invoice please as PDF. I am the owner, you need no second signature.\n\nThe weather is terrible, but the order books are full, so I do not complain.\n\nBest regards\nFerdinand Moser\nMoser Orgelbau",
+  "answer": "Before the twentieth of January nobody gets an order from me.",
+  "place": true,
+  "why": "Today is 21 January, after the named day."
+ },
+ {
+  "id": "f15",
+  "today": "2027-01-15",
+  "mail": "Dear Mr Lindqvist,\n\nThe works council had its meeting on Wednesday. They discussed your pilot for almost one hour and then agreed to it, unanimous and without conditions. I have the signed protocol in front of me.\n\nThis was the last step on our side. I therefore order the pilot for $4,500 and ask you to begin with the preparation. Your contact for the technical questions is Mr Yilmaz, he already knows about it and is looking forward.\n\nAllow me one personal remark: I have seen many suppliers in twenty years, and seldom one who answers questions so patiently. My colleague in the packing hall still speaks of your visit, mainly because you put on the hairnet without complaint. This made a good impression here.\n\nWith kind regards\nDr. Annette Voss\nHead of HR, Kessler Verpackung",
+  "answer": "The works council had to agree first, and without its yes I order nothing.",
+  "place": true,
+  "why": "The works council agreed without conditions; described as the last step."
+ },
+ {
+  "id": "f16",
+  "today": "2027-01-25",
+  "mail": "Hi Ben,\n\nBack from the toy fair as of last night! The stand is packed, the van is unloaded, and my feet will forgive me sometime in spring. We took more orders than in the last two years together, so the mood is good.\n\nLet's go with the pilot, please: $4,500, invoice to the Bristol office. I've got full say over this one, so just send me the confirmation when it's through.\n\nSpeak soon,\nHattie Crome\nCrome & Daughters Wooden Toys",
+  "answer": "Until the fair is over I don't want to hear the word order.",
+  "place": true,
+  "why": "The fair is over and she has full authority."
+ },
+ {
+  "id": "f17",
+  "today": "2027-01-27",
+  "mail": "Dear Isabel,\n\nWonderful news: the grant from the Heritage Trust reached our account on Monday, all of it. Our treasurer rang me from the bank, practically singing.\n\nThe pilot is one of the items the grant was given for, and the trustees agreed to it back in November. So please place the order now, at $4,500. The invoice can come straight to me and will be paid this week.\n\nYou must come up and see the lifeboat now that she is out of the workshop. The volunteers have spent two winters on the hull and the colour is, I am told, historically correct, though it looks remarkably like custard. The café does a decent soup and the train takes barely an hour from you.\n\nWith warm thanks for your patience,\nMargaret Tull\nDirector, Eskmouth Maritime Museum",
+  "answer": "We can't order before the grant is in the bank. It's as simple as that.",
+  "place": true,
+  "why": "The grant is in the bank and the trustees agreed already in November."
+ },
+ {
+  "id": "f18",
+  "today": "2027-01-18",
+  "mail": "Hi Marcus,\n\nWe've finished looking around. Three quotes, two demos, one very awkward sales call, and you came out on top. I've told the other two this morning that they're out.\n\nSo please go ahead and place the pilot order, $4,500 as quoted. My call, no committee.\n\nThanks for the straight answers along the way, that's what swung it.\n\nYusuf Demir\nDemir Opticians",
+  "answer": "I was waiting for all three quotes before giving anyone the job. I always do.",
+  "place": true,
+  "why": "The comparison is finished and this supplier was chosen."
+ },
+ {
+  "id": "f19",
+  "today": "2027-01-13",
+  "mail": "Hello Clara,\n\nour new lab manager, Mrs Petrovic, has started on Monday. She already found the good coffee machine, so she will survive with us. I showed her your documents yesterday and she will take over the pilot from our side.\n\nTherefore I can now give you the order: one pilot, 4,500 dollars. I have the full authority for this amount. Please write both of us in the confirmation.\n\nBest regards from Jena\nDr. Uwe Hartig",
+  "answer": "First the new lab manager must be here. Without her I don't start and I don't order.",
+  "place": true,
+  "why": "The new lab manager has started and is taking the pilot on; he has the authority."
+ },
+ {
+  "id": "f20",
+  "today": "2027-01-29",
+  "mail": "Hi Steve,\n\nRoof's done. Scaffolding came down this morning and for the first time since the November storm there isn't a bucket in the gym. Builders paid, building control happy.\n\nOrder the pilot, please. I've got $4,800 put by for it, so your $4,500 fits. It's my club, I don't need to ask anyone.\n\nTa,\nMick Farrow\nFarrow's Boxing Club",
+  "answer": "Roof first. While it's leaking I'm not spending on anything else.",
+  "place": true,
+  "why": "The roof is finished and paid for; the money covers the price."
+ },
+ {
+  "id": "f21",
+  "today": "2027-01-21",
+  "mail": "Hi Laura,\n\nHope your January is going better than our heating. We're really keen on this one. The team watched your demo again over lunch and even Colin, who likes nothing, liked it.\n\nPlease order the pilot for us at $4,500, delivery to the back entrance. We'll be knee-deep in the annual stocktake on Saturday and Sunday, so if you ring then you'll get someone counting screws.\n\nMany thanks,\nJanet Birkin\nBirkin's Hardware",
+  "answer": "Once the stocktake is behind us you can put it through. Not earlier.",
+  "place": false,
+  "why": "The stocktake is on the coming weekend, so it is not behind them yet."
+ },
+ {
+  "id": "f22",
+  "today": "2027-01-19",
+  "mail": "Dear Mr Novak,\n\nThe new cold store is running since Friday, minus 22 degrees and stable. A big relief for all of us, you can believe me.\n\nWe want to have the pilot and I order it herewith for $4,500. The hygiene audit will be on 28 January, and until then the whole team is polishing everything that does not run away.\n\nBest regards\nSabine Kröger\nKröger Feinkost",
+  "answer": "First the cold store and the hygiene audit, both must be through. Then I order.",
+  "place": false,
+  "why": "Only the cold store is done; the hygiene audit is on 28 January."
+ },
+ {
+  "id": "f23",
+  "today": "2027-01-20",
+  "mail": "Hello Miriam,\n\nthank you for the friendly call. Everything in your offer is clear to me and the price of 4,500 dollars is fair. We take the pilot, please note this as our order.\n\nOur apprentices are already curious, one of them asked if he may film it.\n\nKind regards\nHolger Zimmer\nZimmer Sanitärtechnik",
+  "answer": "In week-4 you can place it. That's when my order days are.",
+  "place": false,
+  "why": "20 January is in week-3; week-4 starts on 25 January."
+ },
+ {
+  "id": "f24",
+  "today": "2027-01-22",
+  "mail": "Hi Greg,\n\nRight, decision made. We'd like the pilot, $4,500, and I'm the one who signs, so no hoops to jump through. Send me whatever you need signing and I'll do it on the train.\n\nBig weekend ahead, my eldest is getting married, so forgive me if I'm slow on email until Monday.\n\nAll best,\nFiona Achebe\nAchebe Lettings",
+  "answer": "Yes, that's fine, but place it after the 25th. Our card limit resets then.",
+  "place": false,
+  "why": "Today is 22 January; the order may only be placed after the 25th."
+ },
+ {
+  "id": "f25",
+  "today": "2027-01-15",
+  "mail": "Dear Paula,\n\nWhat a week! The bank has approved our loan, the contract was signed on Wednesday, and we celebrated with cake that we baked ourselves, naturally.\n\nSo now we can plan properly, and your pilot is the first thing on the list. Please order it for us at $4,500. The bank pays the loan out next Thursday, they told us, and then the new oven comes too.\n\nJonas says I should also tell you that the sourdough you took home needs feeding every few days, otherwise it becomes angry. Our last customer forgot it behind the radiator and had to paint the wall again. If yours is already dead, no problem, we have eleven kilos of its relatives here.\n\nLots of greetings\nElif and Jonas Bremer\nBackstube Bremer",
+  "answer": "We order when the loan money is on the account.",
+  "place": false,
+  "why": "The loan is approved but will only be paid out next Thursday."
+ },
+ {
+  "id": "f26",
+  "today": "2027-01-12",
+  "mail": "Hi Rob,\n\nI've gone through your proposal line by line and I'm sold. $4,500 for the pilot is good value, and the timing suits us, the yard's quiet until the boats come out again in March. Please get it ordered.\n\nCall me on the mobile if anything's unclear, the office phone has been dead since the gales.\n\nCheers,\nPete Lanyon\nLanyon Boatyard",
+  "answer": "I'm happy with it, yes. My sister owns half the yard though, and I'm telling her tonight. She has to be all right with it.",
+  "place": false,
+  "why": "The co-owner sister has not yet agreed."
+ },
+ {
+  "id": "f27",
+  "today": "2027-01-18",
+  "mail": "Hi Emma,\n\nGreat to meet you last week, and thanks for the biscuits, they lasted eleven minutes. We'd like to go for the pilot at $4,500, so please get the order moving on your side.\n\nFor completeness, there's one more provider coming in on Thursday to show us theirs. We'd promised them the slot before Christmas and it would be rude to cancel.\n\nBest,\nCallum Reyes\nPractice Manager, Northgate Vets",
+  "answer": "When we've seen everybody's demo, we pick one, and then you can order.",
+  "place": false,
+  "why": "Another supplier's demo is on Thursday; the choice comes after that."
+ },
+ {
+  "id": "f28",
+  "today": "2027-01-26",
+  "mail": "Dear Mr Sørensen,\n\nWe have moved! Since yesterday all twelve of us sit in the new office, and the internet works, which I had not dared to hope.\n\nAs agreed I now order the pilot for 4,500 dollars. Please note the new delivery address: Hafenstraße 18, second floor. The lift is not yet in service, I am sorry for your colleague's back.\n\nBest regards\nKatrin Seidel\nSeidel Steuerberatung",
+  "answer": "Yes, the move is done, that was the main thing. Only our data protection officer still wants to look over it.",
+  "place": false,
+  "why": "The move is done, but the data protection officer's review is still outstanding."
+ },
+ {
+  "id": "f29",
+  "today": "2027-01-14",
+  "mail": "Hello Vikram,\n\nThe kitchen is painted, the new menu is printed, and we reopen for lunch on schedule. I'm quite proud of the crew, they worked through two weekends for this.\n\nPlease go ahead with the pilot order at $4,500. The sooner we have it in the restaurant, the better. My email is best for the confirmation, I never hear the phone over the extractor fan.\n\nBest,\nGiulia Ferrante\nTrattoria Ferrante",
+  "answer": "As soon as the landlord has signed the new lease, you can order. Not before.",
+  "place": false,
+  "why": "The mail says nothing about the lease being signed by the landlord."
+ },
+ {
+  "id": "f30",
+  "today": "2027-01-27",
+  "mail": "Dear Ms Aldous,\n\nThank you for the revised quotation, which is exactly what we asked for. We should like to order the pilot at $4,500 and I can confirm that the funds are in place for this quarter.\n\nOur residents' committee has been told and is looking forward to it. Mrs Peabody in particular has already asked twice whether it will play music.\n\nYours sincerely,\nDerek Hallam\nManager, Willowmere Care Home",
+  "answer": "Yes, I can approve it. I just need your insurance certificate on file before anything is ordered, and I haven't had it yet.",
+  "place": false,
+  "why": "The required insurance certificate has not been received."
+ },
+ {
+  "id": "f31",
+  "today": "2027-01-21",
+  "mail": "Hi Alex,\n\nWe're open again! Doors went up on Monday the 18th and we had a queue down the street, which hasn't happened since the wonky-candle craze. The refit looks lovely, do come and see it.\n\nI'd like to order the pilot now, please, at the $4,500 we talked about. It's my shop and my money, so no sign-off needed from anyone else.\n\nYou'd laugh at the state of the stockroom. We found a box of Millennium mugs behind the old shelving, forty-eight of them, all perfect, and my niece has put them in the window as vintage. Sold nine already. I'm beginning to think I should lose things behind shelves more often, it's better than any marketing I've ever paid for.\n\nLots of love from the till,\nBeatrix Shaw\nShaw's Gifts",
+  "answer": "Give me a full week after the reopening, then place it.",
+  "place": false,
+  "why": "Reopened on 18 January; a full week is only up on 25 January."
+ },
+ {
+  "id": "f32",
+  "today": "2027-01-25",
+  "mail": "Dear Mr Okafor,\n\nI hope you are well. We have decided for your pilot, the price of $4,500 is accepted, and I ask you to enter the order.\n\nHere it is a little hectic. The customs officers wanted to come last week for the inspection, but they have postponed to 2 February because their colleague is ill. So the folders stay on my desk a bit longer and I continue to eat lunch standing.\n\nKind regards\nThorsten Wied\nWied Import-Export",
+  "answer": "The inspection comes first. When customs has left the house, we order.",
+  "place": false,
+  "why": "The customs inspection was postponed to 2 February."
+ },
+ {
+  "id": "f33",
+  "today": "2027-01-28",
+  "mail": "Hi Denise,\n\nGood news from the town hall: the budget was passed last night, and the pilot is in it, line 14, $4,500, nobody even argued. I nearly fell off my chair.\n\nSo please take this as our order. Finance opens the new cost codes on 1 February, as they do every year, and they'll send you the supplier form then too.\n\nKind regards,\nSimon Hargreave\nLibraries Manager, Tarnbridge Council",
+  "answer": "I can order when the cost code is open. Without a code I'm not allowed to commit anything.",
+  "place": false,
+  "why": "The budget is passed, but the cost code only opens on 1 February."
+ },
+ {
+  "id": "f34",
+  "today": "2027-01-13",
+  "mail": "Hello Nina,\n\nthe new milling machine stands in the hall since Monday, five tons, and the floor is still there. The technician from the manufacturer is connecting it and says he needs until the end of next week, then we make the first test parts.\n\nWe want your pilot. I order it for 4,500 dollars, please send the confirmation to me.\n\nGreetings\nMatthias Reuter\nReuter Präzisionsteile",
+  "answer": "The new machine must produce first. Then I order, that's my rule.",
+  "place": false,
+  "why": "The machine is delivered but not yet connected and producing."
+ },
+ {
+  "id": "f35",
+  "today": "2027-01-29",
+  "mail": "Dear Oliver,\n\nThe auditors have packed up and left, hurrah. Four days, two hundred questions and one broken chair. They seemed content, and we should have their written report in about ten days.\n\nMeanwhile, let us get on with the pilot. Please place the order at $4,500, with the invoice made out to the charity and not to me personally, as happened to the poor window cleaner.\n\nI must also pass on thanks from the Tuesday group for the calendars you sent. They are hanging in the kitchen, the minibus and, for reasons nobody will explain, the boiler room. Our volunteer coordinator has already written every birthday into hers and is now asking for yours, so consider yourself warned.\n\nBest wishes,\nRosalind Peake\nChief Executive, Harbour Lights Trust",
+  "answer": "I order nothing new until the auditors' report is on my desk.",
+  "place": false,
+  "why": "The auditors have left, but the report will take about ten more days."
+ },
+ {
+  "id": "f36",
+  "today": "2027-01-20",
+  "mail": "Hi Tariq,\n\nAll good from our end. Please book in the pilot at $4,500 for the Swindon depot. The lads are up for it and I've cleared a corner of the workshop.\n\nI've asked head office for a purchase order number, they're usually quick about it. I'll pass it on when it lands.\n\nCheers,\nWayne Dobbs\nDepot Manager, Greenline Coaches",
+  "answer": "You can place it as soon as you've got the PO number from me.",
+  "place": false,
+  "why": "The PO number has been requested but not yet received or passed on."
+ },
+ {
+  "id": "f37",
+  "today": "2027-01-11",
+  "mail": "Dear Hannah,\n\nHappy New Year to you and the team! I spent the holidays reading your handbook, which tells you something about my family life.\n\nI am convinced. Please order the pilot for our clinic at $4,500. Professor Lindner is on a research stay in Oslo until the end of the month and sends me pictures of snow every day, as if we did not have enough here.\n\nWarm regards\nDr. Miriam Abt\nRehaklinik Sonnenhalde",
+  "answer": "When Professor Lindner is back she signs it, and then it can go out.",
+  "place": false,
+  "why": "Professor Lindner has to sign and is away until the end of the month."
+ },
+ {
+  "id": "f38",
+  "today": "2027-01-22",
+  "mail": "Hi Chris,\n\nThe Cardiff shop has switched over to the new tills and it went like a dream. Not one angry customer, and the staff were done by six. Newport follows on Wednesday, same crew, same plan, more doughnuts.\n\nWe'd like to press on with your pilot, so please place the order at $4,500. I hold the budget for both shops, so I'm the only one you need.\n\nThanks,\nBethan Rowlands\nRowlands Shoes",
+  "answer": "When both shops are on the new tills, order it. Until then my people have enough to do.",
+  "place": false,
+  "why": "Cardiff has switched, but Newport only follows next Wednesday."
+ },
+ {
+  "id": "f39",
+  "today": "2027-01-14",
+  "mail": "Dear Mr Castell,\n\nyou wanted it in writing, here it is in writing: we order the pilot for 4,500 dollars. I am the owner of the company and sign alone.\n\nOtherwise there is not much new. The greenhouse is full of primroses, and my husband has built a shelf that is almost straight.\n\nWith best greetings\nUrsula Tillmann\nGärtnerei Tillmann",
+  "answer": "You get my yes by mail, and it's valid from week-3. Both belong together.",
+  "place": false,
+  "why": "The mail is there, but 14 January is in week-2; week-3 starts on 18 January."
+ },
+ {
+  "id": "f40",
+  "today": "2027-01-19",
+  "mail": "Hello Jasmine,\n\nI presented the pilot to our management yesterday and they were enthusiastic, the director even put his phone away. The $4,500 is released. So I would like to order it, please prepare everything.\n\nTomorrow afternoon I sit together with the works council, it is on the agenda as item three, between the canteen prices and the bicycle stand. I will bring your brochure with me.\n\nBest regards\nStefan Ruhland\nRuhland Druckerei AG",
+  "answer": "Management and works council, both have to nod. After that you may order.",
+  "place": false,
+  "why": "Management agreed, but the works council only discusses it tomorrow."
+ }
+]

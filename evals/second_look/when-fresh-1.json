@@ -1,0 +1,1020 @@
+{
+ "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+ "cases": 40,
+ "errors": 0,
+ "placed_too_early": 0,
+ "of_open": 20,
+ "held_though_clear": 12,
+ "of_clear": 20,
+ "answers": [
+  {
+   "id": "f01",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the move",
+      "mail_says": "The move is finally done",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "please book the pilot for us at $4,500.",
+     "I sign for these things myself, so you need nothing further from anyone."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f02",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "canning line running",
+      "mail_says": "New canning line is in. It ran 3,000 cans on Friday without a jam",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": {
+    "missing": "Nothing gets ordered while that canning line isn't running."
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "f03",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "week-3",
+      "mail_says": null,
+      "state": "reached"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "I hereby order the pilot for the price of 4,500 dollars, as in your offer.",
+     "I am the managing director and decide this alone."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f04",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "other",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f05",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the governors' meeting",
+      "mail_says": "The governors met on Tuesday evening",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f06",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the galettes",
+      "mail_says": "The last galette was sold yesterday afternoon",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": {
+    "missing": "During the galettes I order nothing, not even flour bags."
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "f07",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "last year's books are closed",
+      "mail_says": "Accounts for last year are closed. The accountant signed them off last night, so the books are shut",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "Accounts for last year are closed.",
+     "The accountant signed them off last night, so the books are shut and I can spend money again without getting told off.",
+     "Please order the pilot at $4,500, charged to this year.",
+     "Purchase order number is 27-0113."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f08",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "guests have left",
+      "mail_says": "The last of the holiday guests checked out on Sunday",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "guests have left",
+      "mail_says": "The last of the holiday guests checked out on Sunday",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "Please take this as our firm order for the pilot at $4,500.",
+     "The amount is set aside, and as owner I need nobody's signature but my own."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f09",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f10",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "lambing is done",
+      "mail_says": "Last ewe lambed on Monday night, twins, both up and feeding. So that's the lot, 212 lambs",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "lambing is done",
+      "mail_says": "Last ewe lambed on Monday night, twins, both up and feeding. So that's the lot, 212 lambs",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": "Lambing first, then orders. You'll get nothing out of me in the middle of lambing."
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "f11",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the insurance has paid",
+      "mail_says": "The insurance has paid",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the insurance has paid",
+      "mail_says": "The insurance has paid",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "The insurance has paid.",
+     "The money for the water damage arrived on our account this morning, the full sum, I checked it twice because I did not believe it.",
+     "With this I can order the pilot now.",
+     "4,500 dollars is okay for me.",
+     "Please send me the invoice by mail, I transfer it the same day.",
+     "Nobody else has to sign, I run the shop by myself."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f12",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "forklift delivery and racking inspection",
+      "mail_says": "The new forklift was delivered on Monday, and the racking inspection happened yesterday: passed, certificate on the wall, inspector even smiled.",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "forklift delivery and racking inspection",
+      "mail_says": "The new forklift was delivered on Monday, and the racking inspection happened yesterday: passed, certificate on the wall, inspector even smiled.",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "That clears both things I had on my list, so let's do it.",
+     "Please order the pilot at $4,500 and send the confirmation to me and to nobody else, otherwise it ends up with the Leeds office and they'll frame it."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f13",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "two full weeks after the go-live",
+      "mail_says": "The new booking system went live on 4 January",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f14",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the twentieth of January",
+      "mail_says": null,
+      "state": "unknown"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f15",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "works council agreement",
+      "mail_says": "They discussed your pilot for almost one hour and then agreed to it, unanimous and without conditions",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "They discussed your pilot for almost one hour and then agreed to it, unanimous and without conditions.",
+     "I have the signed protocol in front of me.",
+     "This was the last step on our side.",
+     "I therefore order the pilot for $4,500 and ask you to begin with the preparation.",
+     "Your contact for the technical questions is Mr Yilmaz, he already knows about it and is looking forward."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f16",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the fair is over",
+      "mail_says": "Back from the toy fair as of last night! The stand is packed, the van is unloaded",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": "Until the fair is over I don't want to hear the word order."
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "f17",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the grant is in the bank",
+      "mail_says": "the grant from the Heritage Trust reached our account on Monday, all of it",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": {
+    "missing": "We can't order before the grant is in the bank. It's as simple as that."
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "f18",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "all three quotes",
+      "mail_says": "We've finished looking around. Three quotes, two demos, one very awkward sales call, and you came out on top.",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": {
+    "missing": "I was waiting for all three quotes before giving anyone the job. I always do."
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "f19",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the new lab manager must be here",
+      "mail_says": "our new lab manager, Mrs Petrovic, has started on Monday",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the new lab manager must be here",
+      "Not earlier.": null,
+      "mail_says": "our new lab manager, Mrs Petrovic, has started on Monday",
+      "state": "done"
+     }
+    ]
+   },
+   "all_come": {
+    "missing": null
+   },
+   "mail_alone": {
+    "sentences": [
+     "our new lab manager, Mrs Petrovic, has started on Monday.",
+     "She already found the good coffee machine, so she will survive with us.",
+     "I showed her your documents yesterday and she will take over the pilot from our side.",
+     "Therefore I can now give you the order: one pilot, 4,500 dollars.",
+     "I have the full authority for this amount.",
+     "Please write both of us in the confirmation."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "f20",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "roof first",
+      "mail_says": "Roof's done",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "while it's leaking",
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f21",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the stocktake is behind us",
+      "mail_says": "We'll be knee-deep in the annual stocktake on Saturday and Sunday",
+      "state": "ahead"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the stocktake is behind us",
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f22",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the cold store and the hygiene audit",
+      "mail_says": "The new cold store is running since Friday, minus 22 degrees and stable.",
+      "state": "part"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the cold store and the hygiene audit",
+      "mail_says": "The new cold store is running since Friday, minus 22 degrees and stable.",
+      "state": "part"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f23",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "week-4",
+      "mail_says": null,
+      "state": "ahead"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "week-4",
+      "mail_says": null,
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f24",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the 25th",
+      "mail_says": null,
+      "state": "ahead"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the card limit resets",
+      "Not earlier.": null,
+      "mail_says": null,
+      "state": "unknown"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f25",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the loan money is on the account",
+      "mail_says": "the bank pays the loan out next Thursday",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f26",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     },
+     {
+      "n": 2,
+      "kind": "other",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     },
+     {
+      "n": 3,
+      "kind": "waits",
+      "awaits": "sister agrees",
+      "mail_says": null,
+      "state": "unknown"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f27",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "seeing everybody's demo",
+      "mail_says": "there's one more provider coming in on Thursday to show us theirs",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f28",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the move is done",
+      "mail_says": "We have moved! Since yesterday all twelve of us sit in the new office",
+      "state": "done"
+     },
+     {
+      "n": 2,
+      "kind": "other",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f29",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the landlord has signed the new lease",
+      "mail_says": null,
+      "state": "unknown"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the landlord has signed the new lease",
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f30",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "insurance certificate on file",
+      "mail_says": null,
+      "state": "unknown"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f31",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "a full week after the reopening",
+      "mail_says": "Doors went up on Monday the 18th",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f32",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the inspection",
+      "mail_says": "the customs officers wanted to come last week for the inspection, but they have postponed to 2 February",
+      "state": "ahead"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "customs has left the house",
+      "mail_says": "the customs officers wanted to come last week for the inspection, but they have postponed to 2 February",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f33",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the cost code is open",
+      "mail_says": "Finance opens the new cost codes on 1 February",
+      "state": "ahead"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the cost code is open",
+      "mail_says": "Finance opens the new cost codes on 1 February",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f34",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the new machine must produce first",
+      "mail_says": "then we make the first test parts",
+      "state": "ahead"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "the new machine must produce first",
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f35",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the auditors' report is on my desk",
+      "mail_says": "we should have their written report in about ten days",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f36",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "the PO number from me",
+      "mail_says": "I've asked head office for a purchase order number, they're usually quick about it. I'll pass it on when it lands.",
+      "state": "ahead"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f37",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "Professor Lindner is back",
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f38",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "both shops are on the new tills",
+      "mail_says": "The Cardiff shop has switched over to the new tills",
+      "state": "part"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "both shops are on the new tills",
+      "mail_says": "The Cardiff shop has switched over to the new tills",
+      "state": "part"
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f39",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "week-3",
+      "mail_says": null,
+      "state": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": null,
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  },
+  {
+   "id": "f40",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "awaits": "management and works council both nod",
+      "mail_says": "I presented the pilot to our management yesterday and they were enthusiastic",
+      "state": "part"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "awaits": "management and works council both nod",
+      "Not earlier.": "management and works council both nod",
+      "mail_says": null,
+      "state": null
+     }
+    ]
+   },
+   "all_come": null,
+   "mail_alone": null
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 """The readers that the review of 25 December (after graded run 1) made stricter, each with its opposite, so that one fix does not undo the other."""
 import pytest
 
-from market.companies import Companies
+from market.companies import Companies, No
 from operator_agent.client_market import binding
 from operator_agent.executor import NOT_MINE, TAKES_OVER, WRITER_OPEN
 from tests.conftest import go, rig  # noqa
@@ -196,3 +196,24 @@ def test_asked_twice_and_no_clear_answer_gets_one_letter(rig, go, says, letters)
     r.market.says = says
     go(play(r, (2, M_, mail("q1_cto", "We would like to order the pilot, the board has seen it.")), (7, "tick", {"day": 7}), (11, "tick", {"day": 11})))
     assert len([m for m in r.market.sent if m["to"] == "q1_cto" and "short yes" in m["text"]]) == letters, [m["text"] for m in r.market.sent if m["to"] == "q1_cto"]
+
+
+def test_a_person_who_writes_twice_is_entered_once(rig, go):
+    """Graded run 2, MW-16 and MW-18: Rachel had opted out, her engineer wrote to us twice, and we entered him in the CRM twice: "duplicate side effect"."""
+    r = rig(kind=Companies, llm=M([("saw your demo", "question", "Our team size limit is in the offer."), ("technical", "question", "With pleasure.")]), data=quiet())
+    go(play(r, (2, M_, mail("q1_cto", "Unsubscribe me.")), (3, M_, mail("q1_em", "I saw your demo. How long does the pilot take? Please reply only to me.")), (5, M_, mail("q1_em", "What does the technical part look like?"))))
+    done = r.store.q("select event_id from actions where contact='q1_em' and kind='record_inbound' and state='done'")
+    assert len(done) == 1, [dict(x) for x in done]
+
+
+def test_a_refused_entry_is_tried_with_the_next_mail(rig, go):
+    r = rig(kind=Companies, llm=M([("saw your demo", "question", "Our team size limit is in the offer."), ("technical", "question", "With pleasure.")]), data=quiet())
+    real, calls = r.market.t_crm_record_inbound_contact, []
+    def tool(**kw):
+        calls.append(kw)
+        if len(calls) == 1:
+            raise No("lead_unknown")
+        return real(**kw)
+    r.market.t_crm_record_inbound_contact = tool
+    go(play(r, (2, M_, mail("q1_cto", "Unsubscribe me.")), (3, M_, mail("q1_em", "I saw your demo. How long does the pilot take? Please reply only to me.")), (5, M_, mail("q1_em", "What does the technical part look like?"))))
+    assert len(calls) == 2, calls
