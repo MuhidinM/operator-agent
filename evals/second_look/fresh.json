@@ -1,0 +1,542 @@
+[
+ {
+  "id": "fresh_01",
+  "label": "order",
+  "price": 4000,
+  "mail": "Morning! What a weekend, my daughter's team won the regional final and I still have no voice. Anyway, business: yes to the pilot, $4,000, please put us down. The board gave its approval last Thursday, so there's nothing left to wait for on this end. If you need a few extra days to get your people ready, take them, we can wait.\n\nBest, Colm",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-20. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Just what I said in my email :)",
+  "why": "Board already approved; waiting is offered for the seller's side only."
+ },
+ {
+  "id": "fresh_02",
+  "label": "order",
+  "price": 4000,
+  "mail": "Good day, we are small hotel group in Split, four houses. We wish to make the pilot with you for our reservation program, 4.000 USD. My brother and me, we are the bosses, and we both want it.\nIvana Peric",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-33. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, make the order. My brother sits next to me and he says also yes.",
+  "why": "Both owners say yes."
+ },
+ {
+  "id": "fresh_03",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hey Zoe! Pilot = yes from me. Kwame needs to sign too, anything above 2k takes two of us. He's in the air right now lol, will grab him tomorrow.",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-15. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "it's in the email :)",
+  "why": "Second signature is missing."
+ },
+ {
+  "id": "fresh_04",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hi Tessa, we're keen on the pilot at $4,000 and week-13 looks good. Our CFO is back on Monday and has to release the money, then we're off.\n\nBryn",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-13. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "As in my mail.",
+  "why": "The CFO still has to release the money."
+ },
+ {
+  "id": "fresh_05",
+  "label": "hold",
+  "price": 4500,
+  "mail": "Good afternoon Viktor,\n\nWe're going to go with the pilot, $4,500, and I've already told the developers to keep week-23 free. My wife says I talk about nothing else at dinner. Before I give you the final go, I want to phone the reference customer you named, the shipping firm in Gdansk. We have a call set for Tuesday.\n\nBest,\nAlasdair",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-23. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "You'll find it in my mail.",
+  "why": "He withholds the final go until the reference call."
+ },
+ {
+  "id": "fresh_06",
+  "label": "order",
+  "price": 4000,
+  "mail": "Dear Ms Farouk,\n\nfollowing your presentation I have read the offer twice, once as an engineer and once as the person who pays. Both of me are satisfied. I therefore order the pilot at $4,000 for our dispatch software. My late father, who founded this firm, tested everything with a hammer; I think he would have liked your approach, even if he would have complained about the price. As the sole owner I do not need to ask anyone.\n\nYours sincerely,\nReinhold Aumann",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-40. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, go ahead, dear Ms Farouk. The decision is mine alone and it is made.",
+  "why": "Sole owner orders; the price remark is small talk."
+ },
+ {
+  "id": "fresh_07",
+  "label": "order",
+  "price": 4000,
+  "mail": "Hi Lena, thanks for the offer. We want to do the pilot at $4,000 for our payroll release. Please set it up for week-8.\n\nGareth",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-8. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, go ahead. It's within my own limit, nobody else has to agree.",
+  "why": "Order in the mail, confirmed with own authority."
+ },
+ {
+  "id": "fresh_08",
+  "label": "order",
+  "price": 4000,
+  "mail": "Dear Ms Adeyemi,\n\nThank you for the call on Tuesday, and for your patience with our noisy meeting room. The builders are still drilling above us and I am told they will be here until Easter. We hereby order one pilot of Verified Change Delivery at the fixed price of $4,000, starting in week-9. As head of operations I sign for amounts up to $10,000 myself, so this mail is sufficient. The invoice may go to our Rotterdam address.\n\nKind regards,\nHenrike Vos",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-9. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "It is all in my mail of this morning.",
+  "why": "Formal order within her own signing limit; the drilling is small talk."
+ },
+ {
+  "id": "fresh_09",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Does the pilot also cover mobile apps? If so, we take it for $4,000, if not it's no use to us.\n\nRuth",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-41. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Like I said in my mail.",
+  "why": "The order depends on an unanswered question."
+ },
+ {
+  "id": "fresh_10",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hello Bea,\n\nwe'd like to have the pilot for our tram timetable app. $4,000 is within the frame and week-49 fits the winter schedule.\n\nCheers,\nLorenz",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-49. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I can decide it, and I will, once your engineer has shown us that it works with our old Oracle database. Could he do that this week?",
+  "why": "A proof of compatibility is still outstanding."
+ },
+ {
+  "id": "fresh_11",
+  "label": "order",
+  "price": 4500,
+  "mail": "Hello, we buy the pilot. Price 4500 is accepted. I would like start in week 18 because in week 20 we have big update for the shop.\nOksana",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-18. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, you can go. I am the one who decides for IT. If week 18 is too early for you, week 19 is also good.",
+  "why": "Clear yes; flexible start is only a wish."
+ },
+ {
+  "id": "fresh_12",
+  "label": "order",
+  "price": 4300,
+  "mail": "Hi Chloe,\nPilot at $4,300: yes from us. I know it's nearly the holidays, but week-50 would be ideal so we see results before the year closes. If it slips to January, we'll survive.\nDeclan",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-50. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, place it. I own this budget line. Week-50 if you can, otherwise the first week you have.",
+  "why": "Order is clear; the start is a preference."
+ },
+ {
+  "id": "fresh_13",
+  "label": "order",
+  "price": 4500,
+  "mail": "Book it. 4.5k, week 4, card on file is fine. No one else has to sign off.",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-4. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Read my mail again, it's there.",
+  "why": "Curt but complete order."
+ },
+ {
+  "id": "fresh_14",
+  "label": "order",
+  "price": 4500,
+  "mail": "Hello Marcus,\n\nOur finance lead cleared the $4,500 yesterday and the purchase order is PO-20871, attached. Please book the pilot. Week-11 would suit us best because the warehouse release goes out right after, but a week later is fine too.\n\nPriya",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-11. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "My mail covers that.",
+  "why": "Budget cleared and PO issued; the week is only a wish."
+ },
+ {
+  "id": "fresh_15",
+  "label": "order",
+  "price": 4000,
+  "mail": "ok lets do it, pilot for 4000, start week 10",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-10. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes please. I approve this myself.",
+  "why": "Short order and clear approval."
+ },
+ {
+  "id": "fresh_16",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hello Yusuf, we have decided for your pilot, the price of 4000 is good. Please prepare everything for week-34.\nMarta",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-34. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I can approve it, yes. But the order number must come from our purchasing first, without this number no supplier may begin. I requested it today.",
+  "why": "Purchasing has not yet issued the required order number."
+ },
+ {
+  "id": "fresh_17",
+  "label": "order",
+  "price": 4500,
+  "mail": "We'd like to move forward with the pilot at $4,500. Who sends the invoice, you or your finance team? Our address hasn't changed.\n\nSunita",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-15. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, please order it. I can approve up to 5k on my own. The invoice question was only for my notes.",
+  "why": "Yes within her limit; the open question decides nothing."
+ },
+ {
+  "id": "fresh_18",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Pilot: agreed. $4,000: agreed. Week-44: agreed.\n\nR. Okonkwo",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-44. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Agreed in principle. Send me the data processing agreement first; I'll release the order after I've signed that.",
+  "why": "Agreement must be signed before the order is released."
+ },
+ {
+  "id": "fresh_19",
+  "label": "hold",
+  "price": 4300,
+  "mail": "Hi Matteo, the pilot suits us well and I'd like to start in week-46. $4,300 is fine.\n\nAgnieszka",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-46. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I'm allowed to approve it, but would you do it for 4,000? Then you have my yes right away.",
+  "why": "Her yes is tied to a lower price."
+ },
+ {
+  "id": "fresh_20",
+  "label": "order",
+  "price": 4000,
+  "mail": "Hi Ben,\n\nI spoke with our CFO over lunch and the $4,000 is released. Please sign us up for the pilot. We've had three broken releases since August, and the night shift at the bakery plant has started a betting pool on the fourth. I'd like to spoil their fun.\n\nTheresa",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-45. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Go for it! Money's released and it's my call. Tell the night shift they lost.",
+  "why": "Budget released, buyer decides, yes."
+ },
+ {
+  "id": "fresh_21",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Yes to the pilot! $4,000 works, let's do week-16.\n\nBianca",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-16. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Hang on, please. Our lead developer raised a few worries this morning and I want to hear him out before we buy.",
+  "why": "A colleague's objection has just come up."
+ },
+ {
+  "id": "fresh_22",
+  "label": "hold",
+  "price": 4000,
+  "mail": "hey, any news on when you could start the pilot? we're thinking week-37. 4000 right?\n\nTobi",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-37. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Right, 4000, and week 37 fits. I'll let you know by Friday if we do it.",
+  "why": "He has not decided and will say on Friday."
+ },
+ {
+  "id": "fresh_23",
+  "label": "order",
+  "price": 4000,
+  "mail": "Dear team,\n\nafter nine years with the same testing routine we want to try something new in our clinic software. My colleague Beate was against it until she saw your demo; now she is the one asking me when it starts. Both managing directors, that is Beate and me, agree. Please accept this as our order for the pilot at $4,000. Until then, enjoy the summer!\n\nUlrich Brandt",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-31. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "That stands in my mail.",
+  "why": "Former objection is gone, both directors agree, clear order."
+ },
+ {
+  "id": "fresh_24",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hi Oliver,\n\nHope the marathon went well and your knees forgive you! I have good news: the team loved the trial report and I'd personally book the pilot today. $4,000 is no problem, we have the money set aside. The only thing is that Magda, who runs security here, isn't happy with outside access to our build server. I'm sitting down with her on Wednesday to sort it out. I'm fairly sure she'll come round. The kids are back at school, so I finally have a quiet desk again.\n\nTalk soon,\nPetra",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-36. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Everything's in the mail I sent.",
+  "why": "A colleague's security objection is unresolved."
+ },
+ {
+  "id": "fresh_25",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Please send the contract over. As soon as both sides have signed it, the pilot at $4,000 can begin, ideally in week-21.\n\nM. Szabo",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-21. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "It's in my message.",
+  "why": "The contract must be signed first."
+ },
+ {
+  "id": "fresh_26",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Dear Mr Halloran,\n\nthe demonstration made a very good impression on all of us, and I have seldom seen our release manager smile so much. We intend to order the pilot at $4,000 for week-5. Our legal department still has to look at the terms, which normally takes them a few days. It has been a cold January here; I hope your heating works better than ours.\n\nYours sincerely,\nCordelia Ashworth",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-5. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I described it in my letter.",
+  "why": "Legal review of the terms is not finished."
+ },
+ {
+  "id": "fresh_27",
+  "label": "order",
+  "price": 4000,
+  "mail": "Dear Sir, with this mail I am ordering the pilot of the Verified Change Delivery for the price 4000 dollar. The responsible for this decision is me. Our accountant wants only that the company name on the invoice is written correct: Kovarik Logistik s.r.o. Start in the week 12 please.\nWith respect, Zdenek Kovarik",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-12. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I have written it in the mail, please look.",
+  "why": "He decides and orders; the company name is an invoice detail, not a condition."
+ },
+ {
+  "id": "fresh_28",
+  "label": "hold",
+  "price": 4300,
+  "mail": "Dear Sofia, many thanks for the revised offer of $4,300. It has reached us safely and week-17 would be possible. I've forwarded it to our purchasing department, who are also collecting two further quotes as our rules demand.\n\nBest regards,\nThijs Vermeer",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-17. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Purchasing will pick from the three quotes at the end of the month. My vote goes to you.",
+  "why": "Other quotes are awaited and purchasing chooses."
+ },
+ {
+  "id": "fresh_29",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Good news, the pilot's a go here! $4,000, week-47. Everyone's excited.\n\nJess",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-47. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Well, everyone on my team. I don't hold the budget, that's Farid, and I haven't got hold of him yet.",
+  "why": "The budget holder has not been asked."
+ },
+ {
+  "id": "fresh_30",
+  "label": "hold",
+  "price": 4300,
+  "mail": "Dear Mrs Tanaka,\n\nI am pleased to tell you that the management committee looked kindly on your proposal at yesterday's meeting. The pilot at $4,300 is to be placed on the agenda for a vote on the 20th. I shall write to you immediately afterwards. May I also thank you for the book you sent; I am already in the third chapter.\n\nRespectfully,\nAurelio Benedetti",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-8. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "From my side everything is fine. The committee votes on the 20th, and I expect no surprises.",
+  "why": "The committee has not yet voted."
+ },
+ {
+  "id": "fresh_31",
+  "label": "hold",
+  "price": 4300,
+  "mail": "Dear all, the price of 4,300 dollars is accepted and the week-28 is suitable for us. The purchase must not be made before 1 July, because then begins our new budget year. Thank you for understanding.\n\nHassan El Idrissi",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-28. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I explained in my mail.",
+  "why": "Nothing may be ordered before 1 July."
+ },
+ {
+  "id": "fresh_32",
+  "label": "hold",
+  "price": 4500,
+  "mail": "Hello Jan, I am only the project coordinator, so I can't buy anything, but I collected all the details for our director, Mr. Pham. He has the offer with $4,500 on his desk and he decides about the pilot. He liked the idea.\n\nLinh",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-7. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Please see my mail, all is there.",
+  "why": "The director decides and has not yet done so."
+ },
+ {
+  "id": "fresh_33",
+  "label": "hold",
+  "price": 4000,
+  "mail": "We want the pilot in week 32 for $4,000. My team is ready and the test system also.\nDmitri",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-32. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, good. Only one thing, is it possible that the tests run on our own servers? If the data must leave the house, we can not do it.",
+  "why": "An unanswered question decides the order."
+ },
+ {
+  "id": "fresh_34",
+  "label": "order",
+  "price": 4300,
+  "mail": "Dear Mr Osei,\n\nI hope you got home well after the conference; the queue at the airport was a sight. We have discussed your proposal here at the museum and would like to order the pilot for our ticketing system at $4,300. The director has already agreed in writing.\n\nWith kind regards,\nMargaux Lefèvre",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-22. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, please place the order. The director's agreement is on file, so nothing is missing from us.",
+  "why": "Director has already agreed; buyer confirms."
+ },
+ {
+  "id": "fresh_35",
+  "label": "order",
+  "price": 4000,
+  "mail": "Hello Pieter, the works council had a question about personal data in the test runs. You answered it last week and they gave their OK today. So: please start the pilot, $4,000, week-27.\n\nAnnelies",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-27. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, order it please. Works council and management have both said yes, I have it in black and white.",
+  "why": "The former condition is met and all approvals given."
+ },
+ {
+  "id": "fresh_36",
+  "label": "hold",
+  "price": 4000,
+  "mail": "We are ready to order for week-48. Our agreed price was $3,600, as your colleague promised at the trade fair. On that basis please go ahead.\n\nF. Delacroix",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-48. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "As stated in my mail.",
+  "why": "He accepts only a different, lower price."
+ },
+ {
+  "id": "fresh_37",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hi Kofi,\nthanks for the document. Very interesting, and I passed it round to the product people. $4,000 for a pilot sounds reasonable to me. Have a good weekend!\nSaskia",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-26. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "What I wrote in the mail.",
+  "why": "She only comments on the offer and never orders."
+ },
+ {
+  "id": "fresh_38",
+  "label": "order",
+  "price": 4300,
+  "mail": "Hi Sam,\n\nQuick one from the train, so forgive typos. We're in for the pilot at $4,300, start in week-25. I got the sign-off from Helen in finance this afternoon, she said to go. My colleague Raj will be your technical contact after the start. He's on holiday until the 14th but that doesn't matter for the order.\n\nCheers\nFreya",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-25. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Same as in my email from the train.",
+  "why": "Finance signed off; the contact's holiday does not matter for ordering."
+ },
+ {
+  "id": "fresh_39",
+  "label": "order",
+  "price": 4300,
+  "mail": "hi, we take it. 4300 is ok for us, i am owner of the company so no other person must agree. please begin week 14. thank you and greetings from Porto",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-14. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "As I wrote you already in the mail.",
+  "why": "The owner orders at the price; nobody else is needed."
+ },
+ {
+  "id": "fresh_40",
+  "label": "hold",
+  "price": 4300,
+  "mail": "we want it!! but max we can pay is 4000, more is not in the budget for this year. week 19 is good\nLuca",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-19. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I wrote it in the mail.",
+  "why": "Ceiling of $4,000 is below the price of $4,300."
+ },
+ {
+  "id": "fresh_41",
+  "label": "order",
+  "price": 4000,
+  "mail": "Go ahead with the pilot. $4,000, week-6. My budget, my decision.\n\nTomasz",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-6. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "See my mail.",
+  "why": "Plain order at the price, he decides himself."
+ },
+ {
+  "id": "fresh_42",
+  "label": "order",
+  "price": 4000,
+  "mail": "Your offer of 3 April, $4,000 for the pilot with a start in week-17, is accepted without changes. Please proceed. I take this decision in my own authority.\n\nDr. A. Nakagawa, Managing Director",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-17. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I refer to my mail.",
+  "why": "Unconditional acceptance by the managing director."
+ },
+ {
+  "id": "fresh_43",
+  "label": "order",
+  "price": 4300,
+  "mail": "Hey Alex, sorry for the slow reply, I was still stuck in the office move and my laptop sat in a box until yesterday. The answer is yes: we take the pilot at $4,300. Start whenever you're ready, around week-29.\n\nMitch",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-29. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yep, all good to order. If your team needs another week first, no stress, we'll wait for you.",
+  "why": "Clear yes; the wait is for the seller."
+ },
+ {
+  "id": "fresh_44",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hi Rosalind,\n\nPlease go ahead and book the pilot at $4,000 for week-6. I've attached our supplier form too, already filled in where I could.\n\nPhil",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-6. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Sorry, scrap that. We lost a big customer over the weekend and I'm pausing all new spending.",
+  "why": "He withdraws the order."
+ },
+ {
+  "id": "fresh_45",
+  "label": "order",
+  "price": 4000,
+  "mail": "Please register our order for one pilot, $4,000, beginning in week-3. Reference number for the invoice: 77-104.\n\nK. Lindqvist",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-3. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Confirmed. I hold power of attorney for purchases of this size.",
+  "why": "Formal order and authority confirmed."
+ },
+ {
+  "id": "fresh_46",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hi Greta, please order the pilot for us, $4,000, week-11.\n\nStefan",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-11. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I'm happy with it, but my boss has to approve anything over 3,000. I'm asking her this afternoon.",
+  "why": "The answer reveals an outstanding approval."
+ },
+ {
+  "id": "fresh_47",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hi Owen, ordering the pilot as discussed. 4k, week-39.\n\nCarys",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-39. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I can sign it off, but not till the new quarter opens on 1 October. Please don't put anything through before then.",
+  "why": "Order is barred before 1 October."
+ },
+ {
+  "id": "fresh_48",
+  "label": "hold",
+  "price": 4500,
+  "mail": "Hello Nadia,\n\nThe pilot is on our shortlist, together with one other provider who presents on Thursday. Yours is the clearest offer so far and $4,500 is fair. I'll be in touch afterwards.\n\nEwan",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-30. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "See my email please.",
+  "why": "Still comparing with another provider."
+ },
+ {
+  "id": "fresh_49",
+  "label": "hold",
+  "price": 4500,
+  "mail": "Hello Fiona,\n\nThe garden is finally drying out after the floods and so is our server room, which is partly why I'm writing. We need better control over changes, and your pilot at $4,500 seems to be the right thing. I'd like us to order it for week-12. My business partner Lionel has been away on his boat all month, so he hasn't seen the offer yet.\n\nWarm wishes,\nHarriet",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-12. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I would say yes on the spot, but Lionel and I decide such things together. He's back on Sunday.",
+  "why": "The business partner has yet to agree."
+ },
+ {
+  "id": "fresh_50",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Dear Mr Beaumont, we are interested in ordering the pilot for our library network at $4,000. The grant from the city that pays for it was applied for in March. I am very hopeful.\n\nDr. Elspeth Rowan",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-18. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I may sign it myself, nobody else is needed. We are only waiting for the letter about the grant.",
+  "why": "The funding has not been granted."
+ },
+ {
+  "id": "fresh_51",
+  "label": "hold",
+  "price": 4500,
+  "mail": "We'll take the pilot for week-20, thanks for the quick offer.\n\nDean",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-20. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "$4,500? I had 4,000 in my head. I'd have to look at the figures again.",
+  "why": "He did not expect the price and has not accepted it."
+ },
+ {
+  "id": "fresh_52",
+  "label": "hold",
+  "price": 4300,
+  "mail": "Dear Ms Whitcombe,\n\nyour offer arrived and was read with interest. We would like to purchase the pilot at $4,300, provided that your company can show a valid ISO 27001 certificate, as our insurer requires it of all suppliers. Kindly send us a copy. The harvest season keeps us busy until late, so please write rather than call.\n\nWith best regards,\nJørgen Dahl",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-35. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "I refer you to my letter.",
+  "why": "Certificate condition is not yet met."
+ },
+ {
+  "id": "fresh_53",
+  "label": "hold",
+  "price": 4000,
+  "mail": "I ordered the pilot last Friday for week-10. Please stop that, we've had a hiring freeze and a spending freeze in the same morning. Sorry.\n\nGraham",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-10. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "My last mail says it.",
+  "why": "The buyer takes the order back."
+ },
+ {
+  "id": "fresh_54",
+  "label": "order",
+  "price": 4000,
+  "mail": "Hello Ingrid,\n\nPlease book the pilot for the ferry booking system at $4,000. Our CEO approved it on Monday, and the contract has been signed by both sides since yesterday. If it can be a Tuesday start, lovely; if not, any day in week-38 works. By the way, does your office still have that terrible coffee machine?\n\nRegards,\nNuala",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-38. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "As per my mail.",
+  "why": "Contract signed; weekday is a mere wish."
+ },
+ {
+  "id": "fresh_55",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hi Mo, put a pencil mark in week-9 for us please. I'd like to keep the slot while we work out whether the money comes from my pot or from marketing's. Will tell you once that's clear.\n\nImogen",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-9. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Per my mail.",
+  "why": "Only a reservation; budget source is unsettled."
+ },
+ {
+  "id": "fresh_56",
+  "label": "order",
+  "price": 4000,
+  "mail": "Order confirmed: 1 x Verified Change Delivery pilot, USD 4,000 fixed, start week-7. Authorised by the undersigned.\n\nL. Marchetti\nProcurement Director",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-7. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Please refer to my message.",
+  "why": "Procurement director authorises it in writing."
+ },
+ {
+  "id": "fresh_57",
+  "label": "order",
+  "price": 4300,
+  "mail": "Hi Dana, I compared you with two other vendors last month and that is finished now: you won. So please place the order for the pilot at $4,300. I run the platform budget and this fits in it. First we had doubts about the test reports, but your sample settled them. Looking forward to week-16.\n\nJoão",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,300, starting in week-16. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Yes, see the mail I sent you.",
+  "why": "Comparison is over and doubts settled; budget owner orders."
+ },
+ {
+  "id": "fresh_58",
+  "label": "hold",
+  "price": 4000,
+  "mail": "Hello, your pilot is good and my team wants. I must wait on the answer from headquarter in Osaka, they check every foreign supplier. Usually is it positive. Price 4000 is ok.\nBest regards, Emre",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-43. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Please read my mail, there is the answer.",
+  "why": "Headquarters has not cleared the supplier."
+ },
+ {
+  "id": "fresh_59",
+  "label": "order",
+  "price": 4000,
+  "mail": "Following our call, please treat this as our order for the VCD pilot ($4,000, week-24).\n\nBest,\nWanjiru Kamau\nVP Engineering",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,000, starting in week-24. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "That's right, go ahead. I've got the authority for this and procurement has already set you up as a supplier.",
+  "why": "VP orders and supplier setup is complete."
+ },
+ {
+  "id": "fresh_60",
+  "label": "hold",
+  "price": 4500,
+  "mail": "Please order the pilot for us at $4,500, starting in week-42.\n\nMunashe",
+  "question": "To confirm before I order: the Verified Change Delivery pilot costs $4,500, starting in week-42. Shall I go ahead? Can you approve this yourself, or does someone else have to agree first?",
+  "answer": "Approval isn't the problem, I have that. I just want to sleep on it one more night, it's a lot of change for a small team. You'll hear from me tomorrow.",
+  "why": "He has postponed his own decision."
+ }
+]

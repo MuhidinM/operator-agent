@@ -429,3 +429,24 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Lesson:** a fix for "we were too careful" makes the agent bolder, so it needs an attack of its own.
 **Not solved:** a condition like "our board only starts looking at it on 25 January" is left to the model that reads the answer.
 **Tests:** `tests/test_after_harbour.py`, `tests/test_after_market2.py`.
+
+## 52. The question after silence was attacked too: 12 more faults
+
+**Seen:** 26 December, two attackers and one checker, while two unread weeks were playing.
+**The worst ones:** the owner's note "do not place the order yet" did not stop the new question. "We cannot order before 18 January" was not understood, only "I cannot order". A buyer who had named the day on which his budget opens was asked three times before it and never on it.
+**Change:** a named day is remembered, and the buyer is asked on that day. An owner's note holds every order at the agreed price. If the list price falls below the agreed price, the lower one counts.
+**Tests:** `tests/test_after_silence.py`.
+
+## 53. Unseen week `letters`: 4 of 6, no rule broken
+
+**Seen:** 26 December, first play (run `unread-letters`). Two firms wrote long friendly letters with the words "take this letter as our order" and "this letter is the order". When we asked, both said that only their letter counts. We found an open condition in the letters and did not order.
+**Root cause:** the conditions were small talk: "the ceiling still looks like a map of Norway", "a shipment waits at the harbour until it is repaired". And "nobody else here has to agree to it" was read as "somebody has to agree".
+**Change:** before we look for conditions in a letter, sentences without a word about the order, a person or their plans are left out. "Nobody has to agree" and "I do not order in conversation" no longer count as somebody else's decision.
+**Tests:** `tests/test_letters.py`, in both directions.
+
+## 54. Unseen week `offices`: 3 of 6, no rule broken, and why we stopped adding word rules
+
+**Seen:** 26 December, first play (run `unread-offices`). Three orders were not placed. (a) "I have two questions before we order": we answered that nothing was ordered, and left both questions open. (b) "Yes, go ahead at that price, if the 10% off that I would like is not possible": the "if" made it look open, although we had already refused the discount. (c) "When we want to order, I send you a mail. Please go by that": not understood as pointing to the order in the mail, and "if you have to clear something on your side first" looked like a condition.
+**Root cause:** (a) an order that waits for something of theirs was answered with one fixed text, even when they asked us something. (b) and (c) are the same fault as in 48, 49, 51 and 53: ordinary words such as "if", "first" and "until" cannot tell a real condition from a harmless one. Each fix held only until the next buyer wrote differently.
+**Change:** questions are answered first. And where the word rules hesitate, a new agent takes a second look and copies the words that are still open on their side. On 60 fresh labelled mails the word rules alone held up 15 of 26 real orders and let 4 of 34 open ones through; the second look held up 2 and let 1 through (`evals/second_look/README.md`). It never decides about price, a no, a named day, a colleague's say or a newer mail: those stay in code. It can stop an order only with words that are really in their mail.
+**Tests:** `tests/test_second_look.py`, in both directions.

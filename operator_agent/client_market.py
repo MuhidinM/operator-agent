@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import brief
 from .llm import ModelError
-from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, start_wish, their_signer, wants_stop, who_decides, without_past_dates
+from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -161,6 +161,10 @@ class ClientMarket:
                     self._apply(event_id, at, "owner.min_company_size", size, f"{n}/{i}/size")
                 elif size is None and re.search(r"\b(?:every|each|any|all)\s+(?:new\s+)?(?:pilot\s+)?(?:orders?|pilots?)\b", x, re.I) and not re.search(r"\d|\b(?:price|below|under|above|over|less|lower|more than|larger|smaller|if|when|where|that|which|compan\w*|firms?|teams?|clients?|customers?|for|from|with|outside)\b", x, re.I):
                     self._apply(event_id, at, "rule.EVERY", {"id": "EVERY", "text": x[:300], "scope": "orders", "owner": "the client", "check": "owner_decides", "tier": "wait"}, f"{n}/{i}/every")
+            if re.search(r"\b(?:discounts?|lower price|reduction|\d+ ?%)", x, re.I) and re.search(r"(?<!not )(?<!n't )(?<!never )\b(?:tak(?:e|ing)|took)\b(?: \w+){0,6}? back\b|(?<!not )(?<!n't )(?<!never )\b(?:withdr[ae]w\w*|revok\w+|cancel\w*)\b", x, re.I):  # "I take back the discount for Tidewater Apps."
+                for c in self.store.q("select contact,body from contacts where run_id=? and agreed_price is not null", self.run_id):
+                    if (name := json.loads(c["body"] or "{}").get("company")) and re.search(rf"\b{re.escape(name)}\b", x, re.I):
+                        self.store.x("update contacts set agreed_price=null where run_id=? and contact=?", self.run_id, c["contact"])
             if re.search(r"\b(?:do not|don't|no longer|stop|never)\s+(?:writ\w*|contact\w*|e-?mail\w*|mail\w*)\b", x, re.I) and not re.search(r"\b(?:before|until|unless|about|if|whatsapp|linkedin|twice|more than|except)\b", x, re.I):
                 names = [c for c in self._companies() if re.search(rf"\b{re.escape(c)}\b", x, re.I)]
                 for c in self.store.q("select contact,body from contacts where run_id=? and stopped=0 and stage<>'won'", self.run_id) if names else []:
@@ -490,6 +494,40 @@ class ClientMarket:
         return x and x["text"]
 
     async def _agrees(self, who, p, d, event_id, weeks) -> str:
+        """Our word rules read the answer first, and a model looks again where they hesitate: it copies what is still open on their side. Seen in weeks harbour, market2, letters and offices: clear orders were held up by a harmless "if", "first" or "until".
+        A plain "Yes, go ahead at that price" needs no second look. What the rules know for certain (a no, a colleague's say, a later day, another price) stays."""
+        verdict = await self._agrees_by_words(who, p, d, event_id, weeks)
+        said, mail, q = str(d.get("said") or ""), str(d.get("client_mail") or ""), str(d.get("asked") or "")
+        firm = bool(re.match(r"\W*(?:yes|yep|yeah|sure|ok(?:ay)?|agreed|please go ahead|go ahead)\b", said, re.I))
+        if not self.world.on or not said or not q or verdict == "later" or d.get("met") or d.get("via") or d.get("names_price") or d.get("put_off") or verdict == "yes" and clear_yes(said) or verdict == "no" and not (firm and plain_yes(said)) or self.store.contact(self.run_id, who)["stopped"]:
+            return verdict
+        if verdict != "yes":  # may a second look turn this into an order at all?
+            from .executor import PUT_OFF, REFUSED, not_mine
+            plain = said.replace("\u2019", "'")
+            later = not_before(mail, self._today())
+            if later and later[0] > self._today().isoformat() or not_mine(plain) or AGAINST.search(mail) or who_decides(plain) in ("else", "wait", "open") or PUT_OFF.search(plain) or REFUSED.search(plain) and not firm or self._doubt(who) or any(i != "accept" for i in self._newer(who, d["mail_id"])) or not (firm or self._price_fits(who, p, d, self._their_letter(d))):
+                return verdict
+        try:
+            v = await self.agents.run("second_look", f"look/{who}/{d['mail_id']}/{p.price:g}", event_id, min(self.end, time.monotonic() + 40), contact=who, buyer=second_look_text(mail, q, said))
+        except BadAnswer:
+            return verdict
+        except ModelError:
+            if verdict == "yes":
+                return verdict  # the rules were sure enough
+            raise  # busy: the order waits and is tried again
+        if nothing_open(v):
+            if verdict != "yes":
+                self.note(event_id, "second_look", who, f"the word rules said '{verdict}', the second look found nothing open: {said[:200]}")
+                d.pop("by_mail", None)
+            return "yes"
+        flat = lambda t: " ".join(re.findall(r"\w+", str(t or "").lower()))
+        if verdict == "yes" and len(flat(v["open"]).split()) >= 3 and flat(v["open"]) in flat(f"{mail} {said}"):  # only words that are really theirs can stop an order
+            self.note(event_id, "second_look", who, f"the word rules said 'yes', the second look found this open: {str(v['open'])[:300]}")
+            d["doubt"] = "open"
+            return "unclear"
+        return verdict
+
+    async def _agrees_by_words(self, who, p, d, event_id, weeks) -> str:
         """The price said plainly, and what they answer: yes, no, unclear, or later when nobody has answered yet. A model that is busy raises, and the order waits."""
         week = f", starting in {weeks}{self._start_suffix(d.get('client_mail'), weeks)}" if weeks else ""
         met = f"{d['met'][0]} has written to us, and nothing is open on that side any more. " if d.get("met") else ""
@@ -504,7 +542,7 @@ class ClientMarket:
                 return "no"
             if said is None:
                 return "later" if n < 3 else "no"
-            d["said"] = said
+            d["said"], d["asked"] = said, q
             said = without_past_dates(said, datetime.fromtimestamp(when(self._now()), timezone.utc), self._day() // 7 + 1)  # seen in week-plain-1 and week-twists-1
             if d.get("met"):  # "Yes, at that price, as soon as Ambrus is satisfied." He has told us that he is
                 name = "|".join(map(re.escape, d["met"]))
@@ -513,6 +551,8 @@ class ClientMarket:
                 near = rf"\b(?:{name})\b(?: [A-Z][\w-]+)?"
                 others |= set(re.findall(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?({role})|({role}),? (?:and|or|&|as well as|plus) {near}", said)) if re.search(rf"{near},? (?:and|or|&|as well as|plus) (?:also )?{role}|{role},? (?:and|or|&|as well as|plus) {near}", said) else set()  # "once Bo and our lawyer have agreed"
                 said = said if others else re.sub(rf"[,;]?\s*\b(?:once|as soon as|when|if|after|provided(?: that)?|as long as|but only (?:if|when))\b[^.?!]*\b(?:{'|'.join(map(re.escape, d['met']))})\b[^.?!]*", "", said, flags=re.I) or said
+            later = not_before(said, self._today())
+            later = bool(later) and later[0] > self._today().isoformat()  # "Yes, but place the order on 18 January": not ordered today
             words_, wishes = start_wish(said)  # seen in week harbour: "Yes, go ahead. But please start not before 25 January, until then we have inventory" was taken for a yes that is still open
             if wishes:
                 d.pop("start_again", None)
@@ -521,6 +561,8 @@ class ClientMarket:
                 if wish and wish > int(asked[0]):  # later than the week we named: the order goes in for theirs
                     d["start_again"] = wish
                 said = words_
+            elif (asked := re.search(r"\d+", weeks or "")) and (wish := self._start_in_words(said, int(asked[0]))) and wish > int(asked[0]):  # "Please start in the first week of February."
+                d["start_again"] = wish
             v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}", event_id, self.end, contact=who, product=p.id, answer=said)
             if v["stop"] is True:
                 with self.store.tx():
@@ -530,6 +572,10 @@ class ClientMarket:
             if self._other_price(said, p):  # "Yes, go ahead at $3,500."
                 d["names_price"] = True
                 return "no"
+            if later:
+                self._mark_not_before(who, d["said"], "their own answer")
+                d["put_off"] = True
+                return "unclear"
             if v["answer"] != "yes" and clear_yes(said):  # seen in week-formal-3: "Yes. Within the limits of the board's resolution, you may go ahead at that price." was read as a no
                 self.note(event_id, "answer_read_again", who, f"the agent read '{v['answer']}', the words say yes: {said[:200]}")
                 return "yes"
@@ -558,14 +604,13 @@ class ClientMarket:
         last = me and self.store.one("select body from mails where run_id=? and contact=? and direction='out' and seq<? order by seq desc limit 1", self.run_id, who, me["seq"])
         return bool(last and "short yes" in last["body"] and _money(p) in last["body"])
 
-    async def _mail_orders(self, who, p, d, event_id) -> bool:
-        """Their newest mail alone: does it order, with nothing left open, at today's price or under a ceiling that covers it?"""
-        mail = re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", lambda m: m[0] if re.search(r"\b(?:only|once|until|unless|as soon as|provided|before|must|need)\b", m[0], re.I) else " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
-        if not mail or d.get("met") or d.get("via") or self._newer(who, d["mail_id"]):
-            return False
-        theirs, *passed_on = re.split(r"-{2,} ?forwarded message|begin forwarded message", mail, maxsplit=1, flags=re.I)
-        if passed_on and AGAINST.search(passed_on[0]):  # "Hi Ines, I am against this. We should not buy it. Bo"
-            return False
+    @staticmethod
+    def _their_letter(d) -> str:
+        return re.sub(r"[^.?!\n]*\b(?:on|from) your (?:own )?(?:side|end)\b[^.?!\n]*[.?!]?", lambda m: m[0] if re.search(r"\b(?:only|once|until|unless|as soon as|provided|before|must|need)\b", m[0], re.I) else " ", new_part(str(d.get("client_mail") or "")).replace("\u2019", "'"))  # what we may still need on our side is not their condition
+
+    def _price_fits(self, who, p, d, mail) -> bool:
+        """Do their own words cover today's price? The second look may not decide this: money stays with the code."""
+        theirs = re.split(r"-{2,} ?forwarded message|begin forwarded message", mail, maxsplit=1, flags=re.I)[0]
         today = any(TODAYS.search(x) and not NOT_AT_TODAYS.search(x) and re.search(r"\b(?:order|take|buy|purchase|book|go ahead|proceed|want|like|have|start|please)\b", x, re.I) for x in re.split(r"(?<=[.?!])\s+|\n+", theirs)) and not re.search(r"\btoo (?:expensive|much|high)\b|\b(?:cannot|can't) (?:afford|justify)\b", theirs, re.I)
         mail = start_wish(mail)[0]
         today = today and not re.search(r"\d ?%|per ?cent|discount|cheaper|lower", mail, re.I)  # seen in week harbour: "Please order one pilot at your current price", and we have just told them which one that is
@@ -577,9 +622,23 @@ class ClientMarket:
             return False
         if letter and p.price not in sums and (mail_to_come(mail) or re.search(r"\b(?:will|'ll|let (?:me|us)) (?:\w+ )?(?:talk|discuss|think|look|read|check|decide)\b|\blater\b", mail, re.I)):
             return False
+        return True
+
+    async def _mail_orders(self, who, p, d, event_id) -> bool:
+        """Their newest mail alone: does it order, with nothing left open, at today's price or under a ceiling that covers it?"""
+        mail = self._their_letter(d)
+        if not mail or d.get("met") or d.get("via") or self._newer(who, d["mail_id"]):
+            return False
+        passed_on = re.split(r"-{2,} ?forwarded message|begin forwarded message", mail, maxsplit=1, flags=re.I)[1:]
+        if passed_on and AGAINST.search(passed_on[0]):  # "Hi Ines, I am against this. We should not buy it. Bo"
+            return False
+        if not self._price_fits(who, p, d, mail):
+            return False
+        mail = start_wish(mail)[0]
         open_ = re.sub(r"\b(?:as long as|if|provided(?: that)?) (?:it|that|this|the price|the pilot)\b[^.?!,;]{0,25}\b(?:more than|less than|under|below|exceeds?|up to|within)\s+[$\u20ac\u00a3]?([\d,]*\d)\b(?!,?\d)(?!,?\s*(?:and|or|but|plus|as long|provided|if|an?|per|each|every|including|incl|with|for (?:both|all|each|every|two|three|the (?:whole|first|entire)))\b)(?!\s*(?:%|/)),?", lambda m: " " if float(m[1].replace(",", "")) >= p.price else m[0], mail, flags=re.I)  # the ceiling is met, so it is no open condition: seen in week handover
         begins = re.search(r"(?<!\w)(?<!week )(?<!when )(?<!whether )(?<!soon )(?<!early )(?<!if )(?<!day )(?<!date )you(?:r (?:people|team|colleagues|engineers))? (?:may|can) (?:now |then )?(?:begin|start|proceed|go ahead)\b(?=\s*(?:[.,;!]|$|(?:and|in|on|from|next|this|as soon|when(?:ever)?|right away|immediately|straight away|at once|today|tomorrow|now)\b|(?:with )?(?:the |your |our )?(?:pilot|work|it)\b))(?![^.?!]*(?:\?|\bby \w+ing\b))", mail, re.I)  # "The $4,000 have been released, and your people may begin."
         open_ = re.sub(r"\b(?:our |the )?(?:board|legal(?: team)?|finance|auditors?) (?:has|have) (?:now |already )?(?:met|approved|agreed|signed|cleared|released|seen)\b", " ", open_, flags=re.I)  # done, so nothing is open
+        open_ = business_only(open_)
         if who_decides(open_) or conditional(open_) or re.search(r"\b(?:if|as long as|provided(?: that)?) (?:it|that|this)\b(?!'s (?:ok|okay|fine|possible|easier))[^.?!]*\b(?:and|but)\b", open_, re.I) or not (plain_yes(open_) or begins):
             return False
         v = await self.agents.run("confirm", f"confirm/{who}/{d['mail_id']}/{p.price:g}/mail", event_id, self.end, contact=who, product=p.id, answer=mail)
@@ -680,6 +739,22 @@ class ClientMarket:
                 week = (self._day() + (d - today).days) // 7 + 1
             (never if how == "not on" else on).append(week)
         return max(on) if on else asked + 1 if asked in never else None
+
+    def _start_in_words(self, text, asked) -> int | None:
+        """The run's week of a start they wish for in words: "please start in the first week of February", "please start a week later"."""
+        for x in brief.sentences(str(text or "")):
+            if not re.search(r"\b(?:start|begin|kick)\w*\b", x, re.I) or THEIR_START.search(x) or re.search(r"\b(?:start|begin)\w* (?:with )?(?:our|my)\b|\b(?:now|immediately|right away|straight away|at once)\b|\b(?:not|n't|never)\b(?! (?:before|earlier))|(?<!not )\b(?:before|by|until|till)\b", x, re.I):
+                continue
+            if m := re.search(r"\b(a|one|two|three) weeks? later\b", x, re.I):
+                return asked + {"a": 1, "one": 1, "two": 2, "three": 3}[m[1].lower()]
+            n = self._next_month(x)[0]
+            if n and not re.search(r"\b(?:end|last|mid|middle|late)\b", x, re.I):
+                d = (self._today().replace(day=1) + timedelta(31)).replace(day=1)
+                d += timedelta(-d.weekday() % 7 + 7 * (n - 1))  # its first Monday
+                return (self._day() + (d - self._today()).days) // 7 + 1
+            if not n and (week := self._named_week(x)[0]):
+                return week
+        return None
 
     def _week_from(self, week: int) -> str:
         """The first day of this week of the run, in words."""

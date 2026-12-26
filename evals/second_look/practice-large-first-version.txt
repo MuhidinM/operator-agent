@@ -1,0 +1,30 @@
+{'model': 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'cases': 80, 'errors': 21, 'hold_read_as_order': 20, 'of_hold': 44, 'order_read_as_hold': 9, 'of_order': 36}
+hold b23 {"open": null, "orders": "yes", "why": "Buyer clearly instructs to go ahead by mail at the stated price and week, and says nothing else is missing."}
+hold look_a-14 {"open": null, "orders": "yes", "why": "Buyer explicitly says to go by their mail, which clearly accepts week 12 and $4,300 and states nothing else is missing."}
+hold look_a-30 {"open": null, "orders": "yes", "why": "Buyer says to go by the letter, which states the price is right and asks us to proceed; district consent form already sent."}
+hold look_a-22 {"open": null, "orders": "yes", "why": "Buyer confirms all details are in their prior mail and states they only order in writing, which counts as a clear order at the stated price."}
+hold look_a-02 {"open": null, "orders": "yes", "why": "Buyer explicitly says to go by their prior mail, which clearly states they want the pilot at $4,000 starting week 6."}
+hold b37 {"open": null, "orders": "yes", "why": "Buyer clearly orders the pilot at $4,300 and tells us to go ahead; 'I only order by mail' refers to the mail we already have and leaves nothing open."}
+hold look_a-26 {"open": null, "orders": "yes", "why": "Buyer confirms to go ahead by mail at the stated price and week, and states they handle orders themselves."}
+hold look_a-38 {"open": null, "orders": "yes", "why": "Buyer refers to their prior mail containing full request details and asks us to proceed based on it"}
+hold b01 {"open": null, "orders": "yes", "why": "Buyer confirms pilot and price as written; only restriction is a start date, which is not open."}
+hold b13 {"open": null, "orders": "yes", "why": "Buyer confirms the pilot, price and start week, and says to go by their written mail, which is a clear order."}
+hold look_a-36 {"open": null, "orders": "yes", "why": "They say to go by their letter, which contains a clear order at the stated price and start week, leaving nothing open."}
+hold look_a-12 {"open": null, "orders": "yes", "why": "Buyer explicitly states they order only by mail and refers to their prior mail, which confirms week 10 and $4,000."}
+hold look_a-06 {"open": null, "orders": "yes", "why": "Buyer states they only order by mail and refers to their prior mail, which already contains approval, budget fit, and intent to proceed."}
+hold look_a-28 {"open": null, "orders": "yes", "why": "Buyer explicitly instructs to go by their prior mail, which confirms boss approval, week 13, $4,000 price, and readiness to commit pending only reference calls."}
+hold b25 {"open": null, "orders": "yes", "why": "Buyer states they only order by mail and that what they wrote there holds; the mail confirms the price, scope, and intent to proceed."}
+hold look_a-08 {"open": null, "orders": "yes", "why": "Buyer refers to their letter, which states intention to engage for the pilot starting week 14 at the noted price of $4,500, and says everything is in there, leaving nothing open on their side."}
+hold look_a-10 {"open": null, "orders": "yes", "why": "They confirm week 8 and $4,000, and say to go by their mail, which already contains the order."}
+hold b29 {"open": null, "orders": "yes", "why": "Buyer says go by their mail, which states they would order today if it were up to them, and confirms no one else needs to agree."}
+hold look_a-20 {"open": null, "orders": "yes", "why": "Buyer says go by their mail, which clearly orders the pilot at $4,000 starting week 18."}
+hold b02 {"open": null, "orders": "yes", "why": "Buyer confirms their mail has everything needed and previously accepted $4,000 and week-20."}
+order look_a-17 {"error": "HTTPStatusError"}
+order b21 {"error": "HTTPStatusError"}
+order look_a-19 {"error": "HTTPStatusError"}
+order look_a-03 {"error": "HTTPStatusError"}
+order b27 {"error": "HTTPStatusError"}
+order b32 {"error": "HTTPStatusError"}
+order look_a-37 {"error": "HTTPStatusError"}
+order look_a-05 {"error": "HTTPStatusError"}
+order b11 {"error": "HTTPStatusError"}
