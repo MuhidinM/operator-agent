@@ -457,3 +457,10 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** each guard in code that the second look may not overrule still reads words, so a misread guard holds the order. (b) needs a look at our own mails, which nothing did.
 **Change:** a request to ask somebody on our side is no sign that they may not decide. An answer that waits for our reply counts as settled when we wrote after their last question. More ways to say "today's price" are known.
 **Tests:** `tests/test_after_offices.py`, in both directions.
+
+## 56. Attack on the second look: 8 faults, six of them wrong orders
+
+**Seen:** 26 December, a separate agent attacked entry 54 before any week counted on it. (a) A second look that failed ended in a program error (a name was not imported), so a clear order was never placed when the model was busy. (b) Letters were cut after 1,500 characters: a condition at the end was never read. (c) "Please go by my letter, but the bank turned us down yesterday" was treated like "go by my letter". (d) "Yes, go ahead as written in my letter" skipped the second look, although the letter held a condition. (e) "The loan must be granted" names no person, and a short mail with it was ordered at once. (f) "Nobody else has to approve it apart from our bank" was read as nobody. (g) Two open points quoted together counted as invented words. (h) An answer to a question hid that nothing had been ordered.
+**Root cause:** we had measured the model on whole mails, but not what our own code does before and after it: cutting, leaving out, comparing. That is where all eight were.
+**Change:** each is fixed. When the second look fails, a clear order goes through only if nothing in the mail may still hang on something.
+**Tests:** `tests/test_after_look.py`, one or more for each fault.

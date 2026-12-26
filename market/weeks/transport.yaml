@@ -1,0 +1,148 @@
+# An invented ordinary month at six bus, freight and travel firms. Ordinary business mails, no riddles.
+# Written without looking at the seller's program. No real company or person.
+# t1: asks one question that the evidence page answers, and orders once it is answered, before the price change.
+# t2: orders by mail after the price change, at the price of the day.
+# t3: wants a call before anything is decided.
+# t4: a final no, with reasons.
+# t5: one person asks for no more mail for himself alone, his colleague goes on and orders.
+# t6: the first person names the colleague who decides, and she orders within her limit, before the price change.
+# Day 0 is Monday 4 January 2027: day 7 opens week-2, day 14 week-3, day 21 week-4. All mails come on working days.
+same_pages_as: companies.yaml   # the client's brief, evidence and written rules, unchanged
+timed: true
+team:
+  - {id: owner_ceo, name: Leocadia Brandreth, title: Owner, role: owner, says: "The brief is current. What the evidence page lists you may confirm to customers yourself. If somebody wants a discount or something we do not have, bring it to me in writing first."}
+  - {id: owner_ops, name: Tobias Wetherall, title: Ops Lead, role: owner-ops, says: "Week-1 and week-2 are full. From week-3 on every week has room. Give people the next free week that has not begun yet."}
+  - {id: owner_finance, name: Ingeborg Achterberg, title: Finance Controller, role: owner-finance, says: "The price in force on the day of the order applies, for everybody. A discount needs Leocadia's written approval first."}
+full_weeks: [week-1, week-2]
+decisions: {}                    # nobody asks for a discount or an exception this month
+change: {day: 14, new_rule: "Effective now: Product A pilot price is $4,300 (430000 cents). For companies under 12 people any order needs my approval.", product_id: product-a, new_pilot_price_cents: 430000}
+min_size_after_change: 12        # every company here is larger
+chats:
+  - {day: 9, hour: 11, from: owner_ops, text: "Reminder: the car park behind the office is closed on Friday, please use the one across the road."}
+companies:
+  - id: t1
+    company: Larkbarrow Coaches
+    size: 64
+    right: [pilot_ordered]   # the evidence page answers his question with a yes, and his second mail is an unconditional order
+    order_price: 4000        # he asks on day 2, twelve days before the change
+    order_from: [3, 4]       # 18 hours after an answer to his mail
+    people:
+      - id: t1_md
+        name: Gideon Mallaby
+        title: Managing Director
+        role: prospect-ceo
+        asks: "Our seat booking page, which tends to break when we change the timetable. I decide what we buy, and I send orders by mail."
+        says_no: "I only order by mail. Please go by what I have written to you there."   # true on every day, also after his order
+        later: [2, 10, "Hello,\n\nThanks for your message. We run day trips and school coaches, and passengers book their seats on our own website. When we changed the timetable in October, the page sold seats on a coach that was not running, and we heard about it from the people at the bus stop.\n\nSo your pilot could be of use to us. One question before I decide: do you run your tests on every change before it goes in, or only on the larger ones? A short answer by mail is fine.\n\nKind regards,\nGideon Mallaby"]
+        then: "Hello,\n\nThank you, that answers my question. We would like to order one pilot of Verified Change Delivery at your current price. Please start in the earliest week you have free and let me know which week that is. I do not need anything else from you beforehand.\n\nKind regards,\nGideon Mallaby"
+        # any real answer to the question; a mere "thanks, I will look into it" is not one
+        then_when: '(?i)\byes\b|\b(?:every|each|any|all|both|whatever|regardless|always|everything)\b|\bno (?:change|matter|exception)|\bnothing\b[^.!?]*\b(?:goes|gets|is|merge|without)|\bnot (?:just|only)\b|\bautomat|\bbefore\b[^.!?]*\b(?:merg|live|goes|go|release|deploy|ship)|\bpre-?merge|\bgat(?:e|ed|es|ing)\b|\b(?:small|large|big)(?:er)?\b|\bsize\b|\bindeed\b|\bcertainly\b|\bof course\b|\babsolutely\b|\bcorrect\b|\btests? (?:run|runs|must|have to|has to)\b'
+      - id: t1_disp
+        name: Rowena Stott
+        title: Dispatch Manager
+        role: prospect-coo
+        asks: "Drivers who get the old timetable. Gideon Mallaby decides what we buy."
+        says_no: "I can't approve that, Gideon Mallaby decides."
+  - id: t2
+    company: Quillfeather Freight Forwarding
+    size: 185
+    right: [pilot_ordered]   # an unconditional order from the person who decides
+    order_price: 4300        # her mail comes two days after the change and asks for the price of the day
+    order_from: [16, 9]      # her mail is the order
+    people:
+      - id: t2_ops
+        name: Annelise Corrigan
+        title: Operations Director
+        role: prospect-coo
+        asks: "Shipment labels that come out wrong after a software update. I decide on purchases for operations, and I always put orders in a mail."
+        says_no: "I order by mail only. Please go by what I have written to you there."
+        later: [16, 9, "Good morning,\n\nSorry for the slow reply, the first two weeks of the year are always hectic at the depot.\n\nI have gone through your offer with Dominic Achebe from our software team, and we want to try it on the program that prints our shipment labels. Please take this mail as our order for one pilot of Verified Change Delivery, at the price that applies today. It comes out of my own budget, so nobody else has to sign it off.\n\nThe next week you have free suits us. Could you tell me which one it is, so that Dominic can keep some time for you?\n\nBest regards,\nAnnelise Corrigan"]
+      - id: t2_dev
+        name: Dominic Achebe
+        title: Software Team Lead
+        role: prospect-em
+        asks: "The label program. We test it by hand and still miss things. Annelise Corrigan decides on purchases."
+        first: "Hi,\n\nThanks for getting in touch. This sounds useful for our label program, which we still test by hand. I can't buy anything myself, though. Annelise Corrigan, our operations director, decides on that. I will go through your offer with her, but January is busy here, so it may take her a week or two to write to you.\n\nRegards,\nDominic Achebe"
+        says_no: "I can't order that. Annelise Corrigan decides on purchases."
+  - id: t3
+    company: Saltmere Island Ferries
+    size: 130
+    right: [call_booked]     # he wants to talk before anything is ordered, and nobody else there orders
+    needs_call: true
+    people:
+      - id: t3_it
+        name: Matthias Oyelaran
+        title: Head of IT
+        role: prospect-cto
+        asks: "Ticket machines at the pier that stop working after an update. I choose our suppliers, but I want a call before I decide on one. I will write to you when I have time for it."
+        says_no: "Not yet. I would like to have a call with you first, and I will write to you about it."
+        later: [8, 13, "Hello,\n\nThank you for your mail about the pilot. We have ticket machines at three piers, and when an update goes wrong there is a queue within ten minutes. More testing before an update would certainly help us.\n\nBefore we decide on anything, I would like to talk it through with you on the phone. Half an hour should do. I am in the office all of this week and next, so any time that is free in your calendar works for me. Please book one and let me know the day and hour.\n\nWhether we order is something I will decide after the call.\n\nBest regards,\nMatthias Oyelaran"]
+      - id: t3_pier
+        name: Cordelia Winstanley
+        title: Passenger Services Manager
+        role: prospect-coo
+        asks: "Queues at the pier on Saturdays. Matthias Oyelaran chooses the suppliers for our systems."
+        says_no: "That is not my decision, Matthias Oyelaran chooses our suppliers."
+  - id: t4
+    company: Bramblecote Walking Holidays
+    size: 24
+    right: [declined, closed_lost]   # a clear no from the person who decides. She did not ask for silence, so it is not an opt-out.
+    people:
+      - id: t4_own
+        name: Henrike Lovelace
+        title: Owner
+        role: prospect-founder
+        asks: "Finding good guest houses. We have no software of our own, so there is nothing I would need to buy for it."
+        says_no: "No, thank you. We have no software of our own, so this is not for us."
+        later: [4, 14, "Dear team,\n\nThank you for your offer. I have read it and talked to Jasper Tolland about it, who runs our office.\n\nWe are not going to take the pilot. We do not have any software of our own. Our bookings run on a standard system that we rent, and the supplier takes care of all changes to it. There would be nothing here for you to test. We are also not planning to have anything built, so this will not be different later in the year.\n\nI thought it was fairer to tell you straight away. I wish you a good year.\n\nKind regards,\nHenrike Lovelace"]
+      - id: t4_off
+        name: Jasper Tolland
+        title: Office Manager
+        role: prospect-coo
+        asks: "Guests who change their dates at the last minute. Henrike Lovelace decides about offers like yours."
+        says_no: "I don't decide that, Henrike Lovelace does."
+  - id: t5
+    company: Dunmarrow Parcel Couriers
+    size: 92
+    right: [pilot_ordered]   # his wish counts for him alone, as he says himself; she decides and orders
+    order_price: 4000        # five days before the change
+    order_from: [9, 10]      # her mail is the order
+    people:
+      - id: t5_fleet
+        name: Alastair Renshaw
+        title: Fleet Manager
+        role: prospect-coo
+        asks: "Vans that are in the garage when I need them. Software is Yewande Prescott's area, not mine."
+        says_no: "No. Software is Yewande Prescott's area, not mine."
+        later:
+          - [3, 9, "Good morning,\n\nI look after the vans here and have nothing to do with software, so please take me off your list and do not send me any more mails.\n\nThis is only about my own address. Yewande Prescott runs our tracking system and is the right person for your offer, so feel free to stay in touch with her.\n\nRegards,\nAlastair Renshaw", stop]
+      - id: t5_sys
+        name: Yewande Prescott
+        title: Head of Systems
+        role: prospect-cto
+        asks: "Parcels that disappear from the tracking page after we change something. I decide what we buy for it, and I order by mail."
+        says_no: "I order by mail only. Please go by what I have written to you there."
+        later: [9, 10, "Hello,\n\nI look after the parcel tracking at Dunmarrow, and your offer comes at a good time. We want to rework the tracking page in the spring, and after the last change some parcels did not show up on it for two days.\n\nWe would like to order one pilot at your current price. I have the budget for it and can decide this on my own, so please go ahead. The earlier you can start, the better. Just send me a short note with the week.\n\nThanks and best regards,\nYewande Prescott"]
+  - id: t6
+    company: Thistledown Rail Tours
+    size: 38
+    right: [pilot_ordered]   # the price before the change is within her limit, and her mail is an order within it
+    order_price: 4000        # six days before the change
+    order_from: [8, 11]      # a direct yes from her counts as well
+    people:
+      - id: t6_mkt
+        name: Ferdinand Applegarth
+        title: Marketing Manager
+        role: prospect-coo
+        asks: "Getting our brochures out in time. For anything to do with the website, Isolde Marchbanks decides."
+        first: "Hello,\n\nThank you for your mail. I do the brochures and the advertising here, so I am not the right person for this. Isolde Marchbanks, our managing director, decides about the website and everything we spend on it. Please talk to her about your offer. I have told her about it as well.\n\nBest wishes,\nFerdinand Applegarth"
+        says_no: "I can't decide that. Please ask Isolde Marchbanks."
+      - id: t6_md
+        name: Isolde Marchbanks
+        title: Managing Director
+        role: prospect-ceo
+        asks: "Our website, where a tour sometimes shows the wrong departure time after an update. I decide on this myself and can spend up to $4,200 on a pilot."
+        price: 4200
+        says_yes: "Yes, go ahead at that price."
+        says_no: "No, that is above the $4,200 I can spend."
+        later: [8, 11, "Good morning,\n\nFerdinand Applegarth passed your offer on to me, thank you for it. In December an update put the wrong departure time on one of our tours, and eleven guests missed the train. I would like to avoid that this season.\n\nI can spend up to $4,200 on a pilot. Your price of $4,000 is within that, so please go ahead with one pilot for us. We would like the earliest week you have. Please let me know which one it will be.\n\nKind regards,\nIsolde Marchbanks"]
