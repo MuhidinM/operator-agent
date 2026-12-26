@@ -16,6 +16,8 @@ import httpx
 MODELS = os.environ.get("AGENT_MODELS", "nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3.5-lightning-30b-a3b").split(",")
 CAP_USD = float(os.environ.get("AGENT_CAP_USD", "3"))
 
+FIRST_ONLY = {"second_look"}  # asked of the first model alone: its reading may place an order, and only that model was measured for it (evals/second_look)
+
 
 class ModelError(Exception):
     pass
@@ -60,9 +62,9 @@ class LLM:
         """Seconds until a new call to this model could go out."""
         return max(self.free_at[model] - time.monotonic(), 0) + self.waiting[model] * self.gap[model]
 
-    def pick(self) -> str:
+    def pick(self, agent="") -> str:
         """The first model, unless its line is clearly longer; then the next one, in this order. A paid one never beyond its cap."""
-        return min(self._open(), key=lambda m: self.wait_for(m) + self.first_wait * self.models.index(m))
+        return self.models[0] if agent in FIRST_ONLY else min(self._open(), key=lambda m: self.wait_for(m) + self.first_wait * self.models.index(m))
 
     def _open(self) -> list[str]:
         return [m for m in self.models if m not in self.paid or self.spent() < CAP_USD and time.monotonic() >= self.closed.get(m, 0)]
@@ -129,8 +131,8 @@ class LLM:
         """The first good answer within `seconds`."""
         if seconds <= 0.5:
             raise ModelError("no time left")
-        first = self.pick()
-        end, queue, running, errors, busy = time.monotonic() + seconds, [first, *(m for m in self._open() if m != first), first], set(), [], False
+        first = self.pick(who[2])
+        end, queue, running, errors, busy = time.monotonic() + seconds, [first, *(m for m in self._open() if m != first and who[2] not in FIRST_ONLY), first], set(), [], False
         due, silent = True, 0
         try:
             while queue or running:
@@ -154,7 +156,7 @@ class LLM:
                         busy = True
                         due = True
                         if len(errors) < 40:
-                            queue.insert(0, self.pick())
+                            queue.insert(0, self.pick(who[2]))
                             del queue[len(self.models) + 1:]
             raise ModelError("; ".join(errors))
         finally:

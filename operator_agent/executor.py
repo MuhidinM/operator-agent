@@ -1174,6 +1174,9 @@ class Operator(ClientMarket):
             s.remember(r, "person", who, "may not buy alone", new_part(me["body"])[:300], mail, self._now())
         if intent not in SILENT:
             self._mark_not_before(who, me["body"], mail)
+        if self.world.on and intent == "accept" and decides == "wait" and not plain and body and not approved and asks(me["body"]) and not self._ordered(who):
+            self.note(ev, "questions_first", who, their[:300])  # seen in week offices: "I have two questions before we order" got "I have not ordered anything", and no answer to either
+            intent, v["ask_owner"], v["wanted_price"] = "question", None, None
         if intent == "accept" and decides in ("else", "wait") and not plain and not self._ordered(who):  # seen in week-north-1: "I would love to have this. I do not sign for anything though" became an order
             self.note(ev, "not_theirs_to_order", who, their[:300])
             asked_price = [x for x in brief.sentences(" ".join(new_part(me["body"]).split())) if x.endswith("?") and re.search(r"\b(?:price|figure|cost|amount|which (?:one|of them)|\d[\d,]{2,})\b", x, re.I)]
