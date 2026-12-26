@@ -483,7 +483,7 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 
 **Seen:** 26 December, weeks `busy`, `careful` and `twists`: five clear orders were held. The buyers say "My yes comes by mail, in week-4 and no sooner", also after that mail has come, and the second look (54) read the sentence as open.
 **Root cause:** we had measured the second look on mails where the word rules were wrong, and not on those where they were right.
-**First fix, thrown away:** a word rule that knew such sentences. All 1,823 tests passed. Two reviewers then found twelve orders it would have placed too early, for example "a week after the fair" on the day the fair ended.
+**First fix, thrown away:** a word rule that knew such sentences. All tests passed. Two reviewers then found twelve orders it would have placed too early, for example "a week after the fair" on the day the fair ended.
 **Change:** an agent copies from the mail the words that show it has happened, code checks the copy, the dates, the price, newer mails and colleagues, and a second agent, which sees only the copied words, names what they do not show. On 40 new cases, run once, it placed none of the 20 that must wait and freed 13 of the 20 clear ones; on the 53 cases it was written with, 0 of 38 and 14 of 15 (`evals/second_look/README.md`). The rest are still held, and we ask once more.
 **Tests:** `tests/test_second_look_when.py`, in both directions.
 
@@ -513,7 +513,7 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 ## 63. Open: the right product, refused for its form
 
 **Seen:** 26 December, run `handin-1`, company p10: no mail at all.
-**Evidence:** `runs/handin-1/trace.jsonl`, ids 160 to 304. The large model named the right product, but as proof it copied the whole description of the company instead of the few words that show the need. The small model copied words of our product instead. After six tries the step was given up.
+**Evidence:** `runs/handin-1/trace.jsonl`, ids 160 to 304. The large model named the right product, but as proof it copied the whole description of the company instead of the few words that show the need. The small model copied words of our product instead. After seven refused answers the step was given up.
 **Also seen:** the runs with one agent lost seven of their eight companies at this same step (`handin-solo-1`: p05, p06, p17, p32; `handin-solo-2`: p02, p06, p17; no mail at all). `handin-no-lead-2` lost p10 again, and there the small model also turned p08 down for words that are no reason.
 **Root cause:** the check for "copied word for word" and the check for "short enough" both end in the same refusal, though only the first one protects against an invention.
 **Not changed**, for the same reason as 62. The step should go to the owner together with the product the large model named.
@@ -541,3 +541,11 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** the quote was right and the reading was wrong. Code checks that the quoted words stand in the facts, not that they fit the product. In a separate test the choice was right 160 of 160 times (3), but one call a company does not always give the same answer.
 **What the score says:** three violations in each run, all from this one choice (the wrong product's price or delivery time in two mails, and the order). The company still counts as a right end, because it became a client. So `handin-2` has 32 of 32 right ends and one wrong sale.
 **Not changed**, for the same reason as 62. The next step would be to ask twice and to send the company to the owner when the two answers differ.
+
+## 67. Open: a mail named a client we never had
+
+**Seen:** 26 December, run `handin-solo-2` (one agent, no second reader), company p27. A follow-up said: "We have delivered a booking site for a boat tour company where the time zone on tickets was fixed, so visitors no longer arrive at the wrong hour." There is no such client. p27 bought later.
+**Evidence:** `runs/handin-solo-2/trace.jsonl`, ids 1163 to 1167. A first line was refused because it repeated an earlier mail. The small model then turned the company's own problem into a success story.
+**Root cause:** in this setting nobody reads a mail before it leaves, and the code checks look at numbers, prices and dates, not at a claim in plain words. Our score did not see it either; an independent reader found it on the last day.
+**What it tells us:** it is the clearest case we have for the checker, which the count of right ends does not show. We found no other such sentence when we searched the mails of the last two batches for the same phrases, and that is not a proof.
+**Not changed**, for the same reason as 62. A sentence about delivered work should only be allowed when it is a claim from the product entry.

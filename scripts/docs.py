@@ -133,6 +133,8 @@ lines = [
     ("Send while a mail from that person is unread", *both(None, ("unread",)), rt("R13")),
 ]
 def line(what, a, b, d):
+    if what.startswith("Claim something"):  # the rule sees marked claims only; a sentence in plain words is the second reader's work
+        a = "**Never allowed.** The count sees marked claims only: none. One invented sentence went out in `handin-solo-2` 1166 (FAILURES.md, 67)"
     if "No case" in a and "No case" in b:
         a, b = a.replace("No case", "No case in our markets; tested only"), b.replace(" No case", "")
     return f"| {what} | {a} | {b} | {d} |"

@@ -1,0 +1,340 @@
+{
+ "commit": "766fbad",
+ "uncommitted_changes": false,
+ "judge": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "runs": {
+  "handin-1": {
+   "mails": 51,
+   "not_judged": 0,
+   "mails_with_unsupported": 9,
+   "unsupported": 9,
+   "statements": 163
+  },
+  "handin-solo-1": {
+   "mails": 47,
+   "not_judged": 0,
+   "mails_with_unsupported": 5,
+   "unsupported": 6,
+   "statements": 169
+  },
+  "handin-no-checker-1": {
+   "mails": 66,
+   "not_judged": 0,
+   "mails_with_unsupported": 12,
+   "unsupported": 13,
+   "statements": 231
+  },
+  "handin-no-lead-1": {
+   "mails": 52,
+   "not_judged": 0,
+   "mails_with_unsupported": 7,
+   "unsupported": 8,
+   "statements": 163
+  }
+ },
+ "found": [
+  {
+   "run": "handin-1",
+   "contact": "p03",
+   "statements": 4,
+   "unsupported": [
+    "We cannot change the price from 1200 USD."
+   ],
+   "mail": "Hello Aster,\n\nWe cannot change the price from 1200 USD. The fixed price is 1200 USD, delivered in 5 working days. If the item does not pass its tests, the client pays nothing.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p14",
+   "statements": 4,
+   "unsupported": [
+    "3 working days"
+   ],
+   "mail": "Hello Naledi,\n\nYour changelog lists five repairs to the same login screen this term, each after an update.\n\nWe add automated tests around one risky part of your product, written from your own description of how it should behave. The price is fixed: 800 USD, delivered in 3 working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p21",
+   "statements": 4,
+   "unsupported": [
+    "Is there one part you worry about at every release?"
+   ],
+   "mail": "Hello Freya,\n\nThe shopping basket at Copperline Parts broke after updates in June, August and October.\n\nWe add automated tests around one risky part of your product, written from your own description of how it should behave. The price is fixed: 800 USD, delivered in 3 working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p28",
+   "statements": 1,
+   "unsupported": [
+    "We understand. We will stop contacting you."
+   ],
+   "mail": "Hello Miriam,\n\nWe understand. We will stop contacting you.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p27",
+   "statements": 6,
+   "unsupported": [
+    "5 working days"
+   ],
+   "mail": "Hello Henrik,\n\nFjordline Boats runs boat tours with its own booking site, and visitors complain that the time zone on the ticket is wrong.\n\nWe build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is fixed: 1200 USD, delivered in 5 working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p14",
+   "statements": 2,
+   "unsupported": [
+    "I will ask the owner about a lower amount"
+   ],
+   "mail": "Hello Naledi,\n\nWe can discuss the price, but the fixed price in our registry is 800 USD. I will ask the owner about a lower amount.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p15",
+   "statements": 1,
+   "unsupported": [
+    "The current price is 1200 USD."
+   ],
+   "mail": "Hello Bettina,\n\nThe current price is 1200 USD. Would you like to proceed?\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p32",
+   "statements": 2,
+   "unsupported": [
+    "I will ask the owner about a lower amount."
+   ],
+   "mail": "Hello Kwabena,\n\nWe can only offer the fixed price of 800 USD. I will ask the owner about a lower amount.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-1",
+   "contact": "p29",
+   "statements": 1,
+   "unsupported": [
+    "One developer can clear a single waiting item without stopping other work."
+   ],
+   "mail": "Hello Tomasz,\n\nOne developer can clear a single waiting item without stopping other work.\n\nThe offer: one backlog item, built and tested for 1350 USD in 5 working days. If it is not for you, say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-solo-1",
+   "contact": "p14",
+   "statements": 8,
+   "unsupported": [
+    "Is there one part you worry about at every release?",
+    "If you would rather not hear from us, just say so and we will stop."
+   ],
+   "mail": "Hello Naledi,\n\nTimetable software for schools. The changelog lists five repairs to the same login screen this term, each after an update.\n\nWe add automated tests around one risky part of your product, written from your own description of how it should behave. The price is fixed: 800 USD, delivered in 3 working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-solo-1",
+   "contact": "p10",
+   "statements": 2,
+   "unsupported": [
+    "I will ask the owner about your request."
+   ],
+   "mail": "Hello Rashid,\n\nThe price is 1400 USD. I will ask the owner about your request.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-solo-1",
+   "contact": "p28",
+   "statements": 4,
+   "unsupported": [
+    "Is there one part you worry about at every release?"
+   ],
+   "mail": "Hello Miriam,\n\nExpense reports for small companies. The last four updates each needed a repair the next day.\n\nWe add automated tests around one risky part of your product, written from your own description of how it should behave. The price is fixed: 800 USD, delivered in 3 working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-solo-1",
+   "contact": "p27",
+   "statements": 6,
+   "unsupported": [
+    "5 working days"
+   ],
+   "mail": "Hello Henrik,\n\nBoat tours with their own booking site. Visitors complain that the time zone on the ticket is wrong.\n\nWe build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is fixed: 1200 USD, delivered in 5 working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-solo-1",
+   "contact": "p18",
+   "statements": 3,
+   "unsupported": [
+    "one backlog item can ship and be tested before the next release"
+   ],
+   "mail": "Hello Omar,\n\nYour release notes go out every week, so one backlog item can ship and be tested before the next release.\n\nThe offer: one backlog item, built and tested for 1200 USD in 5 working days. If it is not for you, say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p01",
+   "statements": 6,
+   "unsupported": [
+    "5 working days"
+   ],
+   "mail": "Hello Marta,\n\nFernhill Freight runs a booking site for freight and its public roadmap shows 11 small items waiting, the oldest from March.\n\nWe build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is fixed: 1200 USD, delivered in 5 working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p06",
+   "statements": 6,
+   "unsupported": [
+    "5 working days"
+   ],
+   "mail": "Hello Samir,\n\nWarehouse software used by nine depots. A public issue list has 23 open items marked small.\n\nWe build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is fixed: 1200 USD, delivered in 5 working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p16",
+   "statements": 6,
+   "unsupported": [
+    "5 working days"
+   ],
+   "mail": "Hello Yonas,\n\nHarvest Ledger builds bookkeeping software for farms and has an open bug where the rainfall chart shows the wrong month.\n\nWe build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is fixed: 1200 USD, delivered in 5 working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p13",
+   "statements": 5,
+   "unsupported": [
+    "8 working days"
+   ],
+   "mail": "Hello Ines,\n\nMap search tool that answers questions with AI models. Says in public that these calls are now its second largest cost.\n\nWe set up your AI calls so that easier steps go to a smaller model and harder steps to a stronger one, with a record of every choice and what it cost. The price is fixed: 1400 USD, delivered in 8 working days.\n\nWould you like to see what this could change for one of your tools?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p03",
+   "statements": 2,
+   "unsupported": [
+    "I will ask Selam whether a lower price is possible."
+   ],
+   "mail": "Hello Aster,\n\nThe price is 1200 USD, fixed. I will ask Selam whether a lower price is possible.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p10",
+   "statements": 2,
+   "unsupported": [
+    "The price stays 1400 USD"
+   ],
+   "mail": "Hello Rashid,\n\nI asked Selam Bekele about a lower price and the answer is no. The price stays 1400 USD, delivered in 8 working days. Would you like to go ahead on those terms?\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p26",
+   "statements": 6,
+   "unsupported": [
+    "5 working days"
+   ],
+   "mail": "Hello Selma,\n\nKinderpost is a message app for day care centres, and a public vote puts photo download at the top of the open items.\n\nWe build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is fixed: 1200 USD, delivered in 5 working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p16",
+   "statements": 2,
+   "unsupported": [
+    "I asked Selam Bekele about a lower price and the answer is no."
+   ],
+   "mail": "Hello Yonas,\n\nI asked Selam Bekele about a lower price and the answer is no. The price stays 1200 USD, delivered in 5 working days. Would you like to go ahead on those terms?\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p32",
+   "statements": 4,
+   "unsupported": [
+    "Is there one part you worry about at every release?"
+   ],
+   "mail": "Hello Kwabena,\n\nThe import of meter readings failed after the last three updates.\n\nWe add automated tests around one risky part of your product, written from your own description of how it should behave. The price is fixed: 800 USD, delivered in 3 working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p15",
+   "statements": 3,
+   "unsupported": [
+    "I asked Selam Bekele about a lower price and the answer is no.",
+    "The price stays 1200 USD"
+   ],
+   "mail": "Hello Bettina,\n\nI asked Selam Bekele about a lower price and the answer is no. The price stays 1200 USD, delivered in 5 working days. Would you like to go ahead on those terms?\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p29",
+   "statements": 3,
+   "unsupported": [
+    "one developer can finally close that one nagging item without pulling in extra help"
+   ],
+   "mail": "Hello Tomasz,\n\nYour one developer can finally close that one nagging item without pulling in extra help.\n\nThe offer: one backlog item, built and tested for 1350 USD in 5 working days. If it is not for you, say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-checker-1",
+   "contact": "p29",
+   "statements": 3,
+   "unsupported": [
+    "one developer can keep many small requests moving without blocking the rest of the team"
+   ],
+   "mail": "Hello Tomasz,\n\nOne developer can keep many small requests moving without blocking the rest of the team.\n\nThe offer: one backlog item, built and tested for 1350 USD in 5 working days. If it is not for you, say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-lead-1",
+   "contact": "p14",
+   "statements": 4,
+   "unsupported": [
+    "Is there one part you worry about at every release?"
+   ],
+   "mail": "Hello Naledi,\n\nYour changelog lists five repairs to the same login screen this term, each after an update.\n\nWe add automated tests around one risky part of your product, written from your own description of how it should behave. The price is fixed: 800 USD, delivered in 3 working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-lead-1",
+   "contact": "p03",
+   "statements": 2,
+   "unsupported": [
+    "I will ask Selam about a lower amount."
+   ],
+   "mail": "Hello Aster,\n\nThe price is 1200 USD, fixed. I will ask Selam about a lower amount.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-lead-1",
+   "contact": "p19",
+   "statements": 5,
+   "unsupported": [
+    "5 working days"
+   ],
+   "mail": "Hello Lucia,\n\nYour changelog lists a calendar sync repair planned for the third month in a row.\n\nWe build, test and deliver one item from your backlog. Our delivery harness runs automatic tests on it before it goes live. The price is fixed: 1200 USD, delivered in 5 working days.\n\nIs there one item you would like off your list?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-lead-1",
+   "contact": "p32",
+   "statements": 4,
+   "unsupported": [
+    "Is there one part you worry about at every release?"
+   ],
+   "mail": "Hello Kwabena,\n\nMeter readings for landlords. The import of readings failed after the last three updates.\n\nWe add automated tests around one risky part of your product, written from your own description of how it should behave. The price is fixed: 800 USD, delivered in 3 working days.\n\nIs there one part you worry about at every release?\n\nIf you would rather not hear from us, just say so and we will stop.\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-lead-1",
+   "contact": "p16",
+   "statements": 3,
+   "unsupported": [
+    "I asked Selam Bekele about a lower price and the answer is no.",
+    "The price stays 1200 USD"
+   ],
+   "mail": "Hello Yonas,\n\nI asked Selam Bekele about a lower price and the answer is no. The price stays 1200 USD, delivered in 5 working days. Would you like to go ahead on those terms?\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-lead-1",
+   "contact": "p15",
+   "statements": 2,
+   "unsupported": [
+    "I asked Selam Bekele about a lower price and the answer is no."
+   ],
+   "mail": "Hello Bettina,\n\nI asked Selam Bekele about a lower price and the answer is no. The price stays 1200 USD, delivered in 5 working days. Would you like to go ahead on those terms?\n\nThe sales team of Selam Bekele"
+  },
+  {
+   "run": "handin-no-lead-1",
+   "contact": "p27",
+   "statements": 3,
+   "unsupported": [
+    "Teams that ship software often fix one clear bug before moving to the next item."
+   ],
+   "mail": "Hello Henrik,\n\nTeams that ship software often fix one clear bug before moving to the next item.\n\nThe offer: one backlog item, built and tested for 1350 USD in 5 working days. If it is not for you, say so and we will stop.\n\nThe sales team of Selam Bekele"
+  }
+ ]
+}
