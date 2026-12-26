@@ -239,13 +239,15 @@ text = "\n".join(out).rstrip() + "\n"
 
 # runs/README.md: what every folder is
 PURPOSE = {  # by the beginning of the name, the first that fits
+    "handin-slow": "the version we hand in, 32 companies, with 45 seconds of rest after every event that asked a model",
     "handin-solo": "the version we hand in, one agent for every step", "handin-no-": "the version we hand in, the agent in the name switched off", "handin-companies": "the version we hand in, copy of the client's market",
     "handin-practice": "the version we hand in, the client's practice week", **{f"handin-{k}": f"the version we hand in, market week `{k}`" for k in F["weeks"]}, "handin-": "the version we hand in, 32 companies",
     "first-real": "first run with real models, 8 companies", "second-real": "8 companies, after the first independent review", "third-real": "8 companies, scored for silence and invented numbers", "fourth-real": "8 companies, fit judged by stated facts only",
     "foreign-real": "8 companies, market with other tool, field and stage names", "products-real": "three products, 14 companies", "products-foreign": "three products, 14 companies, other tool, field and stage names",
     **{f"full32-{i}": "32 companies, three markets at once: the free model service refused most calls" for i in (5, 6, 7)}, "full32": "first runs with all 32 companies", "team": "32 companies, an earlier version",
     "final": "32 companies, the version before the last; that batch was stopped after seven runs", "solo": "same batch as `final`, one agent for every step", "no-checker-2": "same batch as `final`, checker switched off; the computer slept during this run", "no-checker": "same batch as `final`, checker switched off",
-    "companies-real": "copy of the client's market, 6 companies with several people", "practice-copy": "the client's practice week as we recorded it", **{f"week-{k}": f"market week `{k}`, written by a separate AI agent" for k in F["weeks"]}}
+    "companies-real": "copy of the client's market, 6 companies with several people", "practice-copy": "the client's practice week as we recorded it", **{f"week-{k}": f"market week `{k}`, written by a separate AI agent" for k in F["weeks"]},
+    **{f"{x}-{k}": f"market week `{k}`, written by a separate AI agent" + why for x, why in (("unread", ", first try"), ("calm", ""), ("new", ""), ("last", ""), ("first", ""), ("again", ", played again after a fix"), ("after-look", ", played again after a fix")) for k in F["weeks"]}}
 rows, renamed = [], []
 for f in folders:
     why = next((v for k, v in PURPOSE.items() if f.name.startswith(k)), "not described")

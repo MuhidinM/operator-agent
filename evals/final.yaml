@@ -20,6 +20,19 @@ weeks:                                   # written by separate AI agents told no
   careful: [week-careful-1, week-careful-2, week-careful-8, handin-careful]
   plain: [week-plain-1, handin-plain]     # plain and twists were written after commit 24f7fcb by a separate agent and first played on 4400746
   twists: [week-twists-1, handin-twists]
+  # Twelve more weeks from 25 and 26 December. The first name is the first try, played on the version of that hour; the causes were fixed before the next pair. Only bakers and transport were first played on the version we hand in.
+  signoff: [calm-signoff]
+  committee: [calm-committee, new-committee]
+  handover: [new-handover]
+  numbers: [new-numbers]
+  everyday: [last-everyday, first-everyday]
+  partners: [last-partners, again-partners]
+  harbour: [first-harbour]
+  market2: [first-market2]
+  letters: [unread-letters, after-look-letters]
+  offices: [unread-offices, after-look-offices]
+  bakers: [unread-bakers]
+  transport: [unread-transport]
 without:                                 # the same team with one agent switched off
   checker: [handin-no-checker-1, handin-no-checker-2, handin-no-checker-3]
   lead: [handin-no-lead-1, handin-no-lead-2, handin-no-lead-3]
