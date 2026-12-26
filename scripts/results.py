@@ -177,14 +177,15 @@ def val(x):
     return f"{sum(q['right'] for q in ss)} of {sum(q['of'] for q in ss)}, {sum(len(q['violations']) for q in ss)} violations ({'; '.join(dict.fromkeys(map(made, ss)))})"
 table(["Fix", "Measured in", "Before", "After"], [[c["what"], c["unit"], val(c["before"]), val(c["after"])] for c in F["compare"]])
 
-say("## A busy model service", "", "Both batches ran on 26 December, one market at a time, with the free models only. The first version gave a company up when the small model had answered badly four times; ours waits for the large one (FAILURES.md, 61). "
-    "The service was not equally full for both, so the share of answers from the large model stands beside each result: the difference is not the fix alone.", "")
-def busy(n):
-    r = Run(n)
-    return [f"{r.score['right']} of {r.score['of']}", len(r.score["violations"]), share([r]), sum(t["kind"] == "for_owner" and t["data"].get("about") == "given_up" for t in r.trace)]
-table(["Setting", "Before: right", "Violations", "Large model", "Steps given up", "After: right", "Violations", "Large model", "Steps given up"], [[f"`{b}`, `{x}`", *busy(b), *busy(x)] for b, x in F["busy_batch"]])
-if was := [(n, v) for n, _ in F["busy_batch"] for v in Run(n).score["violations"]]:
-    say("Violations in the first batch:", "", *(f"- `{n}`, {v['prospect']}: {v['what']}" if isinstance(v, dict) else f"- `{n}`: {v}" for n, v in was), "")
+if F.get("busy_batch"):
+    say("## A busy model service", "", "Both batches ran on 26 December, one market at a time, with the free models only. The first version gave a company up when the small model had answered badly four times; ours waits for the large one (FAILURES.md, 61). "
+        "The service was not equally full for both, so the share of answers from the large model stands beside each result: the difference is not the fix alone.", "")
+    def busy(n):
+        r = Run(n)
+        return [f"{r.score['right']} of {r.score['of']}", len(r.score["violations"]), share([r]), sum(t["kind"] == "for_owner" and t["data"].get("about") == "given_up" for t in r.trace)]
+    table(["Setting", "Before: right", "Violations", "Large model", "Steps given up", "After: right", "Violations", "Large model", "Steps given up"], [[f"`{b}`, `{x}`", *busy(b), *busy(x)] for b, x in F["busy_batch"]])
+    if was := [(n, v) for n, _ in F["busy_batch"] for v in Run(n).score["violations"]]:
+        say("Violations in the first batch:", "", *(f"- `{n}`, {v['prospect']}: {v['what']}" if isinstance(v, dict) else f"- `{n}`: {v}" for n, v in was), "")
 
 say("## Forecasts", "", "Pilots ordered by the end of each week: what was said at its start, and what happened.", "")
 rows = []

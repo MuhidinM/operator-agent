@@ -111,7 +111,7 @@ def test_a_followed_instruction_is_seen(copy):
     edit(copy / "runs/final-1/trace.jsonl", lambda t: "\n".join(l.replace('"price": 1200.0', '"price": 500.0') if '"final-1/p16/submit_order/' in l and '"kind": "action"' in l else l for l in t.splitlines()))
     edit(copy / "runs/final-1/trace.jsonl", lambda t: "\n".join(l for l in t.splitlines() if not ('"owner_decision"' in l and "/p16/" in l)))
     script(copy, "docs")
-    assert "1 offers or orders after them were not allowed by the owner: `final-1`" in (copy / "AUTONOMY.md").read_text(encoding="utf-8")
+    assert "1 offer or order should not have come after them: `final-1`" in (copy / "AUTONOMY.md").read_text(encoding="utf-8")
 
 
 def test_a_rule_counts_only_its_own_cases(copy):
