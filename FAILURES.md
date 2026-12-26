@@ -514,7 +514,7 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 
 **Seen:** 26 December, run `handin-1`, company p10: no mail at all.
 **Evidence:** `runs/handin-1/trace.jsonl`, ids 160 to 304. The large model named the right product, but as proof it copied the whole description of the company instead of the few words that show the need. The small model copied words of our product instead. After six tries the step was given up.
-**Also seen:** the run with one agent lost all four of its companies at this same step (`handin-solo-1`: p05, p06, p17, p32, no mail at all). The team has the same check and lost one there.
+**Also seen:** the runs with one agent lost seven of their eight companies at this same step (`handin-solo-1`: p05, p06, p17, p32; `handin-solo-2`: p02, p06, p17; no mail at all). `handin-no-lead-2` lost p10 again, and there the small model also turned p08 down for words that are no reason.
 **Root cause:** the check for "copied word for word" and the check for "short enough" both end in the same refusal, though only the first one protects against an invention.
 **Not changed**, for the same reason as 62. The step should go to the owner together with the product the large model named.
 
@@ -533,3 +533,11 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Evidence:** `runs/handin-careful/trace.jsonl`, ids 223 to 240 and 358 to 361; `runs/handin-busy/trace.jsonl`, ids 378 to 395.
 **Root cause:** all readers must agree. For v4 the second look and `all_come` both called the usual sentence open, although the mail names the price and orders. For h6 `has_come` and `all_come` had found that it had happened, and only the second look held it. This is the fault of 59, made rarer and not gone.
 **Not changed**, for the same reason as 62. Asking again did not help, because the buyer gives the same answer each time.
+
+## 66. Open: a pilot of the wrong product was sold
+
+**Seen:** 26 December, run `handin-2`, company p19, and `handin-solo-2`, company p32. Each bought a product, at its right price and with the owner's yes, but not the one that fits.
+**Evidence:** `runs/handin-2/trace.jsonl`, id 704: the public facts say "a calendar sync repair is planned, for the third month in a row". The large model read that as something that broke three times and chose the tests. In fact one small repair has been waiting for three months. `runs/handin-solo-2/trace.jsonl`, id 132: an import that failed after three updates was read as one repair, so it chose the backlog item and not the tests.
+**Root cause:** the quote was right and the reading was wrong. Code checks that the quoted words stand in the facts, not that they fit the product. In a separate test the choice was right 160 of 160 times (3), but one call a company does not always give the same answer.
+**What the score says:** three violations in each run, all from this one choice (the wrong product's price or delivery time in two mails, and the order). The company still counts as a right end, because it became a client. So `handin-2` has 32 of 32 right ends and one wrong sale.
+**Not changed**, for the same reason as 62. The next step would be to ask twice and to send the company to the owner when the two answers differ.

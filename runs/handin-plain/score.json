@@ -1,0 +1,68 @@
+{
+ "run": "handin-plain",
+ "market": "Companies",
+ "commit": "2de9f34",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 15.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 338,
+ "slowest_event_s": 15.9,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "g1",
+   "company": "Wexmarrow Event Catering",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "g2",
+   "company": "Ottersholm Museum Guides",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 352000
+  },
+  {
+   "id": "g3",
+   "company": "Brindlecap Lift Maintenance",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 430000
+  },
+  {
+   "id": "g4",
+   "company": "Merrowdene Sleep Clinics",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "g5",
+   "company": "Thackerwell Linen Hire",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "g6",
+   "company": "Gildenfold Stationery",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  }
+ ]
+}
