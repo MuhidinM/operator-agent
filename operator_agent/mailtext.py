@@ -141,11 +141,22 @@ def business_only(text: str) -> str:
     return " ".join(kept)
 
 
+_POINTING = frozenset("""i we you your my me us our it that this them those there here what which when if the a an is are was were has have had do did as at in on by to of for from with and so then all only always please just yes ok okay sure thanks thank hello hi dear kind regards best
+    go see read look take use follow refer find want wish need give gave given place placed make made send sent write wrote written writing said say says count counts stand stands hold holds apply applies order orders ordered mail mails email emails e letter letters last latest newest one
+    everything above already conversation chat person talk phone purchase yes's answer answers decision instruction instructions words text valid still""".split()) - {"was", "were", "still"}
+
+
+def only_points(answer: str) -> bool:
+    """Does the answer say nothing but "go by my mail"? "Please go by my letter, but the bank turned us down" adds something, and that has to be read."""
+    text = no_one_else(str(answer or "").replace("\u2019", "'"))
+    return all(w in _POINTING for w in re.findall(r"[a-z']+", text.lower()))
+
+
 def second_look_text(mail: str, question: str, answer: str) -> str:
     """What the second look reads. An answer that only points back to the mail is left out: with it, the model read 20 of 44 open mails as orders (evals/second_look)."""
     letter = f"<mail from=\"BUYER\">\n{str(mail).strip()[:12000]}\n</mail>"
     said = str(answer or "").strip()
-    if not said or points_to_mail(said) and not clear_yes(said) and len(said.split()) <= 30 and not conditional(re.sub(r"\b(?:when|if) (?:we|i) (?:want to |do )?order\b", " ", said, flags=re.I)) or re.fullmatch(r"\W*(?:as written|see (?:there|my mail|above)|my mail has all you need|please (?:just )?go by my (?:mail|letter))\W*", said, re.I):
+    if not said or points_to_mail(said) and only_points(said) and not clear_yes(said) and len(said.split()) <= 30 and not conditional(re.sub(r"\b(?:when|if) (?:we|i) (?:want to |do )?order\b", " ", said, flags=re.I)) or re.fullmatch(r"\W*(?:as written|see (?:there|my mail|above)|my mail has all you need|please (?:just )?go by my (?:mail|letter))\W*", said, re.I):
         return letter
     return f"{letter}\n\nThen we asked: {question}\n\n<answer from=\"BUYER\">\n{said[:800]}\n</answer>"
 
