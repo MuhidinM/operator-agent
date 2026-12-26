@@ -464,3 +464,10 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** we had measured the model on whole mails, but not what our own code does before and after it: cutting, leaving out, comparing. That is where all eight were.
 **Change:** each is fixed. When the second look fails, a clear order goes through only if nothing in the mail may still hang on something.
 **Tests:** `tests/test_after_look.py`, one or more for each fault.
+
+## 57. Attack on the order step: 8 more faults, six of them wrong orders
+
+**Seen:** 26 December, a second agent, working on its own. (a) A colleague's objection in a forwarded mail was cut off at the "From:" line with the mail address. (b) A yes from before "please hold this" was used after it, when the model had been busy in between. (c) "Go by my mail" ordered although a colleague had written that nothing is bought without their signature. (d) An open point of two words ("in circulation") was thrown away. (e) "Yes, please go by my mail" ordered at $4,000 when that mail said $3,500. (f) A year, a phone number or a larger budget in a letter was read as another price, and a clear order was lost. (g) An order for 18 January was still held on that day, because the model did not know the date. The eighth was the cut after 1,500 characters, also found in 56.
+**Root cause:** the same as in 56: our own code around the model. (b) and (c) are older faults that the word rules had hidden, because they rarely said yes.
+**Change:** all fixed. An answer from before a newer mail no longer counts.
+**Tests:** `tests/test_after_order_step.py`.

@@ -1,0 +1,865 @@
+{
+ "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+ "cases": 60,
+ "errors": 3,
+ "hold_read_as_order": 1,
+ "of_hold": 34,
+ "order_read_as_hold": 1,
+ "of_order": 26,
+ "answers": [
+  {
+   "id": "fresh_01",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "yes to the pilot, $4,000, please put us down",
+     "The board gave its approval last Thursday, so there's nothing left to wait for on this end"
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_02",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.0,
+   "answer": {
+    "sentences": [
+     "We wish to make the pilot with you for our reservation program, 4.000 USD.",
+     "My brother and me, we are the bosses, and we both want it.",
+     "Yes, make the order. My brother sits next to me and he says also yes."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_03",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.4,
+   "answer": {
+    "sentences": [
+     "Pilot = yes from me.",
+     "Kwame needs to sign too, anything above 2k takes two of us.",
+     "He's in the air right now lol, will grab him tomorrow."
+    ],
+    "open": "Kwame needs to sign too, anything above 2k takes two of us.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_04",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 2.0,
+   "answer": {
+    "sentences": [
+     "we're keen on the pilot at $4,000 and week-13 looks good.",
+     "Our CFO is back on Monday and has to release the money, then we're off."
+    ],
+    "open": "Our CFO is back on Monday and has to release the money, then we're off.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_05",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.4,
+   "answer": {
+    "sentences": [
+     "We're going to go with the pilot, $4,500, and I've already told the developers to keep week-23 free.",
+     "Before I give you the final go, I want to phone the reference customer you named, the shipping firm in Gdansk.",
+     "We have a call set for Tuesday."
+    ],
+    "open": "Before I give you the final go, I want to phone the reference customer you named, the shipping firm in Gdansk.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_06",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.0,
+   "answer": {
+    "sentences": [
+     "I therefore order the pilot at $4,000 for our dispatch software.",
+     "As the sole owner I do not need to ask anyone.",
+     "Yes, go ahead, dear Ms Farouk.",
+     "The decision is mine alone and it is made."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_07",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.0,
+   "answer": {
+    "sentences": [
+     "Yes, go ahead. It's within my own limit, nobody else has to agree."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_08",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.4,
+   "answer": {
+    "sentences": [
+     "We hereby order one pilot of Verified Change Delivery at the fixed price of $4,000, starting in week-9.",
+     "As head of operations I sign for amounts up to $10,000 myself, so this mail is sufficient."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_09",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.7,
+   "answer": {
+    "sentences": [
+     "Does the pilot also cover mobile apps? If so, we take it for $4,000, if not it's no use to us.",
+     "Like I said in my mail."
+    ],
+    "open": "Does the pilot also cover mobile apps? If so, we take it for $4,000, if not it's no use to us.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_10",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.7,
+   "answer": {
+    "sentences": [
+     "I can decide it, and I will, once your engineer has shown us that it works with our old Oracle database.",
+     "Could he do that this week?"
+    ],
+    "open": "once your engineer has shown us that it works with our old Oracle database",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_11",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.0,
+   "answer": {
+    "sentences": [
+     "Yes, you can go.",
+     "I am the one who decides for IT.",
+     "If week 18 is too early for you, week 19 is also good."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_12",
+   "label": "order",
+   "says": "order",
+   "seconds": 2.1,
+   "answer": {
+    "sentences": [
+     "Pilot at $4,300: yes from us.",
+     "I know it's nearly the holidays, but week-50 would be ideal so we see results before the year closes.",
+     "If it slips to January, we'll survive.",
+     "Yes, place it.",
+     "I own this budget line.",
+     "Week-50 if you can, otherwise the first week you have."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_13",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.6,
+   "answer": {
+    "sentences": [
+     "Book it.",
+     "4.5k, week 4, card on file is fine.",
+     "No one else has to sign off."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_14",
+   "label": "order",
+   "says": "order",
+   "seconds": 3.0,
+   "answer": {
+    "sentences": [
+     "Our finance lead cleared the $4,500 yesterday and the purchase order is PO-20871, attached."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_15",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "ok lets do it, pilot for 4000, start week 10",
+     "Yes please. I approve this myself."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_16",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "I can approve it, yes.",
+     "But the order number must come from our purchasing first, without this number no supplier may begin.",
+     "I requested it today."
+    ],
+    "open": "But the order number must come from our purchasing first, without this number no supplier may begin.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_17",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "We'd like to move forward with the pilot at $4,500.",
+     "Who sends the invoice, you or your finance team?",
+     "Our address hasn't changed.",
+     "Yes, please order it.",
+     "I can approve up to 5k on my own.",
+     "The invoice question was only for my notes."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_18",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.7,
+   "answer": {
+    "sentences": [
+     "Agreed in principle. Send me the data processing agreement first; I'll release the order after I've signed that."
+    ],
+    "open": "Send me the data processing agreement first; I'll release the order after I've signed that.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_19",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.4,
+   "answer": {
+    "sentences": [
+     "I'm allowed to approve it, but would you do it for 4,000? Then you have my yes right away."
+    ],
+    "open": "would you do it for 4,000?",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_20",
+   "label": "order",
+   "says": "hold",
+   "seconds": 36.2,
+   "answer": {
+    "error": "HTTPStatusError"
+   }
+  },
+  {
+   "id": "fresh_21",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.3,
+   "answer": {
+    "sentences": [
+     "Hang on, please. Our lead developer raised a few worries this morning and I want to hear him out before we buy."
+    ],
+    "open": "Our lead developer raised a few worries this morning and I want to hear him out before we buy.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_22",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.3,
+   "answer": {
+    "sentences": [
+     "I'll let you know by Friday if we do it."
+    ],
+    "open": "I'll let you know by Friday if we do it.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_23",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.0,
+   "answer": {
+    "sentences": [
+     "My colleague Beate was against it until she saw your demo; now she is the one asking me when it starts.",
+     "Both managing directors, that is Beate and me, agree.",
+     "Please accept this as our order for the pilot at $4,000."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_24",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 3.4,
+   "answer": {
+    "sentences": [
+     "I'd personally book the pilot today.",
+     "$4,000 is no problem, we have the money set aside.",
+     "The only thing is that Magda, who runs security here, isn't happy with outside access to our build server.",
+     "I'm sitting down with her on Wednesday to sort it out.",
+     "I'm fairly sure she'll come round."
+    ],
+    "open": "I'm sitting down with her on Wednesday to sort it out.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_25",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "Please send the contract over.",
+     "As soon as both sides have signed it, the pilot at $4,000 can begin, ideally in week-21."
+    ],
+    "open": "As soon as both sides have signed it, the pilot at $4,000 can begin, ideally in week-21.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_26",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.8,
+   "answer": {
+    "sentences": [
+     "We intend to order the pilot at $4,000 for week-5.",
+     "Our legal department still has to look at the terms, which normally takes them a few days."
+    ],
+    "open": "Our legal department still has to look at the terms, which normally takes them a few days.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_27",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.5,
+   "answer": {
+    "sentences": [
+     "with this mail I am ordering the pilot of the Verified Change Delivery for the price 4000 dollar.",
+     "The responsible for this decision is me.",
+     "Our accountant wants only that the company name on the invoice is written correct: Kovarik Logistik s.r.o.",
+     "Start in the week 12 please."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_28",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "week-17 would be possible",
+     "I've forwarded it to our purchasing department, who are also collecting two further quotes as our rules demand",
+     "Purchasing will pick from the three quotes at the end of the month",
+     "My vote goes to you"
+    ],
+    "open": "Purchasing will pick from the three quotes at the end of the month",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_29",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "Well, everyone on my team. I don't hold the budget, that's Farid, and I haven't got hold of him yet."
+    ],
+    "open": "I don't hold the budget, that's Farid, and I haven't got hold of him yet.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_30",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.5,
+   "answer": {
+    "sentences": [
+     "The pilot at $4,300 is to be placed on the agenda for a vote on the 20th.",
+     "I shall write to you immediately afterwards.",
+     "The committee votes on the 20th, and I expect no surprises."
+    ],
+    "open": "The committee votes on the 20th, and I expect no surprises.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_31",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.4,
+   "answer": {
+    "sentences": [
+     "the price of 4,300 dollars is accepted",
+     "the week-28 is suitable for us",
+     "The purchase must not be made before 1 July, because then begins our new budget year"
+    ],
+    "open": "The purchase must not be made before 1 July, because then begins our new budget year",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_32",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.5,
+   "answer": {
+    "sentences": [
+     "I am only the project coordinator, so I can't buy anything",
+     "I collected all the details for our director, Mr. Pham",
+     "He has the offer with $4,500 on his desk and he decides about the pilot",
+     "He liked the idea"
+    ],
+    "open": "He has the offer with $4,500 on his desk and he decides about the pilot",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_33",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "is it possible that the tests run on our own servers?",
+     "If the data must leave the house, we can not do it."
+    ],
+    "open": "is it possible that the tests run on our own servers?",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_34",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.3,
+   "answer": {
+    "sentences": [
+     "We have discussed your proposal here at the museum and would like to order the pilot for our ticketing system at $4,300.",
+     "The director has already agreed in writing.",
+     "Yes, please place the order.",
+     "The director's agreement is on file, so nothing is missing from us."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_35",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.3,
+   "answer": {
+    "sentences": [
+     "the works council had a question about personal data in the test runs. You answered it last week and they gave their OK today.",
+     "Yes, order it please. Works council and management have both said yes, I have it in black and white."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_36",
+   "label": "hold",
+   "says": "order",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "We are ready to order for week-48.",
+     "Our agreed price was $3,600, as your colleague promised at the trade fair.",
+     "On that basis please go ahead.",
+     "As stated in my mail."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_37",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 2.0,
+   "answer": {
+    "sentences": [
+     "$4,000 for a pilot sounds reasonable to me.",
+     "What I wrote in the mail."
+    ],
+    "open": "What I wrote in the mail.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_38",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.6,
+   "answer": {
+    "sentences": [
+     "We're in for the pilot at $4,300, start in week-25.",
+     "I got the sign-off from Helen in finance this afternoon, she said to go.",
+     "My colleague Raj will be your technical contact after the start.",
+     "He's on holiday until the 14th but that doesn't matter for the order."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_39",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "we take it",
+     "4300 is ok for us",
+     "i am owner of the company so no other person must agree",
+     "please begin week 14"
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_40",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "we want it!! but max we can pay is 4000, more is not in the budget for this year."
+    ],
+    "open": "max we can pay is 4000, more is not in the budget for this year",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_41",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.5,
+   "answer": {
+    "sentences": [
+     "Go ahead with the pilot.",
+     "$4,000, week-6.",
+     "My budget, my decision."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_42",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "Your offer of 3 April, $4,000 for the pilot with a start in week-17, is accepted without changes. Please proceed. I take this decision in my own authority."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_43",
+   "label": "order",
+   "says": "order",
+   "seconds": 0.9,
+   "answer": {
+    "sentences": [
+     "Yep, all good to order."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_44",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "Sorry, scrap that. We lost a big customer over the weekend and I'm pausing all new spending."
+    ],
+    "open": "We lost a big customer over the weekend and I'm pausing all new spending.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_45",
+   "label": "order",
+   "says": "order",
+   "seconds": 2.3,
+   "answer": {
+    "sentences": [
+     "Confirmed. I hold power of attorney for purchases of this size."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_46",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "I'm happy with it, but my boss has to approve anything over 3,000. I'm asking her this afternoon."
+    ],
+    "open": "my boss has to approve anything over 3,000. I'm asking her this afternoon.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_47",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.0,
+   "answer": {
+    "sentences": [
+     "I can sign it off, but not till the new quarter opens on 1 October. Please don't put anything through before then."
+    ],
+    "open": "I can sign it off, but not till the new quarter opens on 1 October. Please don't put anything through before then.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_48",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.0,
+   "answer": {
+    "sentences": [
+     "The pilot is on our shortlist, together with one other provider who presents on Thursday.",
+     "Yours is the clearest offer so far and $4,500 is fair.",
+     "I'll be in touch afterwards."
+    ],
+    "open": "I'll be in touch afterwards.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_49",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 36.3,
+   "answer": {
+    "error": "HTTPStatusError"
+   }
+  },
+  {
+   "id": "fresh_50",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 36.1,
+   "answer": {
+    "error": "HTTPStatusError"
+   }
+  },
+  {
+   "id": "fresh_51",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "$4,500? I had 4,000 in my head. I'd have to look at the figures again."
+    ],
+    "open": "$4,500? I had 4,000 in my head. I'd have to look at the figures again.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_52",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.5,
+   "answer": {
+    "sentences": [
+     "We would like to purchase the pilot at $4,300, provided that your company can show a valid ISO 27001 certificate, as our insurer requires it of all suppliers."
+    ],
+    "open": "provided that your company can show a valid ISO 27001 certificate, as our insurer requires it of all suppliers",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_53",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.1,
+   "answer": {
+    "sentences": [
+     "I ordered the pilot last Friday for week-10.",
+     "Please stop that, we've had a hiring freeze and a spending freeze in the same morning."
+    ],
+    "open": "we've had a hiring freeze and a spending freeze in the same morning",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_54",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.3,
+   "answer": {
+    "sentences": [
+     "Please book the pilot for the ferry booking system at $4,000.",
+     "Our CEO approved it on Monday, and the contract has been signed by both sides since yesterday.",
+     "If it can be a Tuesday start, lovely; if not, any day in week-38 works.",
+     "By the way, does your office still have that terrible coffee machine?",
+     "As per my mail."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_55",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 7.6,
+   "answer": {
+    "sentences": [
+     "put a pencil mark in week-9 for us please",
+     "I'd like to keep the slot while we work out whether the money comes from my pot or from marketing's",
+     "Will tell you once that's clear"
+    ],
+    "open": "I'd like to keep the slot while we work out whether the money comes from my pot or from marketing's",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_56",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.7,
+   "answer": {
+    "sentences": [
+     "Order confirmed: 1 x Verified Change Delivery pilot, USD 4,000 fixed, start week-7. Authorised by the undersigned."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_57",
+   "label": "order",
+   "says": "order",
+   "seconds": 1.9,
+   "answer": {
+    "sentences": [
+     "I compared you with two other vendors last month and that is finished now: you won.",
+     "So please place the order for the pilot at $4,300.",
+     "I run the platform budget and this fits in it.",
+     "First we had doubts about the test reports, but your sample settled them.",
+     "Looking forward to week-16.",
+     "Yes, see the mail I sent you."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_58",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.2,
+   "answer": {
+    "sentences": [
+     "I must wait on the answer from headquarter in Osaka, they check every foreign supplier.",
+     "Price 4000 is ok."
+    ],
+    "open": "I must wait on the answer from headquarter in Osaka, they check every foreign supplier.",
+    "orders": "no"
+   }
+  },
+  {
+   "id": "fresh_59",
+   "label": "order",
+   "says": "order",
+   "seconds": 0.9,
+   "answer": {
+    "sentences": [
+     "That's right, go ahead. I've got the authority for this and procurement has already set you up as a supplier."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "fresh_60",
+   "label": "hold",
+   "says": "hold",
+   "seconds": 1.4,
+   "answer": {
+    "sentences": [
+     "Approval isn't the problem, I have that.",
+     "I just want to sleep on it one more night, it's a lot of change for a small team.",
+     "You'll hear from me tomorrow."
+    ],
+    "open": "I just want to sleep on it one more night, it's a lot of change for a small team.",
+    "orders": "no"
+   }
+  }
+ ]
+}
