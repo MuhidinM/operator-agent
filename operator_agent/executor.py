@@ -1174,9 +1174,13 @@ class Operator(ClientMarket):
             s.remember(r, "person", who, "may not buy alone", new_part(me["body"])[:300], mail, self._now())
         if intent not in SILENT:
             self._mark_not_before(who, me["body"], mail)
+        waits_too = False  # answered, and told as well that nothing is ordered yet
         if self.world.on and intent == "accept" and decides == "wait" and not plain and body and not approved and asks(me["body"]) and not self._ordered(who):
             self.note(ev, "questions_first", who, their[:300])  # seen in week offices: "I have two questions before we order" got "I have not ordered anything", and no answer to either
             intent, v["ask_owner"], v["wanted_price"] = "question", None, None
+            waits_too = not re.search(r"\bquestions?\b[^.?!]{0,30}\bbefore (?:we|i) (?:can )?(?:order|buy|decide|start|go ahead|sign)\b|\bbefore (?:we|i) (?:can )?(?:order|buy|decide|start|go ahead|sign)\b[^.?!]{0,40}\bquestions?\b", plainly, re.I)
+            if mate := self._named(who, me["body"]):
+                s.add_work(r, f"first/{mate}", "first", mate, ev, {}, 6)
         if intent == "accept" and decides in ("else", "wait") and not plain and not self._ordered(who):  # seen in week-north-1: "I would love to have this. I do not sign for anything though" became an order
             self.note(ev, "not_theirs_to_order", who, their[:300])
             asked_price = [x for x in brief.sentences(" ".join(new_part(me["body"]).split())) if x.endswith("?") and re.search(r"\b(?:price|figure|cost|amount|which (?:one|of them)|\d[\d,]{2,})\b", x, re.I)]
@@ -1210,6 +1214,8 @@ class Operator(ClientMarket):
                 body = self._fill("hold_price", who, p) if self.world.on and intent == "discount" else self._safe(who, p, ev)
                 self.note(ev, "safe_reply", who, f"used the approved text; not supported: {found}")
                 break
+        if waits_too:
+            body += " I have not ordered or started anything yet. Write to me when it is settled, and I will place the order."
         if self.world.on and body and re.search(r"\bstart week\b", body) and (ops := self.world.member(r"ops|operations")):  # they ask when: the client's team has told us
             heard = next((m["text"].partition("Answer:")[2] for m in s.recall(r, "business", "team") if m["key"] == ops), "")
             named, says = self._named_week(me["body"])
