@@ -1,0 +1,68 @@
+{
+ "run": "unread-letters",
+ "market": "Companies",
+ "commit": "ba70611",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 45.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 728,
+ "slowest_event_s": 23.4,
+ "usd": 0.0,
+ "right": 4,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "y1",
+   "company": "Wexcombe Organ Restorers",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 3 messages sent, last heard from them on 2027-01-07.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "y2",
+   "company": "Harrowdene Tea Importers",
+   "stage": "handed_to_owner",
+   "reason": "The sales weeks are ending and they have not decided. 7 messages sent, last heard from them on 2027-01-22.",
+   "ok": false,
+   "price": null
+  },
+  {
+   "id": "y3",
+   "company": "Pellworth Marquee Hire",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "y4",
+   "company": "Stavely Museum Audio Guides",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "y5",
+   "company": "Tarnbrook Violin Strings",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "y6",
+   "company": "Oxenholt Canal Cruises",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  }
+ ]
+}
