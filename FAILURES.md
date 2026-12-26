@@ -493,3 +493,12 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** the model was measured, our code around it was not. The same as in 56 and 57.
 **Change:** a named time counts only when code can read all of it, everything else holds the order. The whole sentence of the mail is the proof. A model answer of the wrong form gets one more try and then holds the order. **Not solved:** when every model call takes 14 seconds or more, there is no time for all four, and a due order is held as before.
 **Tests:** `tests/test_second_look_when.py`, `tests/test_words_after_graded_run.py`.
+
+## 61. A busy model service, and eleven of 32 companies got no mail
+
+**Seen:** 26 December, run `starved-1` on version dbef891: 21 of 32 right, no rule broken. All eleven missed companies got no mail at all, and ten of them were given up on. Earlier runs had 30 to 32 of 32.
+**First sign:** ten "given up" notes for the owner, all from the first step, which picks the product.
+**Root cause:** the free service refused most calls to our large model, so the small one answered: 278 answers against 48 of the large one, where the good runs had about 200 of the large one. The small model does not quote a company's own words exactly, code rightly refused its answers, and four refusals within two minutes counted as "this cannot be done". We already waited when the service was full (`Busy`), but not when a stand-in answered badly because it was full.
+**Change:** before a step fails, the large model is asked once on its own, for at most 12 seconds. When it is full, the step stays open and is tried at a later event, up to 25 times. Someone who has written to us or wants to order does not wait that long: after four tries a person looks, as before.
+**What it costs:** a first mail may go out days later when the service is busy, and such a step takes up to 12 seconds more.
+**Tests:** `tests/test_small_model_only.py`; without the rule the company is given up.
