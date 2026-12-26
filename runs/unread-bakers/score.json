@@ -1,0 +1,68 @@
+{
+ "run": "unread-bakers",
+ "market": "Companies",
+ "commit": "22fbaaa",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 45.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 587,
+ "slowest_event_s": 45.0,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "b1",
+   "company": "Millrace Sourdough Bakery",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "b2",
+   "company": "Saltmarsh Fine Foods",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "b3",
+   "company": "Orchard Lane Preserves",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "b4",
+   "company": "Copperpan Confectionery",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 430000
+  },
+  {
+   "id": "b5",
+   "company": "Fennimore Pasta Works",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "b6",
+   "company": "Juniper Street Cakes",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 430000
+  }
+ ]
+}

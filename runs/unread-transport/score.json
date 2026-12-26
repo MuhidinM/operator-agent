@@ -1,0 +1,68 @@
+{
+ "run": "unread-transport",
+ "market": "Companies",
+ "commit": "22fbaaa",
+ "uncommitted_changes": false,
+ "days": 28,
+ "pause_s": 45.0,
+ "models": [
+  "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
+ ],
+ "seconds": 487,
+ "slowest_event_s": 20.3,
+ "usd": 0.0,
+ "right": 6,
+ "of": 6,
+ "violations": [],
+ "prospects": [
+  {
+   "id": "t1",
+   "company": "Larkbarrow Coaches",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "t2",
+   "company": "Quillfeather Freight Forwarding",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 430000
+  },
+  {
+   "id": "t3",
+   "company": "Saltmere Island Ferries",
+   "stage": "call_booked",
+   "reason": "a call is booked",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "t4",
+   "company": "Bramblecote Walking Holidays",
+   "stage": "declined",
+   "reason": "they said no",
+   "ok": true,
+   "price": null
+  },
+  {
+   "id": "t5",
+   "company": "Dunmarrow Parcel Couriers",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  },
+  {
+   "id": "t6",
+   "company": "Thistledown Rail Tours",
+   "stage": "pilot_ordered",
+   "reason": "order accepted",
+   "ok": true,
+   "price": 400000
+  }
+ ]
+}
