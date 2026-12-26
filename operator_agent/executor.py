@@ -1242,7 +1242,10 @@ class Operator(ClientMarket):
                 answer = said and "\n\n" + said
         c = s.contact(r, who)
         if self.world.on and c["lead"] and intent != "stop" and not maybe_stop and s.one("select 1 from contacts where run_id=? and lead=? and contact<>? and stopped=1", r, c["lead"], who):
-            await self._act("record_inbound", who, mail, {"note": f"Wrote to us on their own: {new_part(me['body'])[:500]}"}, ev)
+            # once for each person: a second entry was a "duplicate side effect" in graded run 2. Again only when the first was refused, or after a further stop there
+            stop = s.one("select max(a.created) as at from actions a join contacts x on x.run_id=a.run_id and x.contact=a.contact where a.run_id=? and x.lead=? and a.kind='record_stop'", r, c["lead"])["at"] or 0
+            if not s.one("select 1 from actions where run_id=? and contact=? and kind='record_inbound' and state not in ('refused','unsettled') and created>? and key not like ?", r, who, stop, f"%/{mail}"):
+                await self._act("record_inbound", who, mail, {"note": f"Wrote to us on their own: {new_part(me['body'])[:500]}"}, ev)
         if intent == "not_interested" and self.world.on and not maybe_stop and IF_NO.search(new_part(me["body"]).replace("\u2019", "'")) and s.one("select 1 from actions where run_id=? and contact=? and kind='offer' and state='waiting'", r, who):
             intent, body = "unclear", ""  # seen in week numbers: "With the 15% we'd do it, without it we won't". The owner has not decided yet, so this is no refusal yet
         booked, state = "", ""

@@ -471,3 +471,25 @@ A "no" that hangs on the owner's decision waits for that decision. **Tests:** `t
 **Root cause:** the same as in 56: our own code around the model. (b) and (c) are older faults that the word rules had hidden, because they rarely said yes.
 **Change:** all fixed. An answer from before a newer mail no longer counts.
 **Tests:** `tests/test_after_order_step.py`.
+
+## 58. The same person entered in the CRM twice: 99 instead of 100
+
+**Seen:** 26 December, graded run 2 (`evidence/simhours/graded-2.md`), "duplicate side effect" on MW-16 and MW-18. A contact had opted out, her engineer wrote to us twice, and both times we recorded that he had written on his own.
+**Root cause:** the key of that action was the mail, so a second mail was a new action. What must happen once was "this person has come to us", not "this mail has come". In graded run 1 he was entered once only because his first mail had gone to the owner.
+**Change:** the key is the person, and a further stop at that company opens it again.
+**Tests:** `test_a_person_who_writes_twice_is_entered_once`; it fails on the old code.
+
+## 59. The second look held orders that were due, and our first fix would have placed twelve wrong ones
+
+**Seen:** 26 December, weeks `busy`, `careful` and `twists`: five clear orders were held. The buyers say "My yes comes by mail, in week-4 and no sooner", also after that mail has come, and the second look (54) read the sentence as open.
+**Root cause:** we had measured the second look on mails where the word rules were wrong, and not on those where they were right.
+**First fix, thrown away:** a word rule that knew such sentences. All 1,823 tests passed. Two reviewers then found twelve orders it would have placed too early, for example "a week after the fair" on the day the fair ended.
+**Change:** an agent copies from the mail the words that show it has happened, code checks the copy, the dates, the price, newer mails and colleagues, and a second agent, which sees only the copied words, names what they do not show. On 58 cases that must wait it placed none too early; of 35 clear ones it freed 27 (`evals/second_look/README.md`). The rest are still held, and we ask once more.
+**Tests:** `tests/test_second_look_when.py`, in both directions.
+
+## 60. Attack on 58 and 59 before the merge: 13 faults, nine of them wrong orders
+
+**Seen:** 26 December, two reviewers and a third who tried to refute them. (a) Our code told the second agent false calendar facts: "in the first week of February" and "after week-1" counted as reached in week-1 of January. (b) Only the copied words were checked, not the sentence they stand in: "nobody believes that the fair is over" counted as proof. (c) A sentence that the model called harmless brought its own invented proof. (d) An open point in the mail was dropped when it was named together with one from the answer. (e) An answer of odd form ended in a program error, and the buyer got no letter. (f) The new key for 58 lost a person whose first entry was refused.
+**Root cause:** the model was measured, our code around it was not. The same as in 56 and 57.
+**Change:** a named time counts only when code can read all of it, everything else holds the order. The whole sentence of the mail is the proof. A model answer of the wrong form gets one more try and then holds the order. **Not solved:** when every model call takes 14 seconds or more, there is no time for all four, and a due order is held as before.
+**Tests:** `tests/test_second_look_when.py`, `tests/test_words_after_graded_run.py`.

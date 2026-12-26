@@ -6,14 +6,15 @@ because the brief page is not updated; decisions are looked up as well as waited
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
 
 from . import brief
-from .llm import BadAnswer, ModelError
-from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, may_hang, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
+from .llm import BadAnswer, Busy, ModelError
+from .mailtext import _ON, named_date, not_before, asks, asks_for_call, clear_yes, conditional, mail_to_come, new_part, only_a_no, plain_yes, points_to_mail, nothing_open, come_facts, judged_all, has_come_text, all_come_text, may_hang, second_look_text, business_only, start_wish, their_signer, wants_stop, who_decides, without_past_dates
 from .policy import amounts, quoted
 from .registry import when
 from .world import WorldError, items
@@ -511,7 +512,7 @@ class ClientMarket:
                 return verdict
         come = f"\n\nToday is {self._today().day} {self._today():%B %Y}." if named_date(mail, self._today()) else ""  # "place our order on 18 January", read on 18 January
         try:
-            v = await self.agents.run("second_look", f"look/{who}/{d['mail_id']}/{p.price:g}", event_id, min(self.end, time.monotonic() + 40), contact=who, buyer=second_look_text(mail, q, said) + come)
+            v = await self.agents.run("second_look", f"look/{who}/{d['mail_id']}/{p.price:g}/{hashlib.sha1(said.encode()).hexdigest()[:8]}", event_id, min(self.end, time.monotonic() + 40), contact=who, buyer=second_look_text(mail, q, said) + come)
         except BadAnswer:
             return "unclear" if verdict == "yes" and may_hang(start_wish(mail)[0]) else verdict
         except ModelError:
@@ -525,11 +526,38 @@ class ClientMarket:
             return "yes"
         flat = lambda t: " ".join(re.findall(r"\w+", str(t or "").lower()))
         pieces = [flat(x) for y in (v["open"] if isinstance(v["open"], list) else [v["open"]]) for x in re.split(r"[;|\n\u2026]+|\.{3}|(?<=[.?!])\s+|\"", str(y or ""))]  # two open points are often copied as a list, or with "..." between them
-        if verdict == "yes" and any(len(x.split()) >= 2 and x in flat(f"{mail} {said}") for x in pieces):  # only words that are really theirs can stop an order
+        theirs = [x for x in pieces if len(x.split()) >= 2 and x in flat(f"{mail} {said}")]  # only words that are really theirs can stop an order
+        if verdict == "yes" and theirs and all(x in flat(said) for x in theirs) and await self._come_true(who, p, d, event_id, mail, said):
+            return "yes"
+        if verdict == "yes" and theirs:
             self.note(event_id, "second_look", who, f"the word rules said 'yes', the second look found this open: {str(v['open'])[:300]}")
             d["doubt"] = "open"
             return "unclear"
         return verdict
+
+    async def _come_true(self, who, p, d, event_id, mail, said) -> bool:
+        """Seen in weeks busy, careful and twists: "My yes comes by mail, in week-4 and no sooner", said after that mail had come. An agent copies from the mail what shows that it has happened, code checks the copy, and the mail alone may leave nothing open."""
+        if len(mail) > 12000 or self._doubt(who, days=False) and not self._is_settled(mail) or any(i != "accept" for i in self._newer(who, d["mail_id"])) or not self._price_fits(who, p, d, self._their_letter(d)):
+            return False
+        today, week = self._today(), self._day() // 7 + 1
+        end, key = min(self.end, time.monotonic() + 40), f"{who}/{d['mail_id']}/{p.price:g}/{today.isoformat()}/{hashlib.sha1(said.encode()).hexdigest()[:8]}"
+        try:
+            v = await self.agents.run("has_come", f"come/{key}", event_id, end, contact=who, buyer=has_come_text(mail, said, today, week), check=judged_all(said))
+            facts = come_facts(v, said, mail, today, week)
+            if facts is None:
+                return False
+            rest = await self.agents.run("all_come", f"come/{key}/all", event_id, end, contact=who, buyer=all_come_text(facts, said, today, week))
+            if rest["missing"] is not None or not isinstance(rest["waits"], list) or any(not isinstance(x, dict) or x.get("shown_by") is None for x in rest["waits"]):
+                return False
+            alone = await self.agents.run("second_look", f"look/{key}/mail", event_id, end, contact=who, buyer=second_look_text(mail, "", "") + f"\n\nToday is {today.day} {today:%B %Y}.")
+        except Busy:
+            raise  # the order waits and is tried again
+        except ModelError:
+            return False  # also when it took too long: they get our letter, and nobody waits for days
+        if not nothing_open(alone):
+            return False
+        self.note(event_id, "second_look", who, f"what they wait for has come, by their own mail: {said[:200]}")
+        return True
 
     async def _agrees_by_words(self, who, p, d, event_id, weeks) -> str:
         """The price said plainly, and what they answer: yes, no, unclear, or later when nobody has answered yet. A model that is busy raises, and the order waits."""

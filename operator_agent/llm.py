@@ -16,7 +16,7 @@ import httpx
 MODELS = os.environ.get("AGENT_MODELS", "nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3.5-lightning-30b-a3b").split(",")
 CAP_USD = float(os.environ.get("AGENT_CAP_USD", "3"))
 
-FIRST_ONLY = {"second_look"}  # asked of the first model alone: its reading may place an order, and only that model was measured for it (evals/second_look)
+FIRST_ONLY = {"second_look", "has_come", "all_come"}  # asked of the first model alone: its reading may place an order, and only that model was measured for it (evals/second_look)
 
 
 class ModelError(Exception):

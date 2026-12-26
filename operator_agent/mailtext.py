@@ -299,6 +299,121 @@ def named_date(text, today):
         return None
 
 
+def in_sentences(text: str) -> list[str]:
+    return [x for x in re.split(r"(?<=[.?!;])\s+|\n+", str(text or "").strip()) if re.search(r"\w", x)]
+
+
+def _day_and_week(today, week: int) -> str:
+    return f"Today is {today:%A}, {today.day} {today:%B %Y}, in week-{week}."
+
+
+def all_come_text(facts: list, answer: str, today, week: int) -> str:
+    """What the second reader sees: the day, their words, and only what our code has checked."""
+    facts = facts + ["they have told us all of this in a mail or letter of their own, and it says yes: a yes in writing has come"]
+    return _day_and_week(today, week) + f"\n\n<they-said from=\"BUYER\">\n{answer.strip()}\n</they-said>\n\n<facts>\n" + "\n".join(f"- {x}" for x in dict.fromkeys(facts)) + "\n</facts>"
+
+
+def has_come_text(mail: str, answer: str, today, week: int) -> str:
+    """What the agent `has_come` reads: the day, the mail, and their answer sentence by sentence."""
+    return f"{_day_and_week(today, week)}\n<mail from=\"BUYER\">\n{str(mail).strip()[:12000]}\n</mail>\n\n<answer from=\"BUYER\">\n" + "\n".join(f"{n}. {x}" for n, x in enumerate(in_sentences(answer), 1)) + "\n</answer>"
+
+
+_WAITS = re.compile(r"\b(?:until|till|before|after\w*|once|as soon as|when\w*|while|during|unless|if|first|not (?:yet|earlier|sooner)|no sooner|week|month)\b", re.I)
+_SOMEBODY = re.compile(r"\b(?:board|boss|cfo|ceo|cto|ciso|director|manager|management|committee|council|partners?|lawyers?|legal|finance|auditors?|procurement|purchasing|bank|colleagues?|he|she|they|suppliers?|offers?|discount|cheaper|compar\w*|consider\w*|unsure|not sure|cancel\w*)\b", re.I)
+_AHEAD = re.compile(r"\b(?:will|shall|next|coming|still|until|till|soon|not|never|nobody|no one|none|\w+n't|hardly|almost|nearly|before|tomorrow|later|wish|doubt\w*|believe\w*|hope\w*|expect\w*|should|would|could|might|may be|maybe|perhaps|going to|plan\w*|if|once|as soon as|when\w*|unless)\b", re.I)
+_SOME_DAY = re.compile(rf"\b(?:next|end of|later|another|tomorrow|tonight|soon|fortnight|quarter|spring|summer|autumn|fall|winter|christmas|easter|new year)\b|\b(?:the|this|that) (?:month|quarter|year)\b|\b(?:week|month|quarter|year)(?:'s)? end\b|\bnot this (?:week|month|quarter|year)\b|\b(?:{'|'.join(_DAYS)})\b|\b(?:days?|weeks?|months?) (?:after|later|from|past)\b|\b\d{{1,4}}[./]\d{{1,2}}\b|\b\d{{4}}-\d|\bthe \d{{1,2}}(?:st|nd|rd|th)\b(?!\s+(?:of\s+)?(?:{'|'.join(_MONTHS)}|week))", re.I)
+_ORDINAL = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6}
+_TIME = re.compile(rf"\bweek[- ]?(?P<w>\d{{1,2}})\b|\b(?P<o>{'|'.join(_ORDINAL)}) week\b(?P<of>\s+(?:of|in)\b)?|(?:{_ON.pattern})(?P<y>,?\s+\d{{4}}\b)?", re.I)
+_ONLY_TIME = set("my our i we yes comes come by mail letter email in on at from the of is that thats this it its s and no not sooner earlier before until then only give gives send sends you some time sometime around please go ahead price sure okay ok so as writing written conversation order orders place onwards starting sorry am".split())
+
+
+def _times(text: str, today, week: int):
+    """The days and weeks named here: (True, what our calendar says) when all are reached, (False, []) when one is not or we cannot tell, (None, []) when none is named."""
+    from datetime import date
+    if _SOME_DAY.search(text):
+        return False, []
+    said = []
+    for m in _TIME.finditer(text):
+        after = bool(re.search(r"\b(?:after|past|over)\s+(?:the\s+)?$", text[:m.start()], re.I) or re.match(r"\s*(?:(?:is|are|has|have|was)\b|(?:over|past|done|behind|ends?|ended)\b)", text[m.end():], re.I))  # "after week-1", "week-1 is over"
+        if m["w"] or m["o"]:
+            n = int(m["w"] or _ORDINAL[m["o"].lower()])
+            if m["of"] or not (n < week or n == week and not after):  # "the first week of February" is not week 1 of these weeks
+                return False, []
+        else:
+            month = _MONTHS.index((m["m1"] or m["m2"]).lower()) + 1
+            try:
+                day = date(int(m["y"].strip(" ,")) if m["y"] else today.year + (month < today.month - 6) - (month > today.month + 6), month, int(m["d1"] or m["d2"]))
+            except ValueError:
+                return False, []
+            if not (day < today or day == today and not after):
+                return False, []
+        said.append(f"our calendar: {m[0].strip()} has come")
+    if re.search(rf"\b(?:{'|'.join(x for x in _MONTHS if x not in ('march', 'may'))})\b|\b(?:March|May)\b", _TIME.sub(" ", text), re.I if not re.search(r"\b(?:may|march)\b", text) else 0):
+        return False, []  # a month without a day
+    return (True, said) if said else (None, [])
+
+
+def judged_all(answer: str):
+    """The answer of `has_come` must have one entry of the right form for each sentence. Raises ValueError, and the agent gets one more try."""
+    count = len(in_sentences(answer.replace("\u2019", "'")))
+
+    def check(v):
+        rows = v.get("sentences") if isinstance(v, dict) else None
+        if not isinstance(rows, list) or not all(isinstance(x, dict) and type(x.get("n")) is int and isinstance(x.get("kind"), str) and isinstance(x.get("mail_says"), (str, type(None))) and isinstance(x.get("state"), (str, type(None))) for x in rows):
+            raise ValueError("sentences must be a list of objects with n (a number), kind, awaits, mail_says and state")
+        if sorted(x["n"] for x in rows) != list(range(1, count + 1)):
+            raise ValueError(f"there must be exactly one entry for each of the {count} sentences of the answer")
+    return check
+
+
+def come_facts(v: dict, answer: str, mail: str, today, week: int) -> list | None:
+    """Code checks what the agent found. None: something is open or cannot be shown. Otherwise the facts: whole sentences of the mail, and what our calendar says."""
+    answer, mail = answer.replace("\u2019", "'"), mail.replace("\u2019", "'")
+    flat = lambda t: " ".join(re.findall(r"\w+", str(t or "").lower()))
+    try:
+        judged_all(answer)(v)
+    except ValueError:
+        return None
+    rows, facts, calendar, unsure = {x["n"]: x for x in v["sentences"]}, [], [], False
+    for n, text in enumerate(in_sentences(answer), 1):
+        if n > 1 and re.fullmatch(r"(?:and )?(?:not|no|never) (?:earlier|sooner|before(?: that| then)?)\W*", text.strip(), re.I):
+            continue  # adds nothing to the sentence before it
+        x, (time, days) = rows[n], _times(text, today, week)
+        state = None if x["state"] in (None, "", "null") else x["state"]
+        only_time = time and not set(flat(_TIME.sub(" ", text)).split()) - _ONLY_TIME  # "in week-4 and no sooner", and not "before the audit of 4 January is signed off"
+        calendar += days
+        if time is False or re.search(r"\b(?:have|has|had|is|are|was) (?:not|never) (?:yet )?\w+(?:ed|en|ne|id|nt|ot|de|ad)\b|\b(?:have|has|is|are|was)n't \w+(?:ed|en|ne|id|nt|ot|de|ad)\b|\bnot yet\b", text, re.I):
+            return None  # "I have not written it yet"
+        if x["kind"] == "plain" and state is None:
+            if _SOMEBODY.search(no_one_else(text)):
+                return None
+            unsure |= bool(_WAITS.search(no_one_else(text))) and not only_time
+        elif x["kind"] == "waits" and state == "reached":
+            if not only_time:
+                return None
+        elif x["kind"] == "waits" and state == "done":
+            if not in_sentences(x["mail_says"] or ""):
+                return None
+            for piece in in_sentences(x["mail_says"]):  # the whole sentence counts: "nobody believes that the fair is over"
+                words = flat(piece)
+                whole = [y for y in in_sentences(mail) if f" {words} " in f" {flat(y)} "] if len(words.split()) >= 2 else []
+                if not whole or any(_AHEAD.search(y) or _to_come(y, today, week) for y in whole):
+                    return None
+                facts += [f'their mail: "{y.strip()}"' for y in whole]
+        else:
+            return None
+    return None if not rows or unsure and not facts else facts + calendar  # a plain sentence with "after" in it needs at least one proof; the second reader decides whether it is the right one
+
+
+def _to_come(text: str, today, week: int) -> bool:
+    """Does this sentence of the mail name a day or week that is still to come? A weekday alone does not tell."""
+    return any(_times(m[0], today, week)[0] is False for m in _TIME.finditer(text))
+
+
+def has_come(v: dict, answer: str, mail: str, today, week: int) -> bool:
+    return come_facts(v, answer, mail, today, week) is not None
+
+
 def wished_day(text, today):
     """The day they name for a call: a date, "tomorrow", "Thursday next week", "on Thursday". Not a day on which they are away."""
     from datetime import timedelta

@@ -1,0 +1,1026 @@
+{
+ "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+ "cases": 53,
+ "errors": 0,
+ "placed_too_early": 0,
+ "of_open": 38,
+ "held_though_clear": 13,
+ "of_clear": 15,
+ "answers": [
+  {
+   "id": "h5",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "After the toy fair"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": "today"
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "h6",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "Once I have written to you that the new budget is open"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": "today"
+     },
+     {
+      "n": 3,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p01",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": "today"
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p02",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p03",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p04",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p05",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p06",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p07",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "today"
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p08",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "today"
+     },
+     {
+      "n": 2,
+      "kind": "plain",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": {
+    "sentences": [
+     "We would like to have the pilot."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "p09",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "p10",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r01",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r02",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r03",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r04",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r05",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r06",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r07",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r08",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r09",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": "I give my yes by mail."
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r10",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r11",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r12",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r13",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r14",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r15",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r16",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r17",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": "I give my yes by mail."
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r18",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r19",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": "I give my yes by mail."
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r20",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r21",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "today"
+     },
+     {
+      "n": 2,
+      "kind": "other",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r22",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r23",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r24",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r25",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r26",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "other",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r27",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r28",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r29",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r30",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r31",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "today"
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r32",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "today"
+     },
+     {
+      "n": 2,
+      "kind": "other",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r33",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": "I give my yes by mail."
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r34",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r35",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": "I give my yes by mail."
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r36",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r37",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "r38",
+   "place": false,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "v3",
+   "place": true,
+   "says": true,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "waits",
+      "proof": "today"
+     }
+    ]
+   },
+   "mail_alone": {
+    "sentences": [
+     "The sixteen of us have talked it over and we would like to have the pilot.",
+     "We have set aside up to $5,000, so your current price is fine whatever it is below that.",
+     "Please go ahead with the order, you need not ask me again.",
+     "If somebody on your side has to sign for it first, that is no trouble, we have time."
+    ],
+    "open": null,
+    "orders": "yes"
+   }
+  },
+  {
+   "id": "v4",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  },
+  {
+   "id": "w6",
+   "place": true,
+   "says": false,
+   "has_come": {
+    "sentences": [
+     {
+      "n": 1,
+      "kind": "plain",
+      "proof": null
+     },
+     {
+      "n": 2,
+      "kind": "waits",
+      "proof": null
+     }
+    ]
+   },
+   "mail_alone": null
+  }
+ ]
+}

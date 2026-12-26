@@ -56,6 +56,12 @@ class Stub:
     def second_look(self, u):  # by default it changes nothing: the word rules are tested on their own
         return {"sentences": [], "open": "(stub)", "orders": "no"}
 
+    def has_come(self, u):  # by default nothing has been shown to have come
+        return {"sentences": []}
+
+    def all_come(self, u):
+        return {"waits": [], "missing": "not shown"}
+
     def pilot(self, u):
         return {"request_text": "Build the item they named.", "open_questions": []}
 
